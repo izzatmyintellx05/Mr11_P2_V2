@@ -13,7 +13,7 @@
       // The summary this project shares: its MR11 row and its lines, with the figures as they stand
       window.mr11Summary = function () {
         if (!appState.ready) return {};
-        const live = allMr11Rows().find(r => r.isLive);
+        const live = mr11RowsKeepLive().find(r => r.isLive);
         if (!live) return {};
         const id = active();
         const lines = mr11Lines([live]).map(r => ({ ...plain(r), key: id, lineKey: `${id}~${r._line.id}`, isLive: false, _otherProject: true, _ownProcessed: processedOf(r) }));

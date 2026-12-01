@@ -19,6 +19,7 @@
       11: { name: 'Approvals & Log', purpose: 'Changes waiting for approval, field updates and the activity log', icon: 'clipboard-check' },
       12: { name: 'Reports', purpose: 'The weekly report, saved reports and A4 printing', icon: 'file-bar-chart' },
       19: { name: 'Project Timeline', purpose: 'Every MR11 project month by month, with what needs attention', icon: 'chart-gantt' },
+      20: { name: 'Lost Projects', purpose: 'Projects marked lost or cancelled: kept out of the live views, with the stage each was lost at', icon: 'archive-x' },
       13: { name: 'Mobile App', purpose: 'Critical and urgent inputs from site and the factory floor', icon: 'smartphone' },
       14: { name: 'Rules', purpose: 'Capacities, tolerances, clocks and gate checks (administrators)', icon: 'sliders-horizontal' },
       15: { name: 'CEO Executive Hub', purpose: 'Progress, cash and risk across every project', icon: 'line-chart' },
@@ -26,7 +27,7 @@
       17: { name: 'Department Workbooks', purpose: "Each department's Excel workbook, read and written here", icon: 'table' }
     };
     const STEP_TABS = [1, 2, 3, 4, 6, 7, 8, 9];
-    const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 12, 19, 13, 14, 15, 16, 17];
+    const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 12, 19, 20, 13, 14, 15, 16, 17];
     const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
     const fmtDate = v => { if (!isDate(v)) return v || ''; const [y, m, d] = v.split('-'); return `${Number(d)} ${MONTH_SHORT[Number(m) - 1]} ${y}`; };
@@ -123,7 +124,7 @@
             () => (appState.siteRegister.length ? `${count(appState.siteRegister.filter(x => !x.evidence).length, 'delivery has', 'deliveries have')} no evidence` : 'No delivery recorded yet')),
           check('Departed lorries are received', () => appState.lorries.filter(l => l.row === 'LIVE' && l.status === 'Departed').every(l => appState.siteRegister.some(x => x.lorry === l.id)),
             () => `${count(appState.lorries.filter(l => l.row === 'LIVE' && l.status === 'Departed' && !appState.siteRegister.some(x => x.lorry === l.id)).length, 'departed lorry', 'departed lorries')} not received`),
-          check('Site progress within shipped m²', () => appState.siteProgressM2 <= allMr11Rows()[0].shippedM2, 'Site progress is more than the shipped m²')
+          check('Site progress within shipped m²', () => appState.siteProgressM2 <= mr11RowsKeepLive()[0].shippedM2, 'Site progress is more than the shipped m²')
         ];
         case 9: return [
           check('Every row passes validation', () => allMr11Rows().every(r => validationIssues(r).length === 0),
@@ -612,7 +613,7 @@
     }
 
     // ---------------- Page links: every page has its own address ----------------
-    const PAGE_SLUGS = { 1: 'business-development', 2: 'finance', 3: 'design', 5: 'planning', 4: 'production', 7: 'dispatch', 8: 'site', 9: 'mr11', 18: 'my-work', 10: 'alerts', 11: 'approvals', 12: 'reports', 19: 'timeline', 13: 'mobile', 14: 'rules', 15: 'ceo', 16: 'permissions', 17: 'workbooks' };
+    const PAGE_SLUGS = { 1: 'business-development', 2: 'finance', 3: 'design', 5: 'planning', 4: 'production', 7: 'dispatch', 8: 'site', 9: 'mr11', 18: 'my-work', 10: 'alerts', 11: 'approvals', 12: 'reports', 19: 'timeline', 20: 'lost-projects', 13: 'mobile', 14: 'rules', 15: 'ceo', 16: 'permissions', 17: 'workbooks' };
     function pageFromHash() {
       const slug = location.hash.replace(/^#/, '');
       const hit = Object.entries(PAGE_SLUGS).find(([, s]) => s === slug);
@@ -640,6 +641,7 @@
     function renderFeatures() {
       const alerts = computeAlerts();
       if (typeof renderBdLines === 'function') renderBdLines();
+      if (typeof renderLostProjects === 'function') renderLostProjects();
       renderTies(alerts);
       renderStepProgress();
       if (appState.activeTab === 18) renderMyWork(alerts);

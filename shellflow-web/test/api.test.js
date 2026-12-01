@@ -413,3 +413,29 @@ test('MR11 lines: only BD and administrators may change them, and bad lines are 
   assert.strictEqual(state.data.sections.lines.data.mr11Lines[1].price, 132.5);
   assert.strictEqual(state.data.sections.lines.data.mr11Lines[1].terms, '30% Advance / 70% CAD');
 });
+
+test('Lost projects: BD and administrators may mark and revive them, and bad records are refused', async () => {
+  const bd = await signedInUser('bd.lost@example.com', ['BD']);
+  const boss = await signedInUser('admin.lost@example.com', ['ADMIN']);
+  const design = await signedInUser('design.lost@example.com', ['DESIGN']);
+  const projects = [{ id: 'P1', name: 'Skyline Tower Phase 2', createdAt: '' }, { id: 'PX1', name: 'Harbour Point', createdAt: '2026-11-20' }];
+  const lostRec = { before: 'Confirmed', date: '2026-11-30', remark: 'Client chose another supplier', by: 'BD demo', name: 'Harbour Point', projectNo: '260012', ncaM2: 1200, value: 211476 };
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { projects: { baseVersion: v.data.versions.projects || 0, data } } }));
+  // Other departments cannot mark a project lost
+  assert.deepStrictEqual((await put(design, { projects, lost: { PX1: lostRec } })).data.denied, ['projects']);
+  // BD marks it lost
+  assert.deepStrictEqual((await put(bd, { projects, lost: { PX1: lostRec } })).data.saved, ['projects']);
+  let state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections.projects.data.lost.PX1, lostRec);
+  // Bad records are refused: unknown status, no remark, bad date, negative figures, a bad id
+  for (const [id, wrong] of [['PX1', { before: 'Lost' }], ['PX1', { remark: '  ' }], ['PX1', { date: '30/11/2026' }], ['PX1', { ncaM2: -1 }], ['PX1', { value: '211476' }], ['bad id!', {}]]) {
+    const res = await put(bd, { projects, lost: { [id]: { ...lostRec, ...wrong } } });
+    assert.ok((res.data.invalid || []).some(x => x.section === 'projects'), JSON.stringify(wrong));
+  }
+  assert.ok(((await put(bd, { projects, lost: [lostRec] })).data.invalid || []).some(x => x.section === 'projects'));
+  // An administrator revives it: the record goes, the project list stays
+  assert.deepStrictEqual((await put(boss, { projects, lost: {} })).data.saved, ['projects']);
+  state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections.projects.data.lost, {});
+  assert.strictEqual(state.data.sections.projects.data.projects.length, 2);
+});

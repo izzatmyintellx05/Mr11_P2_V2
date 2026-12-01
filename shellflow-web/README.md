@@ -14,6 +14,7 @@ The hosted version of the ShellFlow page for MFE MR11 Phase 2. It adds what a si
 | MR11, Readiness Gate, Alerts, Approvals & Log, Reports, Mobile App | Everyone signed in | The shared view of the work |
 | My Work | Everyone signed in | Everything waiting on that person: decisions, alerts for their department, and dates due or overdue |
 | Project Timeline | Everyone signed in | Every MR11 project month by month, with milestones, forecast m² and what needs attention |
+| Lost Projects | Everyone signed in (BD and administrators revive) | Projects marked lost or cancelled, with the status each had when it was lost, and the m² and contract value lost at each stage |
 | Rules | Administrators | Capacities, tolerances, clocks and gate checks |
 
 The server enforces all of this, so it holds even if someone edits the page in their browser. A change to someone's access applies straight away, with no need for them to sign in again.
@@ -28,6 +29,7 @@ The server enforces all of this, so it holds even if someone edits the page in t
 - **MR11 ledger.** The MR11 Master Schedule opens with the full MR11 table, laid out as in Phase 1: its two header rows and the project columns stay on screen while scrolling. Around it:
   - **As in Phase 1:** an Options panel (show or hide column groups, highlight several departments' columns, and filters where you tick several values, with counts and a search box), a Rates & LME strip, a bar saying what is narrowing the table, search with a clear button, zoom in 5% steps, full screen, sync, export and deleted rows.
   - **New:** click any column heading to sort; a totals row for the contracts on screen; Freeze project to keep the name in view; Compact rows; quick views (Needs attention, Waiting on advance, Design not released, Ready to dispatch, Dispatched); saved views; export or copy exactly what is on screen for Excel; print the view on A4 landscape; and a details panel for each contract (click its name) with Previous and Next.
+- **Lost projects.** BD or an administrator marks the open project lost with **Mark as Lost** under Status on the BD page, with a remark. It leaves MR11, the CEO hub, alerts and reports, but it is kept and still opens, with a banner saying it is lost. The **Lost Projects** page lists every lost project with the status it had (Quoted, Identified, Confirmed or On Hold), the date, who marked it, the remark, and its NCA m² and contract value on that day, and totals them by status. **Revive** puts it back exactly as it was. Lost is separate from Deleted rows, which are for mistakes and duplicates. The records are saved with the project list (`projects.lost`), and the server checks them.
 - **Printing.** Every page has a Print button laid out for A4. On Reports it prints the weekly report, and on the CEO Executive Hub it prints the CEO summary.
 
 ## Work on it in Visual Studio Code
@@ -170,6 +172,7 @@ Set `NODE_ENV=production` in `.env`, along with `JWT_SECRET` and `ADMIN_PASSWORD
 | `src/scripts/tailwind.config.js` | The colour ramps, type and corners every Tailwind class follows |
 | `src/scripts/app.js` | The page's workflow logic |
 | `src/scripts/features.js` | Page headings, tie holes, My Work, Timeline, search and A4 printing |
+| `src/scripts/lost-projects.js` | Mark as Lost, Revive, the Lost Projects page, and keeping lost projects out of the live views |
 | `scripts/build.js` | Builds `public/index.html` and `dist/` from `src/` |
 | `scripts/dev.js` | Builds, watches `src/` and runs the site |
 | `public/index.html` | The built hosted page (do not edit; it is rebuilt from `src/`) |

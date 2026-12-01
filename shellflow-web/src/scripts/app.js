@@ -737,7 +737,7 @@
         return;
       }
       appState.activeTab = stepNum;
-      for (let i = 1; i <= 19; i++) {
+      for (let i = 1; i <= 20; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
         if (!panel || !btn) continue;
@@ -3079,7 +3079,7 @@
       const rows = [];
       [...new Set(appState.panels.map(p => p.series).filter(Boolean))].sort().forEach(series => {
         const list = appState.panels.filter(p => p.series === series && PANEL_STAGES.indexOf(p.stage) >= PANEL_STAGES.indexOf('PRODUCED'));
-        rows.push({ contract: appState.projectNo, short: $('bd-short-name').value, project: appState.projectName, stream: rowStreamNo(allMr11Rows()[0]), hex: PRODUCT_FONT[appState.productType], series, produced: list.reduce((a, p) => a + p.m2, 0), updated: appState.panelLog[0]?.date || '' });
+        rows.push({ contract: appState.projectNo, short: $('bd-short-name').value, project: appState.projectName, stream: rowStreamNo(mr11RowsKeepLive()[0]), hex: PRODUCT_FONT[appState.productType], series, produced: list.reduce((a, p) => a + p.m2, 0), updated: appState.panelLog[0]?.date || '' });
       });
       referenceMR11Projects.filter(r => !r.deleted && r.producedM2 > 0).forEach(r => rows.push({ contract: r.projectNo, short: r.shortName, project: r.customerProject.trim(), stream: r.stream, hex: PRODUCT_FONT[r.product], series: 'S1', produced: r.producedM2, updated: r.producedDate }));
       return `<div class="space-y-2"><div><h3 class="text-[11px] font-bold tracking-wider uppercase text-slate-500">Production Series Registry</h3><p class="text-xs text-slate-500">Monthly files reset, but earlier months are kept here.</p></div>
@@ -3088,7 +3088,7 @@
 
     // Shell Plan approval history, newest first, with a project picker
     function renderApprovalHistory() {
-      const live = appState.shellRevisions.filter(x => /Approved|Reapprove/.test(x.status)).map(x => ({ project: appState.projectName, no: appState.projectNo, stream: rowStreamNo(allMr11Rows()[0]), status: x.status, revision: x.rev, approved: x.status === 'Approved' ? x.date : '', submitted: $('sp-sub-date').value, seen: x.date }));
+      const live = appState.shellRevisions.filter(x => /Approved|Reapprove/.test(x.status)).map(x => ({ project: appState.projectName, no: appState.projectNo, stream: rowStreamNo(mr11RowsKeepLive()[0]), status: x.status, revision: x.rev, approved: x.status === 'Approved' ? x.date : '', submitted: $('sp-sub-date').value, seen: x.date }));
       const samples = referenceMR11Projects.filter(r => !r.deleted).flatMap(r => (r.approvals || []).map(a => ({ project: r.customerProject.trim(), no: r.projectNo, stream: r.stream, ...a })));
       const all = [...live, ...samples].sort((a, b) => String(b.seen).localeCompare(String(a.seen)));
       const picker = $('approval-project');
@@ -3101,7 +3101,7 @@
     // =========================================================================
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
-    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19];
+    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
     const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {
@@ -3236,7 +3236,7 @@
       document.addEventListener('focusin', e => { if (e.target.matches?.('input, select, textarea')) e.target.dataset.prev = e.target.value; });
       document.addEventListener('change', e => {
         const el = e.target;
-        if (!el.id || el.type === 'file' || el.type === 'checkbox' || !el.closest('.step-panel') || el.closest('#step-panel-14') || el.closest('#step-panel-10') || el.closest('#step-panel-13') || el.closest('#step-panel-15') || el.closest('#step-panel-16') || el.closest('#step-panel-17') || el.closest('#step-panel-18') || el.closest('#step-panel-19')) return;
+        if (!el.id || el.type === 'file' || el.type === 'checkbox' || !el.closest('.step-panel') || el.closest('#step-panel-14') || el.closest('#step-panel-10') || el.closest('#step-panel-13') || el.closest('#step-panel-15') || el.closest('#step-panel-16') || el.closest('#step-panel-17') || el.closest('#step-panel-18') || el.closest('#step-panel-19') || el.closest('#step-panel-20')) return;
         if (el.dataset.prev === undefined || el.dataset.prev === el.value) return;
         const label = el.closest('div')?.querySelector('label')?.textContent?.trim() || el.getAttribute('aria-label') || el.placeholder || el.id;
         logActivity(`${label}: "${el.dataset.prev}" to "${el.value}"`);

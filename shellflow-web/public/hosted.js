@@ -90,7 +90,7 @@
         else { window.MR11_OTHERS[id] = sec.data; others = true; }
         return;
       }
-      if (base === 'projects') { window.MR11_PROJECTS = (sec.data && sec.data.projects) || []; versions.projects = sec.version; return; }
+      if (base === 'projects') { window.MR11_PROJECTS = (sec.data && sec.data.projects) || []; window.MR11_LOST = (sec.data && sec.data.lost) || {}; versions.projects = sec.version; return; }
       if (SCOPED.has(base)) {
         if (id === PROJECT) mine[base] = sec;
         else if (TRACK_KEYS.includes(base)) (OTHER_TRACK[id] = OTHER_TRACK[id] || {})[base] = { data: sec.data || {}, version: sec.version };
@@ -178,7 +178,8 @@
     });
     out.reports = { reports: appState.reports.slice(0, 12) };
     out.summary = typeof window.mr11Summary === 'function' ? window.mr11Summary() : {};
-    out.projects = { projects: window.MR11_PROJECTS || [] };
+    // Lost projects (lost-projects.js) are kept with the project list, so BD and administrators keep both
+    out.projects = { projects: window.MR11_PROJECTS || [], lost: window.MR11_LOST || {} };
     out.referenceRows = { rows: Object.fromEntries(referenceMR11Projects.filter(r => !r._otherProject).map(r => [r.key, { advStatus: r.advStatus, paymentOverdue: !!r.paymentOverdue, readinessState: r.readinessState, shippedM2: r.shippedM2, deleted: !!r.deleted }])) };
     return out;
   }
