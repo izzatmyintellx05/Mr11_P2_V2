@@ -398,8 +398,14 @@
       const box = $('bd-lines');
       // Never redraw under someone who is typing in a line. A focused button (Add a line, Remove,
       // Spread...) is not typing: skipping the redraw then hid the change it had just made.
+      // A field whose change was just applied (a month, the number of months, an m² figure) is not
+      // being typed in any more: redraw at once so the change shows, and put the cursor back on it.
       const focused = document.activeElement;
-      if (!box || (box.contains(focused) && focused.matches('input:not([type=checkbox]), select, textarea'))) return;
+      const applied = lineChangeSource;
+      lineChangeSource = null;
+      if (!box || (!applied && box.contains(focused) && focused.matches('input:not([type=checkbox]), select, textarea'))) return;
+      // The line field that has the cursor now (the changed one, or the next one after Tab) gets it back
+      const keep = applied && box.contains(focused) && focused.dataset.field ? { line: focused.closest('[data-line]')?.dataset.line, field: focused.dataset.field, m: focused.dataset.m } : null;
       // Keep keyboard focus on the same button after the redraw (Remove's line is gone, so it has none)
       const refocus = box.contains(focused) && focused.dataset.lines !== 'remove' ? focused.dataset.lines : '';
       const editable = can('BD');
@@ -481,6 +487,10 @@
         <div class="flex flex-wrap items-center gap-2">${editable && repeats.length ? '<button type="button" data-lines="combine" class="sf-btn sf-btn-sm sf-primary">Combine repeated lines</button>' : ''}${editable ? `<button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add a line</button>${!ok ? '<button type="button" data-lines="fit" class="sf-btn sf-btn-sm">Adjust the last line to match the NCA</button>' : ''}<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>` : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
+      if (keep) {
+        const back = box.querySelector(`[data-line="${keep.line}"] [data-field="${keep.field}"]${keep.m !== undefined ? `[data-m="${keep.m}"]` : ''}`);
+        if (back) back.focus({ preventScroll: true });
+      }
       syncProjectForecast();
     }
     // The project's stream list, block list, formwork type and product type come from its lines.
@@ -499,7 +509,12 @@
       if (main) { set('bd-formwork-type', main.formwork); set('bd-product-type', main.product); }
       if (changed) propagateBDData();
     }
+    // The line field whose change is being applied, so the redraw after it is not held back
+    let lineChangeSource = null;
+    let pendingLineField = null;
     function changeBdLines(mutate, what) {
+      lineChangeSource = pendingLineField;
+      pendingLineField = null;
       if (!guard(['BD'], 'change MR11 lines')) { renderBdLines(); return; }
       mutate(appState.mr11Lines);
       logActivity(what);
@@ -510,6 +525,8 @@
     document.addEventListener('change', e => {
       const el = e.target;
       if (!el.closest || !el.closest('#bd-lines') || !el.dataset.field) return;
+      // Remembered so the redraw after this change happens at once (see renderBdLines)
+      pendingLineField = { line: el.closest('[data-line]')?.dataset.line, field: el.dataset.field, m: el.dataset.m };
       const i = Number(el.closest('[data-line]').dataset.line);
       const field = el.dataset.field;
       const before = appState.mr11Lines[i]?.[field];
@@ -586,6 +603,7 @@
     });
     document.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('#bd-lines [data-lines]');
+      if (b) pendingLineField = null;
       if (!b) return;
       const act = b.dataset.lines;
       if (act === 'add') {

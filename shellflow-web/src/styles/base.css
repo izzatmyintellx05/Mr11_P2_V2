@@ -1081,7 +1081,7 @@
     .sf-tp-sum strong { color: var(--ink); }
 
     /* MR11 line card: props, WPB, waler & accessories supplied by MFE, with a rate per m² */
-    .sf-lc-props { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 16px; padding-top: 10px; border-top: 1px dashed var(--joint); }
+    .sf-lc-props { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; border-top: 1px dashed var(--joint); }
     .sf-lc-tick { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
     .sf-lc-tick input { width: 16px; height: 16px; }
-    .sf-lc-props-rate { min-width: 160px; max-width: 220px; }
+    .sf-lc-props-rate { width: 100%; max-width: 240px; margin-left: 24px; }
