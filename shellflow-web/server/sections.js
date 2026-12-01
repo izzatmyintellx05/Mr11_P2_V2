@@ -91,6 +91,9 @@ const VALIDATORS = {
       if (!l || typeof l !== 'object' || Array.isArray(l)) fail('An MR11 line is not valid');
       if (!SAFE_KEY.test(String(l.id || '')) || !isNum(l.m2) || l.m2 < 0 || l.m2 > 10000000) fail('An MR11 line is not valid');
       if (!isText(l.stream, 60) || !isText(l.blocks, 300) || !isText(l.formwork, 80) || !isText(l.product, 80) || !isText(l.terms, 80)) fail('MR11 line text is not valid');
+      // Props, WPB, waler & accessories: supplied or not, and the rate in USD/m²
+      if (l.props !== undefined && typeof l.props !== 'boolean') fail('An MR11 line is not valid');
+      if (l.propsRate !== undefined && l.propsRate !== null && (!isNum(l.propsRate) || l.propsRate < 0 || l.propsRate > 100000)) fail('An MR11 line is not valid');
       // A line's own selling price in USD per m²; none means the project's price
       if (l.price !== undefined && l.price !== null && (!isNum(l.price) || l.price < 0 || l.price > 1000000)) fail('An MR11 line price is not valid');
       // A line's own monthly forecast: up to 6 months of m²

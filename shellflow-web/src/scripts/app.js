@@ -903,10 +903,11 @@
       const currency = $('bd-price-currency').value;
       const basePrice = priceInput / USD_RATES[currency];
       $('bd-price-usd-hint').textContent = currency === 'USD' ? '' : `${formatUSD(basePrice)} / m² at the sample rate of ${USD_RATES[currency]} ${currency} per USD`;
-      const propsAcc = Math.max(0, parseFloat(document.getElementById('bd-props-acc')?.value) || 0);
-      // LME type, contract LME, aluminium and freight are set per product type (mr11-lines.js). These
-      // hidden project fields hold the values saved before that, and are each product type's start.
+      // LME type, contract LME, aluminium and freight are set per product type, and props per line
+      // (mr11-lines.js). These hidden project fields hold the values saved before that, and are the
+      // starting values for product types and lines that have none of their own yet.
       const defaults = {
+        props: Math.max(0, parseFloat(document.getElementById('bd-props-acc')?.value) || 0),
         lmeMode: document.getElementById('bd-lme-mode').value,
         lmeBase: parseFloat(document.getElementById('bd-lme-base').value),
         freezeAdj: parseFloat($('bd-freeze-adj').value) || 0,
@@ -922,8 +923,8 @@
       let lmeAdj = 0;
       if (defaults.lmeMode === 'Variable' && !isNaN(defaults.lmeBase)) lmeAdj = ((lmeToday - defaults.lmeBase) / 1000) * 21.5;
       else if (defaults.lmeMode === 'Freeze') lmeAdj = defaults.freezeAdj;
-      let aluminium = defaults.aluminium, surcharge = defaults.freight, lmeMode = defaults.lmeMode, lmeBase = defaults.lmeBase, hasRate = !isNaN(defaults.lmeBase);
-      if (mix) ({ lmeAdj, aluminium, freight: surcharge, lmeMode, lmeBase, hasRate } = mix);
+      let propsAcc = defaults.props, aluminium = defaults.aluminium, surcharge = defaults.freight, lmeMode = defaults.lmeMode, lmeBase = defaults.lmeBase, hasRate = !isNaN(defaults.lmeBase);
+      if (mix) ({ props: propsAcc, lmeAdj, aluminium, freight: surcharge, lmeMode, lmeBase, hasRate } = mix);
 
       const finalUnitRate = basePrice + propsAcc + lmeAdj + aluminium + surcharge;
       const totalContract = area * finalUnitRate;

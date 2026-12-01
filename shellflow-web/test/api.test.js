@@ -441,12 +441,12 @@ test('LME cash price: only administrators key it in, and a bad price is refused'
   await store.clearSections();
 });
 
-test('pricing by product type: saved with the lines by BD, and bad figures are refused', async () => {
+test('pricing by product type and props per line: saved with the lines by BD, and bad figures are refused', async () => {
   const bd = await signedInUser('bd.types@example.com', ['BD']);
   const design = await signedInUser('design.types@example.com', ['DESIGN']);
   const key = 'lines@PTYPE1';
   const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { [key]: { baseVersion: v.data.versions[key] || 0, data } } }));
-  const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400 }];
+  const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600, props: true, propsRate: 12.5 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400, props: false, propsRate: 0 }];
   const typePricing = {
     'MFE New': { lmeMode: 'Variable', lmeBase: 2600, freezeAdj: 0, aluminium: 1.5, freight: 6.545 },
     'MFE Used (Refurbished)': { lmeMode: 'Fixed', lmeBase: null, freezeAdj: 0, aluminium: 0, freight: 4 }
@@ -458,8 +458,14 @@ test('pricing by product type: saved with the lines by BD, and bad figures are r
     assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
   }
   assert.ok(((await put(bd, { mr11Lines, typePricing: [] })).data.invalid || []).some(x => x.section === key));
+  // Each line's props: supplied or not, and a rate from 0 up
+  for (const wrong of [{ props: 'yes' }, { propsRate: -1 }, { propsRate: '12' }]) {
+    const res = await put(bd, { mr11Lines: [{ ...mr11Lines[0], ...wrong }, mr11Lines[1]], typePricing });
+    assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
+  }
   const state = await bd.call('GET', '/api/state');
   assert.deepStrictEqual(state.data.sections[key].data.typePricing, typePricing);
+  assert.deepStrictEqual(state.data.sections[key].data.mr11Lines.map(l => [l.props, l.propsRate]), [[true, 12.5], [false, 0]]);
 });
 
 test('MR11 lines: only BD and administrators may change them, and bad lines are refused', async () => {

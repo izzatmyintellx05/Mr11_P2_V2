@@ -112,7 +112,8 @@
     const set = (id, v) => { const el = $id(id); if (el) el.value = v; };
     set('bd-project-name', name); set('bd-short-name', ''); set('bd-project-no', ''); set('bd-po-no', ''); set('bd-identified-date', ''); set('bd-location', '');
     appState.ncaVersions = [{ version: 1, ref: 'NCA v1', date: DEMO_TODAY, qty: nca, reason: 'Contract NCA when the project was added', status: 'APPROVED', decidedAt: DEMO_TODAY }];
-    appState.mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: appState.formworkType, product: appState.productType, m2: nca }];
+    appState.mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: appState.formworkType, product: appState.productType, m2: nca, props: false }];
+    appState.typePricing = {};
     ['lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
     Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, incidents: [], approvals: [] });
     appState.shellRevisions = [{ rev: 0, status: 'Draft', date: DEMO_TODAY, remarks: 'New project' }];
