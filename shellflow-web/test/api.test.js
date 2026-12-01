@@ -114,7 +114,7 @@ test('the admin can give the CEO role, and bad input is refused', async () => {
 
 test('role changes, suspension and deletion apply at once', async () => {
   const u = await signedInUser('moves@example.com', ['BD']);
-  const nca = { nca: { baseVersion: 0, data: { ncaVersions: [{ version: 1, date: '2026-10-15', qty: 850, status: 'PENDING' }] } } };
+  const nca = { nca: { baseVersion: 0, data: { ncaVersions: [{ version: 1, date: '2026-10-15', qty: 850, status: 'APPROVED', savedAt: Date.now() }] } } };
   assert.deepStrictEqual((await u.call('PUT', '/api/state', { changes: nca })).data.saved, ['nca']);
   await admin.call('PATCH', `/api/users/${u.id}`, { roles: ['FINANCE'] });
   const after = await u.call('PUT', '/api/state', { changes: { nca: { baseVersion: 1, data: nca.nca.data } } });
@@ -169,16 +169,9 @@ test('each department can only save its own data', async () => {
 
 test('approvals cannot be faked by a non-admin', async () => {
   const bd = await signedInUser('bd.fake@example.com', ['BD']);
-  const approved = { ncaVersions: [{ version: 1, date: '2026-10-15', qty: 999, status: 'APPROVED' }] };
-  const res = await bd.call('PUT', '/api/state', { changes: { nca: { baseVersion: 0, data: approved } } });
-  assert.deepStrictEqual(res.data.saved, []);
-  assert.match(res.data.invalid[0].error, /must wait for approval/);
-  const pending = await bd.call('PUT', '/api/state', { changes: { nca: { baseVersion: 0, data: { ncaVersions: [{ ...approved.ncaVersions[0], status: 'PENDING' }] } } } });
-  assert.deepStrictEqual(pending.data.saved, ['nca']);
-  const flip = await bd.call('PUT', '/api/state', { changes: { nca: { baseVersion: 1, data: approved } } });
-  assert.match(flip.data.invalid[0].error, /Only an administrator/);
-  const decided = await admin.call('PUT', '/api/state', { changes: { nca: { baseVersion: 1, data: approved } } });
-  assert.deepStrictEqual(decided.data.saved, ['nca']);
+  // NCA revisions need no approval (see the NCA revisions test); a new one cannot wait for one
+  const pending = await bd.call('PUT', '/api/state', { changes: { nca: { baseVersion: 0, data: { ncaVersions: [{ version: 1, date: '2026-10-15', qty: 999, status: 'PENDING', savedAt: Date.now() }] } } } });
+  assert.match(pending.data.invalid[0].error, /counts as soon as it is saved/);
 
   const apr = await bd.call('PUT', '/api/state', { changes: { approvals: { baseVersion: 0, data: { approvals: [{ id: 1, type: 'EDIT', row: 'LIVE', field: 'pic', value: 'X', status: 'APPROVED' }] } } } });
   assert.deepStrictEqual(apr.data.saved, []);
@@ -191,8 +184,8 @@ test('approvals cannot be faked by a non-admin', async () => {
 
 test('departments can keep adding their own entries after the first save', async () => {
   const bd = await signedInUser('bd.more@example.com', ['BD']);
-  const first = { version: 1, date: '2026-10-15', qty: 850, status: 'PENDING', ref: 'A', reason: 'First' };
-  const second = { version: 2, date: '2026-10-16', qty: 900, status: 'PENDING', ref: 'B', reason: 'Second' };
+  const first = { version: 1, date: '2026-10-15', qty: 850, status: 'APPROVED', savedAt: Date.now(), ref: 'A', reason: 'First' };
+  const second = { version: 2, date: '2026-10-16', qty: 900, status: 'APPROVED', savedAt: Date.now(), ref: 'B', reason: 'Second' };
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { nca: { baseVersion: 0, data: { ncaVersions: [first] } } } })).data.saved, ['nca']);
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { nca: { baseVersion: 1, data: { ncaVersions: [first, second] } } } })).data.saved, ['nca']);
 
@@ -301,11 +294,11 @@ test('projects: each project keeps its own data, with the same department rules'
   const lines = { mr11Lines: [{ id: 'L1', stream: 'Stream 1', blocks: 'Tower B', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 1200 }] };
   assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'lines@P2': { baseVersion: 0, data: lines } } })).data.denied, ['lines@P2']);
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { 'lines@P2': { baseVersion: 0, data: lines } } })).data.saved, ['lines@P2']);
-  // A new project's first NCA comes with the project; a second approved version still needs an administrator
+  // A new project's first NCA comes with the project; a later revision counts as soon as BD saves it
   const nca = { ncaVersions: [{ version: 1, ref: 'NCA v1', date: '2026-11-18', qty: 1200, reason: 'Start', status: 'APPROVED' }] };
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { 'nca@P2': { baseVersion: 0, data: nca } } })).data.saved, ['nca@P2']);
-  const more = { ncaVersions: [...nca.ncaVersions, { version: 2, ref: 'NCA v2', date: '2026-11-18', qty: 1300, reason: 'More', status: 'APPROVED' }] };
-  assert.ok(((await bd.call('PUT', '/api/state', { changes: { 'nca@P2': { baseVersion: 1, data: more } } })).data.invalid || []).some(x => x.section === 'nca@P2'));
+  const more = { ncaVersions: [...nca.ncaVersions, { version: 2, ref: 'NCA v2', date: '2026-11-18', qty: 1300, reason: 'More', status: 'APPROVED', savedAt: Date.now() }] };
+  assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { 'nca@P2': { baseVersion: 1, data: more } } })).data.saved, ['nca@P2']);
   // Finance keeps its own figures for that project; unknown sections are refused
   assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'lineFinance@P2': { baseVersion: 0, data: { lineFinance: { L1: { advancePaid: true } } } } } })).data.saved, ['lineFinance@P2']);
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { 'nonsense@P2': { baseVersion: 0, data: {} } } })).data.denied, ['nonsense@P2']);
@@ -391,6 +384,44 @@ test('demo quick login is off unless switched on, and never in production', asyn
       assert.doesNotMatch(await (await fetch(`${off.url}/config.js`)).text(), /SHELLFLOW_DEMO_LOGIN/);
     } finally { await off.close(); }
   }
+});
+
+test('NCA revisions: count when saved, can be fixed for 10 minutes, then are locked', async () => {
+  const bd = await signedInUser('bd.nca@example.com', ['BD']);
+  const finance = await signedInUser('finance.nca@example.com', ['FINANCE']);
+  const key = 'nca@PNCA1';
+  const put = (c, ncaVersions) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { [key]: { baseVersion: v.data.versions[key] || 0, data: { ncaVersions } } } }));
+  const saved = res => assert.deepStrictEqual(res.data.saved, [key], JSON.stringify(res.data));
+  const refused = (res, why) => assert.ok((res.data.invalid || []).some(x => x.section === key && why.test(x.error)), JSON.stringify(res.data));
+  const MIN = 60 * 1000;
+  const v1 = { version: 1, ref: 'NCA v1', date: '2026-11-18', qty: 1000, reason: 'Contract NCA', status: 'APPROVED' };
+  const v2 = { version: 2, ref: 'NCA-REV-2', date: '2026-11-20', qty: 1200, reason: 'Client added a block', status: 'APPROVED', savedAt: Date.now(), by: 'BD' };
+  saved(await put(bd, [v1]));
+  // Only BD (and administrators) keep NCA revisions
+  assert.deepStrictEqual((await put(finance, [v1, v2])).data.denied, [key]);
+  // A new revision counts at once; one waiting for approval is refused
+  refused(await put(bd, [v1, { ...v2, status: 'PENDING' }]), /counts as soon as it is saved/);
+  refused(await put(bd, [v1, { ...v2, savedAt: Date.now() + 30 * MIN }]), /clock/);
+  saved(await put(bd, [v1, v2]));
+  // Within 10 minutes: its reference, date, quantity and reason can be fixed, nothing else
+  const fixed = { ...v2, qty: 1250, reason: 'Client added a block (typo fixed)' };
+  saved(await put(bd, [v1, fixed]));
+  refused(await put(bd, [v1, { ...fixed, savedAt: Date.now() + MIN }]), /Only the reference, date, quantity and reason/);
+  // Revisions saved before this change have no save time, so they are locked
+  refused(await put(bd, [{ ...v1, qty: 1 }, fixed]), /locked/);
+  // Only the newest can be deleted
+  const v3 = { ...v2, version: 3, ref: 'NCA-REV-3', qty: 1300, savedAt: Date.now() };
+  saved(await put(bd, [v1, fixed, v3]));
+  refused(await put(bd, [v1, v3]), /Only the newest/);
+  saved(await put(bd, [v1, fixed]));
+  // After 10 minutes the revision is locked: no edit, no delete; a new revision is the way
+  const old = { ...v2, version: 3, ref: 'NCA-REV-3', savedAt: Date.now() - 12 * MIN };
+  saved(await put(bd, [v1, fixed, old]));
+  refused(await put(bd, [v1, fixed, { ...old, qty: 5 }]), /locked/);
+  refused(await put(bd, [v1, fixed]), /locked/);
+  saved(await put(bd, [v1, fixed, old, { ...v2, version: 4, ref: 'NCA-REV-4', qty: 1400, savedAt: Date.now() }]));
+  const state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections[key].data.ncaVersions.map(v => [v.version, v.qty]), [[1, 1000], [2, 1250], [3, 1200], [4, 1400]]);
 });
 
 test('MR11 lines: only BD and administrators may change them, and bad lines are refused', async () => {

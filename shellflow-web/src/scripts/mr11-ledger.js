@@ -50,7 +50,7 @@
       const quick = MR11_QUICK.find(q => q[0] === (appState.mr11Quick || '')) || MR11_QUICK[0];
       alerts = alerts || computeAlerts();
       return allRows.filter(r => {
-        if (term && ![r.customerProject, r.projectNo, r.buildingStream, r.shortName, r.pic, r.country, r.nca, r.po].some(v => String(v ?? '').toLowerCase().includes(term))) return false;
+        if (term && ![r.customerProject, r.projectNo, r.buildingStream, r.shortName, r.pic, r.country, r.po].some(v => String(v ?? '').toLowerCase().includes(term))) return false;
         if (!quick[2](r, alerts)) return false;
         return MR11_FILTERS.every(([field]) => { const vals = ledgerFilterValues(field); return !vals.length || vals.includes(mr11FilterValue(r, field)); });
       });

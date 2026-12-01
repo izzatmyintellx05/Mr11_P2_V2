@@ -76,7 +76,7 @@
         case 1: return [
           check('Project details complete', () => [appState.projectName, appState.buildingName, appState.countryName, appState.picName, appState.projectNo].every(v => String(v || '').trim()),
             () => `Missing: ${[['project name', appState.projectName], ['building', appState.buildingName], ['country', appState.countryName], ['PIC', appState.picName], ['project no.', appState.projectNo]].filter(([, v]) => !String(v || '').trim()).map(([n]) => n).join(', ')}`),
-          check('An NCA version is approved', () => latestNca(), 'No NCA version approved yet'),
+          check('The project has an NCA', () => latestNca(), 'No NCA version saved yet'),
           check('Selling price calculated', () => appState.finalUnitRate > 0 && Number.isFinite(appState.totalContractValue), 'Selling price not worked out yet'),
           check('Monthly forecast matches the NCA', () => Math.abs(forecastInputs().reduce((a, b) => a + b, 0) - appState.ncaArea) < 0.01,
             () => gap(forecastInputs().reduce((a, b) => a + b, 0), appState.ncaArea, 'Monthly forecast is')),
@@ -195,11 +195,6 @@
           title: `${rowLabel(a.row)}: ${a.type === 'DELETE' ? 'delete this row' : `${MR11_FIELD_LABELS[a.field]} from "${a.before}" to "${a.value}"`}`,
           meta: `Asked by ${a.by} · ${a.when}${a.reason ? ` · ${a.reason}` : ''}`,
           actions: [['Approve', `decideApproval(${a.id}, true)`, true], ['Reject', `decideApproval(${a.id}, false)`]]
-        }));
-        appState.ncaVersions.filter(v => v.status === 'PENDING').forEach(v => decisions.push({
-          title: `NCA v${v.version}: ${fmtNum(v.qty)} m² for ${appState.projectName}`,
-          meta: `${v.reason || 'No reason given'} · submitted ${fmtDate(v.date)}`,
-          actions: [['Approve', `decideNca(${v.version}, true)`, true], ['Reject', `decideNca(${v.version}, false)`], ['Open', 'switchTab(1)']]
         }));
       }
       if (admin || roles.includes('FINANCE')) appState.bankLines.filter(l => l.status === 'OPEN').forEach(l => decisions.push({
@@ -355,8 +350,8 @@
       allMr11Rows().forEach(r => add('Projects', 'building-2', r.customerProject.trim(), `${r.projectNo} · ${r.country} · ${r.pic} · ${r.status}`, () => {
         switchTab(9);
         if ($('mr11-search')) { $('mr11-search').value = r.projectNo; renderMR11PipelineTab(); }
-      }, `${r.buildingStream} ${r.nca} ${r.po}`));
-      if (tabAllowed(1)) appState.ncaVersions.forEach(v => add('NCA versions', 'ruler', `NCA v${v.version} · ${fmtNum(v.qty)} m²`, `${v.status.toLowerCase()} · ${v.ref || ''} · ${fmtDate(v.date)}`, () => switchTab(1), 'nca'));
+      }, `${r.buildingStream} ${r.po}`));
+      if (tabAllowed(1)) appState.ncaVersions.forEach(v => add('NCA versions', 'ruler', `NCA v${v.version} · ${fmtNum(v.qty)} m²`, `${v.status === 'REJECTED' ? 'rejected · ' : ''}${v.ref || ''} · ${fmtDate(v.date)}`, () => switchTab(1), 'nca'));
       appState.lorries.forEach(l => add('Lorries', 'truck', `${l.id} · ${l.ref || ''}`, `${l.status} · ${fmtDate(l.date)} · ${rowLabel(l.row)}`, () => switchTab(tabAllowed(7) ? 7 : 9), `lorry ${l.dest}`));
       computeAlerts().filter(a => a.decision !== 'RESOLVED').forEach(a => add('Alerts', 'bell-ring', a.message, `${a.severity.toLowerCase()} · for ${a.dept}`, () => switchTab(tabAllowed(a.tab) ? a.tab : 10), `${a.rule} alert`));
       appState.approvals.filter(a => a.status === 'PENDING').forEach(a => add('Approvals', 'clipboard-check', `${rowLabel(a.row)}: ${a.type === 'DELETE' ? 'delete row' : MR11_FIELD_LABELS[a.field]}`, `Waiting · ${a.by}`, () => switchTab(11), 'approval pending'));

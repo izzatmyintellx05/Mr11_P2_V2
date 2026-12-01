@@ -22,7 +22,7 @@
       { id: 'freight', name: '5. Freight', need: 'CONFIRMED', impact: 'Freight carrier / vessel not confirmed; cargo cannot move' }
     ];
     const PANEL_STAGES = ['DESIGNED', 'PROCESSED', 'PRODUCED', 'DISPATCHED', 'DELIVERED'];
-    const MR11_EDITABLE = ['country', 'pic', 'status', 'po', 'nca', 'incoterms'];
+    const MR11_EDITABLE = ['country', 'pic', 'status', 'po', 'incoterms'];
     // Project status (BD, Project details). Older values map onto the new list.
     const PROJECT_STATUSES = ['Quoted', 'Identified', 'Confirmed', 'On Hold'];
     const OLD_STATUS = { 'contract issued': 'Confirmed', completed: 'Confirmed' };
@@ -36,7 +36,7 @@
       const cls = /Alert/.test(v) ? 'bg-rose-100 text-rose-800' : STATUS_BADGE[v] || 'bg-slate-100 text-slate-700';
       return `<span class="px-2 py-0.5 rounded text-[10px] font-bold ${cls}">${esc(v)}</span>`;
     }
-    const MR11_FIELD_LABELS = { country: 'Countries', pic: 'PIC', status: 'Status', po: 'PO', nca: 'NCA', incoterms: 'Incoterms' };
+    const MR11_FIELD_LABELS = { country: 'Countries', pic: 'PIC', status: 'Status', po: 'PO', nca: 'NCA no. (removed)', incoterms: 'Incoterms' };
 
     function buildPanels() {
       const list = [];
@@ -61,7 +61,6 @@
       projectNo: '260011',
       projectStatus: 'Confirmed',
       poNo: 'PO-SKY-2026-01',
-      ncaNo: 'NCA-2026-001',
       streams: ['Stream 1', 'Stream 2', 'Stream 3'],
       blocks: ['Block A', 'Block B', 'Central Core'],
       formworkType: 'MIVAN/MONOLITIC FORMWORK',
@@ -180,7 +179,6 @@
         status: 'Confirmed',
         product: 'MFE New',
         po: 'PO-GAM-8821',
-        nca: 'NCA-2026-104',
         ncaQty: 1200,
         paymentTerm: '20% Adv / 80% CAD',
         advStatus: 'CLEARED (20%)',
@@ -208,7 +206,6 @@
         status: 'Confirmed',
         product: 'MFE Used (Refurbished)',
         po: 'PO-AYA-4410',
-        nca: 'NCA-2026-219',
         ncaQty: 950,
         paymentTerm: '30% Adv / 70% CAD',
         advStatus: 'CLEARED (30%)',
@@ -236,7 +233,6 @@
         status: 'Identified',
         product: 'Modification',
         po: 'Pending PO',
-        nca: 'NCA-2026-305',
         ncaQty: 620,
         paymentTerm: '20% Adv / 80% CAD',
         advStatus: 'HOLD (Awaiting M1)',
@@ -265,7 +261,6 @@
       status: 'Confirmed',
       product: 'Re-Design Only (Non-physical Despatch)',
       po: 'PO-HYD-2210',
-      nca: 'NCA-2026-412',
       ncaQty: 300,
       paymentTerm: '100% Advance',
       advStatus: 'CLEARED (100%)',
@@ -676,55 +671,119 @@
     // =========================================================================
     // NCA VERSIONING & CHANGE GATE
     // =========================================================================
-    function latestNca() { return [...appState.ncaVersions].reverse().find(v => v.status === 'APPROVED'); }
+    // A revision counts as soon as BD saves it (no approval). For 10 minutes after saving it can
+    // be edited or deleted to fix a typo; after that it is locked and a change needs a new revision.
+    // Revisions rejected under the old approval process never count and stay locked.
+    const NCA_EDIT_MS = 10 * 60 * 1000;
+    const ncaCounts = v => v.status !== 'REJECTED';
+    function latestNca() { return [...appState.ncaVersions].reverse().find(ncaCounts); }
+    function ncaEditable(v) { return ncaCounts(v) && Number.isFinite(v.savedAt) && Date.now() - v.savedAt < NCA_EDIT_MS; }
+    // After a revision changes, everything that follows the NCA is worked out again
+    function ncaChanged() {
+      recalculateCommercial();
+      renderForecastInputs();
+      refreshAll();
+    }
     function submitNcaRevision() {
-      if (!guard(['BD'], 'submit NCA revisions')) return;
+      if (!guard(['BD'], 'save NCA revisions')) return;
       const qty = parseFloat($('nca-qty').value);
       const reason = $('nca-reason').value.trim();
       if (!(qty > 0)) { notify('Enter the new NCA quantity as a number above 0.', 'error'); return; }
       if (!reason) { notify('A reason is required for every NCA revision.', 'error'); return; }
-      const version = appState.ncaVersions.length + 1;
-      appState.ncaVersions.push({ version, ref: $('nca-ref').value.trim() || `NCA-REV-${version}`, date: $('nca-date').value, qty, reason, status: 'PENDING' });
+      const version = Math.max(0, ...appState.ncaVersions.map(v => v.version)) + 1;
+      appState.ncaVersions.push({ version, ref: $('nca-ref').value.trim() || `NCA-REV-${version}`, date: $('nca-date').value || DEMO_TODAY, qty, reason, status: 'APPROVED', decidedAt: DEMO_TODAY, savedAt: Date.now(), by: ROLES[appState.role] });
       $('nca-qty').value = ''; $('nca-reason').value = ''; $('nca-ref').value = '';
-      logActivity(`Submitted NCA v${version}: ${qty} m² (${reason})`);
-      notify(`NCA v${version} submitted. It counts only after an administrator approves it.`, 'info');
-      refreshAll();
+      logActivity(`Saved NCA v${version}: ${fmtNum(qty)} m² (${reason})`);
+      notify(`NCA v${version} saved and in force. Design, Planning, Production & Dispatch are alerted for 14 days. You can edit or delete it for 10 minutes.`, 'success');
+      ncaChanged();
     }
-    function decideNca(version, approve) {
-      if (!guard(['ADMIN'], 'decide NCA revisions')) return;
+    let ncaEditing = null;
+    function editNcaRevision(version) {
       const v = appState.ncaVersions.find(x => x.version === version);
-      if (approve) {
-        v.status = 'APPROVED';
-        v.decidedAt = DEMO_TODAY;
-        logActivity(`Approved NCA v${version}: ${v.qty} m²`);
-        recalculateCommercial();
-        renderForecastInputs();
-        notify(`NCA v${version} approved. Design, Planning, Production & Dispatch are alerted for 14 days.`, 'success');
-        refreshAll();
-        return;
-      }
+      if (!v || !guard(['BD'], 'edit NCA revisions')) return;
+      if (!ncaEditable(v)) { notify('That revision is locked: it can only be changed for 10 minutes after saving. Save a new revision instead.', 'error'); renderNca(); return; }
+      ncaEditing = version;
+      renderNca();
+      $('nca-edit-qty')?.focus();
+    }
+    function cancelNcaEdit() { ncaEditing = null; renderNca(); }
+    function saveNcaEdit(version) {
+      const v = appState.ncaVersions.find(x => x.version === version);
+      if (!v || !guard(['BD'], 'edit NCA revisions')) return;
+      if (!ncaEditable(v)) { ncaEditing = null; notify('The 10 minutes to edit this revision have passed. Save a new revision instead.', 'error'); renderNca(); return; }
+      const qty = parseFloat($('nca-edit-qty').value);
+      const reason = $('nca-edit-reason').value.trim();
+      const date = $('nca-edit-date').value;
+      if (!(qty > 0)) { notify('Enter the NCA quantity as a number above 0.', 'error'); return; }
+      if (!reason) { notify('A reason is required for every NCA revision.', 'error'); return; }
+      if (!date) { notify('Enter the revision date.', 'error'); return; }
+      const ref = $('nca-edit-ref').value.trim() || `NCA-REV-${version}`;
+      const changes = [['reference', v.ref, ref], ['date', v.date, date], ['qty', `${fmtNum(v.qty)} m²`, `${fmtNum(qty)} m²`], ['reason', v.reason, reason]].filter(([, a, b]) => String(a ?? '') !== String(b));
+      ncaEditing = null;
+      if (!changes.length) { renderNca(); return; }
+      Object.assign(v, { ref, date, qty, reason });
+      logActivity(`Edited NCA v${version}: ${changes.map(([f, a, b]) => `${f} "${a ?? ''}" to "${b}"`).join(', ')}`);
+      notify(`NCA v${version} updated.`, 'success');
+      ncaChanged();
+    }
+    function deleteNcaRevision(version) {
+      const v = appState.ncaVersions.find(x => x.version === version);
+      if (!v || !guard(['BD'], 'delete NCA revisions')) return;
+      if (!ncaEditable(v)) { notify('That revision is locked: it can only be deleted for 10 minutes after saving.', 'error'); renderNca(); return; }
+      if (v !== appState.ncaVersions[appState.ncaVersions.length - 1] || !appState.ncaVersions.slice(0, -1).some(ncaCounts)) { notify('Only the newest revision can be deleted, and the project must keep an NCA.', 'error'); return; }
       askModal({
-        title: `Reject NCA v${version}`, desc: 'A rejection needs a reason. The earlier approved version stays in force.', label: 'Reason', confirm: 'Reject Revision', min: 3,
-        onOk: reason => {
-          v.status = 'REJECTED'; v.rejectReason = reason; v.decidedAt = DEMO_TODAY;
-          logActivity(`Rejected NCA v${version}: ${reason}`);
-          refreshAll();
+        title: `Delete NCA v${version}`, desc: `NCA v${version} (${fmtNum(v.qty)} m²) is removed and the NCA goes back to the version before it. The activity log keeps a record.`,
+        label: 'Why delete it? (for example: typo)', confirm: 'Delete Revision', min: 3,
+        onOk: why => {
+          // The 10 minutes may have run out while the dialog was open
+          if (!ncaEditable(v) || v !== appState.ncaVersions[appState.ncaVersions.length - 1]) { notify('That revision is locked now, so it was not deleted.', 'error'); renderNca(); return; }
+          appState.ncaVersions.pop();
+          ncaEditing = null;
+          logActivity(`Deleted NCA v${version}: ${fmtNum(v.qty)} m² (${why})`);
+          notify(`NCA v${version} deleted. The NCA is back to v${latestNca().version}.`, 'success');
+          ncaChanged();
         }
       });
     }
+    // In the edit row: Enter saves, Escape cancels
+    document.addEventListener('keydown', e => {
+      if (ncaEditing === null || !String(e.target.id || '').startsWith('nca-edit-')) return;
+      if (e.key === 'Enter') { e.preventDefault(); saveNcaEdit(ncaEditing); } else if (e.key === 'Escape') cancelNcaEdit();
+    });
+    let ncaLockTimer = null;
     function renderNca() {
+      // A redraw (autosave, someone else's change) keeps what is being typed in an open edit
+      const draft = ncaEditing !== null && $('nca-edit-qty') ? Object.fromEntries(['ref', 'date', 'qty', 'reason'].map(k => [k, $(`nca-edit-${k}`).value])) : null;
+      const focusId = document.activeElement?.id?.startsWith('nca-edit-') ? document.activeElement.id : '';
       let prev = null;
+      const bd = can('BD');
+      const last = appState.ncaVersions[appState.ncaVersions.length - 1];
+      const field = (id, type, value, label, cls = '') => `<input id="${id}" type="${type}" value="${esc(value ?? '')}" aria-label="${label}" ${type === 'number' ? 'min="0" step="0.01"' : ''} class="w-full min-w-[90px] px-2 py-1 border border-slate-300 rounded ${cls}">`;
       const rows = appState.ncaVersions.map(v => {
-        const delta = prev === null ? '—' : `${v.qty - prev >= 0 ? '+' : ''}${fmtNum(v.qty - prev)} m²`;
-        if (v.status === 'APPROVED') prev = v.qty;
-        const tone = v.status === 'APPROVED' ? 'emerald' : v.status === 'PENDING' ? 'amber' : 'rose';
-        const action = v.status === 'PENDING'
-          ? `<button onclick="decideNca(${v.version}, true)" class="px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-bold mr-1">Approve</button><button onclick="decideNca(${v.version}, false)" class="px-2 py-0.5 rounded border border-rose-300 text-rose-700 text-[11px] font-semibold">Reject</button>`
-          : esc(v.rejectReason || '');
-        return [`v${v.version}`, esc(v.ref), esc(v.date), `<span class="font-mono font-bold">${fmtNum(v.qty)}</span>`, delta, esc(v.reason), pill(v.status, tone), action];
+        const counts = ncaCounts(v);
+        const delta = prev === null || !counts ? '—' : `${v.qty - prev >= 0 ? '+' : ''}${fmtNum(v.qty - prev)} m²`;
+        if (counts) prev = v.qty;
+        if (ncaEditing === v.version && bd && ncaEditable(v)) {
+          const d = draft || v;
+          return [`v${v.version}`, field('nca-edit-ref', 'text', d.ref, 'Reference', 'font-mono'), field('nca-edit-date', 'date', d.date, 'Date'), field('nca-edit-qty', 'number', d.qty, 'Qty in m²', 'font-mono'), delta, field('nca-edit-reason', 'text', d.reason, 'Reason'),
+            `<div class="flex gap-1"><button type="button" onclick="saveNcaEdit(${v.version})" class="sf-btn sf-btn-sm sf-primary">Save</button><button type="button" onclick="cancelNcaEdit()" class="sf-btn sf-btn-sm">Cancel</button></div>`];
+        }
+        const open = ncaEditable(v);
+        const canDelete = open && v === last && appState.ncaVersions.slice(0, -1).some(ncaCounts);
+        const lockedTip = counts ? 'Locked: revisions can be changed for 10 minutes after saving. Save a new revision instead.' : 'Rejected before approvals were removed; it never counted.';
+        const btn = (label, on, call, tip) => `<button type="button" ${on ? `onclick="${call}"` : 'disabled aria-disabled="true"'} title="${esc(tip)}" class="sf-btn sf-btn-sm${on ? '' : ' opacity-40 cursor-not-allowed'}">${label}</button>`;
+        const left = open ? Math.ceil((NCA_EDIT_MS - (Date.now() - v.savedAt)) / 60000) : 0;
+        const actions = bd ? `<div class="flex gap-1">${btn('Edit', open, `editNcaRevision(${v.version})`, open ? `Fix a typo. Open for ${left} more minute${left === 1 ? '' : 's'}.` : lockedTip)}${btn('Delete', canDelete, `deleteNcaRevision(${v.version})`, canDelete ? `Delete this revision. Open for ${left} more minute${left === 1 ? '' : 's'}.` : open ? 'Only the newest revision can be deleted.' : lockedTip)}</div>` : '';
+        const reason = counts ? esc(v.reason) : `<span class="line-through text-slate-400">${esc(v.reason)}</span> <span class="text-[11px] text-rose-700">rejected${v.rejectReason ? `: ${esc(v.rejectReason)}` : ''}</span>`;
+        return [`v${v.version}`, esc(v.ref), esc(v.date), `<span class="font-mono font-bold${counts ? '' : ' line-through text-slate-400'}">${fmtNum(v.qty)}</span>`, delta, reason, actions];
       });
-      $('nca-history').innerHTML = table(['Version', 'Reference', 'Date', 'Qty (m²)', 'Change', 'Reason', 'Status', 'Decision'], rows);
+      $('nca-history').innerHTML = table(['Version', 'Reference', 'Date', 'Qty (m²)', 'Change', 'Reason', bd ? 'Actions' : ''], rows);
       $('bd-nca-pill').textContent = `NCA v${latestNca().version} Active`;
+      if (focusId && $(focusId)) $(focusId).focus();
+      // Grey the buttons out when the next revision's 10 minutes run out
+      clearTimeout(ncaLockTimer);
+      const next = Math.min(...appState.ncaVersions.filter(ncaEditable).map(v => NCA_EDIT_MS - (Date.now() - v.savedAt)));
+      if (Number.isFinite(next)) ncaLockTimer = setTimeout(() => { if (ncaEditing !== null && !ncaEditable(appState.ncaVersions.find(x => x.version === ncaEditing) || {})) ncaEditing = null; renderNca(); }, Math.min(next + 250, 60000));
     }
 
     // =========================================================================
@@ -766,7 +825,10 @@
       appState.projectNo = $('bd-project-no').value.trim();
       appState.projectStatus = projectStatusOf($('bd-status').value);
       appState.poNo = $('bd-po-no').value.trim();
-      appState.ncaNo = $('bd-nca-no').value.trim();
+      // Identified shows the Identified date; Quoted, Confirmed and On Hold show the NCA date
+      const identified = appState.projectStatus === 'Identified';
+      $('bd-nca-date-wrap').classList.toggle('hidden', identified);
+      $('bd-identified-date-wrap').classList.toggle('hidden', !identified);
 
       // A project number like 260011 is project 26001, stream 1
       const code = appState.projectNo;
@@ -1620,7 +1682,6 @@
         status: (appState.existingPlantLoad + appState.ncaArea > appState.plantCapacityCap) ? 'Over Capacity (Alert)' : appState.projectStatus,
         product: appState.productType,
         po: appState.poNo,
-        nca: appState.ncaNo,
         ncaQty: appState.ncaArea,
         designFinal: parseFloat($('des-final-m2').value) || null,
         shortName: $('bd-short-name').value.trim(),
@@ -1894,7 +1955,7 @@
         [],
         [
           'Row', 'Customer & Project Name', 'Stream / Building / Block', 'Project No', 'Countries', 'PIC', 'Status',
-          'Products', 'PO', 'NCA', 'NCA Qty (m²)', 'Payment Term', 'Advance Received / Status',
+          'Products', 'PO', 'NCA Qty (m²)', 'Payment Term', 'Advance Received / Status',
           'Shell Plan Completion Date', 'Design Completion Date', 'LME Base ($/MT)', 'Incoterms',
           'Selling Price ($/m²)', 'Props/WPB/Waler/Acc ($/m²)', 'Aluminium Weight ($/m²)', 'LME Adjusted ($/m²)', 'Freight Adjusted ($/m²)',
           'Final Selling Price ($/m²)', 'Nov 26 (m²)', 'Dec 26 (m²)', 'Jan 27 (m²)', 'Feb 27 (m²)', 'Mar 27 (m²)', 'Apr 27 (m²)',
@@ -1917,7 +1978,6 @@
           r.status,
           r.product,
           r.po,
-          r.nca,
           r.ncaQty,
           r.paymentTerm,
           r.advStatus,
@@ -2092,8 +2152,7 @@
       appState.bankLines.filter(l => l.source === 'Mobile' && l.status === 'OPEN').forEach(l => add('PAYMENT_REPORTED', 'HIGH', l.id, 'Finance', `Payment of ${formatUSD(l.amount)} reported from the field, not confirmed yet`, 2));
       appState.items.filter(i => !itemDone(i) && slaOf(i).over).forEach(i => add('ACCESSORY_SLA', 'HIGH', i.id, 'Production & Logistics', `${i.name} on ${rowLabel(i.row)} is ${hhmm(slaOf(i).left)} past its ${rules.accessoriesSlaHours}h SLA`, 3));
       appState.ncaVersions.forEach(v => {
-        if (v.status === 'PENDING') add('NCA_PENDING', 'MEDIUM', v.version, 'Admin', `NCA v${v.version} (${fmtNum(v.qty)} m²) is waiting for approval`, 1);
-        if (v.status === 'APPROVED' && v.version > 1 && daysBetween(v.decidedAt, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, 'Design, Planning, Production, Dispatch', `NCA v${v.version} approved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
+        if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, 'Design, Planning, Production, Dispatch', `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
       if (appState.lmeMode === 'Variable' && !appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', 'BD', `${appState.projectName}: LME is Variable with no LME rate`, 1);
       appState.updates.forEach((u, i) => {
@@ -2387,7 +2446,6 @@
         col('project', 'Status', r => mr11EditCell(r, 'status', statusBadge(r.status))),
         col('project', 'Products', r => td(esc(r.product), 'font-bold')),
         col('project', 'PO', r => mr11EditCell(r, 'po', esc(r.po))),
-        col('project', 'NCA', r => mr11EditCell(r, 'nca', esc(r.nca))),
         col('finance', 'NCA Qty (m²)', r => td(r.ncaQty.toFixed(2), 'text-right font-bold')),
         col('finance', 'Payment Term', r => td(esc(r.paymentTerm))),
         col('finance', 'Advance Received / Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
