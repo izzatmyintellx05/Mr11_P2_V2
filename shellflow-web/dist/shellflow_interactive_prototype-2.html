@@ -9036,7 +9036,35 @@
           referenceMR11Projects.push({ ...s.project, key: id, isLive: false, _otherProject: true, _cachedLines: s.lines || [] });
         });
       };
-      // Their lines come from their summary, exactly as their own project worked them out
+      // The LME cash price is one system figure an administrator changes each day, but another
+      // project's summary was worked out on the day someone last had it open. So its lines with
+      // Variable LME are re-priced with today's cash price: the LME adjustment, final price and
+      // value move by the difference. Other figures stay as that project saved them.
+      const lmeAdjAt = (cash, base) => ((cash - base) / 1000) * 21.5;
+      function reprice(l, cash) {
+        const base = Number(l.lme), adj = Number(l.lmeAdj);
+        // No contract LME (saved as 0) or no figures: nothing to re-price
+        if (l.lmeType !== 'Variable' || !(base > 0) || !Number.isFinite(adj)) return l;
+        const delta = lmeAdjAt(cash, base) - adj;
+        if (Math.abs(delta) < 1e-9) return l;
+        const final = Number(l.finalPrice) || 0, value = Number(l._value) || 0;
+        return { ...l, lmeAdj: adj + delta, finalPrice: final + delta, _value: final > 0 ? value * (final + delta) / final : value };
+      }
+      function repriceProject(r) {
+        const cash = Number(appState.lmeCash?.value);
+        if (!Number.isFinite(cash) || !Array.isArray(r._cachedLines) || !r._cachedLines.length) return r;
+        const lines = r._cachedLines.map(l => reprice(l, cash));
+        if (lines.every((l, i) => l === r._cachedLines[i])) return r;
+        const before = r._cachedLines.reduce((a, l) => a + (Number(l._value) || 0), 0);
+        const after = lines.reduce((a, l) => a + (Number(l._value) || 0), 0);
+        const qty = Number(r.ncaQty) || 0;
+        const out = { ...r, _cachedLines: lines };
+        if (qty > 0) { const move = (after - before) / qty; out.finalPrice = (Number(r.finalPrice) || 0) + move; out.lmeAdj = (Number(r.lmeAdj) || 0) + move; }
+        return out;
+      }
+      window.mr11RepriceOther = repriceProject;
+      window.allMr11Rows = (orig => function () { return orig.apply(this, arguments).map(r => (r && r._otherProject ? repriceProject(r) : r)); })(window.allMr11Rows);
+      // Their lines come from their summary, exactly as their own project worked them out (re-priced above)
       window.mr11Lines = (orig => function (projects) {
         const list = projects || allMr11Rows();
         const out = [];
