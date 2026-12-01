@@ -36,7 +36,7 @@
     site: ['siteRegister', 'siteProgressM2'],
     incidents: ['incidents'],
     releases: ['releases'],
-    rules: ['rules'],
+    rules: ['rules', 'lmeCash'],
     approvals: ['approvals'],
     reminders: ['reminders', 'doneReminders', 'alertDecisions'],
     reports: ['reports'],

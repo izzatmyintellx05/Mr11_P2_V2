@@ -1062,3 +1062,7 @@
 .sf-fc-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 10px; }
 .sf-fc-chip { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--paper-2, #f1f5f9); font-size: 11px; color: var(--ink-3, #64748b); }
 .sf-fc-chip strong { font-family: ui-monospace, monospace; font-size: 13px; color: var(--ink); }
+
+    /* LME cash price, shown read-only on the BD card (keyed in by an administrator) */
+    .sf-lme-view { padding: 8px 12px; border: 1px dashed var(--joint); border-radius: 8px; background: var(--panel); font-size: 12.5px; color: var(--ink); }
+    .sf-lme-stale { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--oxide-tint); color: var(--oxide); font-size: 11px; font-weight: 700; }

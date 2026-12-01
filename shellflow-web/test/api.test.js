@@ -424,6 +424,23 @@ test('NCA revisions: count when saved, can be fixed for 10 minutes, then are loc
   assert.deepStrictEqual(state.data.sections[key].data.ncaVersions.map(v => [v.version, v.qty]), [[1, 1000], [2, 1250], [3, 1200], [4, 1400]]);
 });
 
+test('LME cash price: only administrators key it in, and a bad price is refused', async () => {
+  const bd = await signedInUser('bd.lme@example.com', ['BD']);
+  const boss = await signedInUser('admin.lme@example.com', ['ADMIN']);
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { rules: { baseVersion: v.data.versions.rules || 0, data } } }));
+  const good = { value: 2650.5, prev: 2600, date: '2026-12-02', by: 'Test admin' };
+  // BD and every other department can read it but not change it
+  assert.deepStrictEqual((await put(bd, { lmeCash: good })).data.denied, ['rules']);
+  assert.deepStrictEqual((await put(boss, { lmeCash: good })).data.saved, ['rules']);
+  for (const wrong of [{ value: 0 }, { value: -5 }, { value: '2650' }, { date: '02/12/2026' }, { date: undefined }, { prev: 'x' }]) {
+    const res = await put(boss, { lmeCash: { ...good, ...wrong } });
+    assert.ok((res.data.invalid || []).some(x => x.section === 'rules'), JSON.stringify(wrong));
+  }
+  const state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections.rules.data.lmeCash, good);
+  await store.clearSections();
+});
+
 test('MR11 lines: only BD and administrators may change them, and bad lines are refused', async () => {
   const bd = await signedInUser('bd.lines@example.com', ['BD']);
   const finance = await signedInUser('finance.lines@example.com', ['FINANCE']);

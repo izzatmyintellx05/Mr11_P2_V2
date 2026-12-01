@@ -381,8 +381,9 @@
                 <input type="number" id="bd-lme-base" value="2600" oninput="recalculateCommercial()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800">
               </div>
               <div>
-                <label class="sf-bd-label">LME cash price today ($/MT)</label>
-                <input type="number" id="bd-lme-today" value="3190" oninput="recalculateCommercial()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800">
+                <!-- A system figure an administrator keys in each day (Master Schedule > Rates & LME), not BD -->
+                <span class="sf-bd-label">LME cash price today ($/MT)</span>
+                <div id="bd-lme-cash-view" class="sf-lme-view" role="status"></div>
               </div>
               <div>
                 <label class="sf-bd-label">LME type</label>
