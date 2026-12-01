@@ -1066,3 +1066,16 @@
     /* LME cash price, shown read-only on the BD card (keyed in by an administrator) */
     .sf-lme-view { padding: 8px 12px; border: 1px dashed var(--joint); border-radius: 8px; background: var(--panel); font-size: 12.5px; color: var(--ink); }
     .sf-lme-stale { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--oxide-tint); color: var(--oxide); font-size: 11px; font-weight: 700; }
+
+    /* BD price card: LME, aluminium and freight by product type (mr11-lines.js). The blocks take the
+       card's full width, and the hidden carriers of the old project-wide values stay hidden. */
+    .sf-bd-fields > #bd-type-pricing { grid-column: 1 / -1; display: grid; justify-content: stretch; }
+    .sf-bd-fields > .sf-hidden-carrier { display: none; }
+    .sf-tp-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; }
+    .sf-tp-block { border: 1px solid var(--joint); border-radius: 8px; background: var(--face); padding: 10px 12px; display: grid; gap: 8px; }
+    .sf-tp-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 13px; }
+    .sf-tp-title span { font-size: 11.5px; color: var(--ink-3); }
+    .sf-tp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+    .sf-tp-field { display: grid; gap: 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+    .sf-tp-sum { font-size: 11.5px; color: var(--ink-3); }
+    .sf-tp-sum strong { color: var(--ink); }

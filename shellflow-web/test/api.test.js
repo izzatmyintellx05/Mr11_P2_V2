@@ -441,6 +441,27 @@ test('LME cash price: only administrators key it in, and a bad price is refused'
   await store.clearSections();
 });
 
+test('pricing by product type: saved with the lines by BD, and bad figures are refused', async () => {
+  const bd = await signedInUser('bd.types@example.com', ['BD']);
+  const design = await signedInUser('design.types@example.com', ['DESIGN']);
+  const key = 'lines@PTYPE1';
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { [key]: { baseVersion: v.data.versions[key] || 0, data } } }));
+  const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400 }];
+  const typePricing = {
+    'MFE New': { lmeMode: 'Variable', lmeBase: 2600, freezeAdj: 0, aluminium: 1.5, freight: 6.545 },
+    'MFE Used (Refurbished)': { lmeMode: 'Fixed', lmeBase: null, freezeAdj: 0, aluminium: 0, freight: 4 }
+  };
+  assert.deepStrictEqual((await put(design, { mr11Lines, typePricing })).data.denied, [key]);
+  assert.deepStrictEqual((await put(bd, { mr11Lines, typePricing })).data.saved, [key]);
+  for (const wrong of [{ lmeMode: 'Floating' }, { lmeBase: -1 }, { aluminium: '1.5' }, { freight: undefined }, { freezeAdj: 1e9 }]) {
+    const res = await put(bd, { mr11Lines, typePricing: { ...typePricing, 'MFE New': { ...typePricing['MFE New'], ...wrong } } });
+    assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
+  }
+  assert.ok(((await put(bd, { mr11Lines, typePricing: [] })).data.invalid || []).some(x => x.section === key));
+  const state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections[key].data.typePricing, typePricing);
+});
+
 test('MR11 lines: only BD and administrators may change them, and bad lines are refused', async () => {
   const bd = await signedInUser('bd.lines@example.com', ['BD']);
   const finance = await signedInUser('finance.lines@example.com', ['FINANCE']);

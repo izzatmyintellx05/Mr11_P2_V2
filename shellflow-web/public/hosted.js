@@ -44,7 +44,7 @@
     updates: ['updates'],
     notes: ['notes'],
     comments: ['comments'],
-    lines: ['mr11Lines'],
+    lines: ['mr11Lines', 'typePricing'],
     lineFinance: ['lineFinance'], lineDesign: ['lineDesign'], lineProduction: ['lineProduction'], lineDispatch: ['lineDispatch'], lineSite: ['lineSite']
   };
   const WRITERS = {

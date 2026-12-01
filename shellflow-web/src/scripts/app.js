@@ -904,20 +904,26 @@
       const basePrice = priceInput / USD_RATES[currency];
       $('bd-price-usd-hint').textContent = currency === 'USD' ? '' : `${formatUSD(basePrice)} / m² at the sample rate of ${USD_RATES[currency]} ${currency} per USD`;
       const propsAcc = Math.max(0, parseFloat(document.getElementById('bd-props-acc')?.value) || 0);
-      const aluminium = parseFloat($('bd-aluminium').value) || 0;
-      const lmeMode = document.getElementById('bd-lme-mode').value;
-      const lmeBase = parseFloat(document.getElementById('bd-lme-base').value);
+      // LME type, contract LME, aluminium and freight are set per product type (mr11-lines.js). These
+      // hidden project fields hold the values saved before that, and are each product type's start.
+      const defaults = {
+        lmeMode: document.getElementById('bd-lme-mode').value,
+        lmeBase: parseFloat(document.getElementById('bd-lme-base').value),
+        freezeAdj: parseFloat($('bd-freeze-adj').value) || 0,
+        aluminium: parseFloat($('bd-aluminium').value) || 0,
+        freight: parseFloat(document.getElementById('bd-surcharge-m2').value) || 0
+      };
+      appState.pricingDefaults = defaults;
       // The LME cash price is the system figure an administrator keys in each day
       const lmeToday = Number(appState.lmeCash?.value) || 0;
-      const surcharge = parseFloat(document.getElementById('bd-surcharge-m2').value) || 0;
-      $('bd-freeze-wrap').classList.toggle('hidden', lmeMode !== 'Freeze');
-
+      appState.lmeToday = lmeToday;
+      // The project's figures are the lines' product types weighted by m²
+      const mix = typeof window.liveTypeMix === 'function' ? window.liveTypeMix() : null;
       let lmeAdj = 0;
-      if (lmeMode === 'Variable' && !isNaN(lmeBase)) {
-        lmeAdj = ((lmeToday - lmeBase) / 1000) * 21.5;
-      } else if (lmeMode === 'Freeze') {
-        lmeAdj = parseFloat($('bd-freeze-adj').value) || 0;
-      }
+      if (defaults.lmeMode === 'Variable' && !isNaN(defaults.lmeBase)) lmeAdj = ((lmeToday - defaults.lmeBase) / 1000) * 21.5;
+      else if (defaults.lmeMode === 'Freeze') lmeAdj = defaults.freezeAdj;
+      let aluminium = defaults.aluminium, surcharge = defaults.freight, lmeMode = defaults.lmeMode, lmeBase = defaults.lmeBase, hasRate = !isNaN(defaults.lmeBase);
+      if (mix) ({ lmeAdj, aluminium, freight: surcharge, lmeMode, lmeBase, hasRate } = mix);
 
       const finalUnitRate = basePrice + propsAcc + lmeAdj + aluminium + surcharge;
       const totalContract = area * finalUnitRate;
@@ -928,8 +934,7 @@
       appState.aluminium = aluminium;
       appState.lmeMode = lmeMode;
       appState.lmeBase = isNaN(lmeBase) ? 0 : lmeBase;
-      appState.lmeHasRate = !isNaN(lmeBase);
-      appState.lmeToday = lmeToday;
+      appState.lmeHasRate = hasRate;
       appState.surchargeM2 = surcharge;
       appState.lmeAdjM2 = lmeAdj;
       appState.finalUnitRate = finalUnitRate;
@@ -973,7 +978,7 @@
     }
     function renderBdWarnings() {
       const w = [];
-      if (appState.lmeMode === 'Variable' && !appState.lmeHasRate) w.push('LME is Variable with no LME rate. Fill in the contract LME rate.');
+      if (!appState.lmeHasRate) w.push('A product type has Variable LME with no contract LME rate. Fill it in under its product type.');
       const termsTotal = termsList().reduce((a, t) => a + t.pct, 0);
       if (Math.abs(termsTotal - 100) >= 0.001) w.push(`Payment terms total ${fmtNum(termsTotal, 0)}%. They must total 100%.`);
       if ($('bd-nca-date').value && $('bd-po-date').value && $('bd-nca-date').value < $('bd-po-date').value) w.push('NCA date is before the PO date.');
@@ -2160,7 +2165,7 @@
         if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, 'Design, Planning, Production, Dispatch', `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
       if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, 'Admin', `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
-      if (appState.lmeMode === 'Variable' && !appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', 'BD', `${appState.projectName}: LME is Variable with no LME rate`, 1);
+      if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', 'BD', `${appState.projectName}: a product type has Variable LME with no contract LME rate`, 1);
       appState.updates.forEach((u, i) => {
         if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, u.who, `${u.kind} update on ${u.row} has no source`, 11);
         if (u.urgent) add('URGENT_INPUT', 'HIGH', `${u.when}-${i}`, 'Finance', `Urgent ${u.kind} update on ${u.row}: ${u.detail}`, 11);
@@ -2663,7 +2668,7 @@
       if (!/^\d{4}-/.test(r.designDate)) issues.push('Design completion date is missing');
       if (Math.abs(r.totalForecastM2 - r.ncaQty) >= 0.05) issues.push(`Monthly forecast differs from NCA by ${fmtNum(r.totalForecastM2 - r.ncaQty)} m²`);
       if (r.isLive && Math.abs(termsList().reduce((a, t) => a + t.pct, 0) - 100) >= 0.001) issues.push('Payment terms do not total 100%');
-      if (r.isLive && appState.lmeMode === 'Variable' && !appState.lmeHasRate) issues.push('LME is Variable with no LME rate');
+      if (r.isLive && !appState.lmeHasRate) issues.push('A product type has Variable LME with no contract LME rate');
       return issues;
     }
     function renderValidation() {

@@ -108,6 +108,21 @@ const VALIDATORS = {
     const norm = v => String(v || '').trim().toLowerCase();
     const keys = lines.map(l => [String(l.stream || '').replace(/[^0-9.]/g, '') || '1', norm(l.formwork), norm(l.product)].join('|'));
     if (new Set(keys).size !== keys.length) fail('Two MR11 lines have the same stream, formwork type and product type');
+    // LME type, contract LME, freeze adjustment, aluminium and freight for each product type
+    if (d.typePricing !== undefined) {
+      const tp = d.typePricing;
+      if (!tp || typeof tp !== 'object' || Array.isArray(tp)) fail('Pricing by product type is not valid');
+      const entries = Object.entries(tp);
+      if (entries.length > 30) fail('There are too many product types');
+      const amount = v => isNum(v) && Math.abs(v) <= 100000;
+      entries.forEach(([type, p]) => {
+        const ok = type.length > 0 && type.length <= 80 && p && typeof p === 'object' && !Array.isArray(p)
+          && ['Variable', 'Fixed', 'Freeze'].includes(p.lmeMode)
+          && (p.lmeBase === null || p.lmeBase === undefined || (isNum(p.lmeBase) && p.lmeBase >= 0 && p.lmeBase <= 100000))
+          && amount(p.freezeAdj) && amount(p.aluminium) && amount(p.freight);
+        if (!ok) fail('Pricing by product type is not valid');
+      });
+    }
   },
   lineFinance: d => checkLineTrack(d, 'lineFinance'),
   lineDesign: d => checkLineTrack(d, 'lineDesign'),
