@@ -179,6 +179,7 @@
             <button type="button" onclick="switchTab(11)" id="tab-btn-11" class="sf-tool step-btn-inactive"><i data-lucide="clipboard-check"></i><span>Approvals &amp; Log</span></button>
             <button type="button" onclick="switchTab(12)" id="tab-btn-12" class="sf-tool step-btn-inactive"><i data-lucide="file-bar-chart"></i><span>Reports</span></button>
             <button type="button" onclick="switchTab(19)" id="tab-btn-19" class="sf-tool sf-new step-btn-inactive"><i data-lucide="chart-gantt"></i><span>Timeline</span></button>
+            <button type="button" onclick="switchTab(20)" id="tab-btn-20" class="sf-tool sf-new step-btn-inactive"><i data-lucide="archive-x"></i><span>Lost Projects</span></button>
             <button type="button" onclick="switchTab(13)" id="tab-btn-13" class="sf-tool step-btn-inactive"><i data-lucide="smartphone"></i><span>Mobile App</span></button>
             <button type="button" onclick="switchTab(14)" id="tab-btn-14" class="sf-tool step-btn-inactive"><i data-lucide="sliders-horizontal"></i><span>Rules (Admin)</span></button>
             <button type="button" onclick="switchTab(15)" id="tab-btn-15" class="sf-tool step-btn-inactive"><i data-lucide="line-chart"></i><span>CEO Executive Hub</span></button>
@@ -192,6 +193,7 @@
 
   <!-- MAIN WORKSPACE CONTAINER -->
   <main class="sf-main w-full mx-auto py-6 flex-1 space-y-6">
+    <div id="lp-banner" class="sf-lost-banner" role="status" hidden></div>
     <div id="sf-pagehead" class="sf-pagehead"></div>
 
     <!-- ========================================================================= -->
@@ -251,6 +253,8 @@
                   <option value="Confirmed" selected>Confirmed</option>
                   <option value="On Hold">On Hold</option>
                 </select>
+                <!-- Mark as Lost, or when it was lost with Revive (lost-projects.js) -->
+                <div id="bd-lost-slot" class="mt-1.5"></div>
                 <datalist id="bd-state-list">
                   <option value="Johor"></option><option value="Kedah"></option><option value="Kelantan"></option><option value="Kuala Lumpur"></option><option value="Labuan"></option><option value="Melaka"></option><option value="Negeri Sembilan"></option><option value="Pahang"></option><option value="Penang"></option><option value="Perak"></option><option value="Perlis"></option><option value="Putrajaya"></option><option value="Sabah"></option><option value="Sarawak"></option><option value="Selangor"></option><option value="Terengganu"></option>
                   <option value="Andhra Pradesh"></option><option value="Delhi"></option><option value="Gujarat"></option><option value="Karnataka"></option><option value="Kerala"></option><option value="Maharashtra"></option><option value="Tamil Nadu"></option><option value="Telangana"></option><option value="Uttar Pradesh"></option><option value="West Bengal"></option>
@@ -1915,6 +1919,13 @@
         <div class="overflow-x-auto"><table class="sf-table" id="tl-table"></table></div>
       </div>
     </section>
+
+    <!-- ========================================================================= -->
+    <!-- LOST PROJECTS: projects BD marked lost, kept out of the live views (lost-projects.js) -->
+    <!-- ========================================================================= -->
+    <section id="step-panel-20" class="step-panel space-y-5 hidden">
+      <div id="lp-root" class="space-y-5"></div>
+    </section>
   </main>
 
   <div id="sf-cmdk" class="sf-cmdk" role="dialog" aria-modal="true" aria-label="Search MR11 System" onclick="if (event.target === this) closeCommand()">
@@ -1944,6 +1955,7 @@
   <script><!--@include scripts/dept-tables.js--></script>
   <script><!--@include scripts/lazy-libs.js--></script>
   <script><!--@include scripts/perf.js--></script>
+  <script><!--@include scripts/lost-projects.js--></script>
 
 <!--@if hosted--><script src="/hosted.js"></script>
 <!--@endif--></body></html>

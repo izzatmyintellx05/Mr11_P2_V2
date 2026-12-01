@@ -402,6 +402,16 @@
     .sf-slab-head h2 { font-size: 15px; font-weight: 700; }
     .sf-slab-head span { font-size: 12px; color: var(--ink-3); }
     .sf-empty { padding: 22px 20px; font-size: 12.5px; color: var(--ink-3); }
+    /* Lost projects (lost-projects.js) */
+    .sf-lost-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 16px; border: 1px solid var(--oxide); border-left-width: 4px; border-radius: var(--radius); background: var(--oxide-tint); color: var(--ink); font-size: 13px; }
+    .sf-lost-banner[hidden] { display: none; }
+    .sf-lost-banner-actions { display: flex; gap: 8px; }
+    .sf-lost-note { font-size: 12px; font-weight: 600; color: var(--oxide); }
+    .sf-lost-note .sf-link { color: var(--ink); text-decoration: underline; font-weight: 700; }
+    .sf-lost-btn { color: var(--oxide); border-color: var(--oxide); }
+    .sf-lost-remark { min-width: 220px; max-width: 420px; white-space: normal; }
+    .sf-lost-table th.sf-num, .sf-lost-table td.sf-num { text-align: right; white-space: nowrap; }
+    .sf-lost-table .sf-lost-name { min-width: 170px; }
     .sf-list { list-style: none; margin: 0; padding: 0; }
     .sf-item { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--joint-soft); font-size: 12.5px; }
     .sf-item:first-child { border-top: 0; }

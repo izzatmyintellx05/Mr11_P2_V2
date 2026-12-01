@@ -163,7 +163,7 @@
       };
 
       // ---- The sheet ----
-      const allLines = () => mr11Lines(allMr11Rows().filter(r => r.isLive || r._otherProject)).filter(r => !window.sfInScope || window.sfInScope(r));
+      const allLines = () => mr11Lines(mr11RowsKeepLive().filter(r => r.isLive || r._otherProject)).filter(r => !window.sfInScope || window.sfInScope(r));
       const valueOf = (t, c, r) => (c.type === 'show' ? c.value(r) : (ownOf(r, t.key, c.f) ?? (c.def ? c.def(r) : '')));
       function cell(t, c, r, editable, first) {
         const cls = [c.stick ? 'sf-dt-stick' : '', c.wide ? 'sf-dt-wide' : ''].filter(Boolean).join(' ');

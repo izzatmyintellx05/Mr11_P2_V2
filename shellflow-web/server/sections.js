@@ -52,6 +52,8 @@ function baseName(name) {
   return m && PROJECT_SCOPED.has(m[1]) ? m[1] : name;
 }
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// The project statuses a project can be lost from (BD's Status list)
+const LOST_STAGES = ['Quoted', 'Identified', 'Confirmed', 'On Hold'];
 const fail = message => { const e = new Error(message); e.invalid = true; throw e; };
 const isNum = v => typeof v === 'number' && Number.isFinite(v);
 const isText = (v, max = 2000) => v === undefined || v === null || (typeof v === 'string' && v.length <= max);
@@ -117,6 +119,20 @@ const VALIDATORS = {
     list.forEach(p => {
       if (!p || !SAFE_KEY.test(String(p.id || '')) || !isText(p.name, 120) || !isText(p.createdAt, 40)) fail('A project is not valid');
     });
+    // Lost projects, by project id: the status it had, when, why and who, and its figures that day
+    if (d.lost !== undefined) {
+      if (!d.lost || typeof d.lost !== 'object' || Array.isArray(d.lost)) fail('Lost projects must be an object');
+      const entries = Object.entries(d.lost);
+      if (entries.length > 200) fail('There are too many lost projects');
+      entries.forEach(([id, r]) => {
+        const ok = SAFE_KEY.test(id) && r && typeof r === 'object' && !Array.isArray(r)
+          && LOST_STAGES.includes(r.before) && DATE.test(String(r.date || ''))
+          && typeof r.remark === 'string' && r.remark.trim().length >= 3 && r.remark.length <= 500
+          && typeof r.by === 'string' && r.by.length <= 120 && isText(r.name, 160) && isText(r.projectNo, 40)
+          && isNum(r.ncaM2) && r.ncaM2 >= 0 && isNum(r.value) && r.value >= 0;
+        if (!ok) fail('A lost project is not valid');
+      });
+    }
   },
   summary(d) {
     if (JSON.stringify(d).length > 400000) fail('The project summary is too large');
