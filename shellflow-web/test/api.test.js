@@ -446,7 +446,7 @@ test('pricing by product type and props per line: saved with the lines by BD, an
   const design = await signedInUser('design.types@example.com', ['DESIGN']);
   const key = 'lines@PTYPE1';
   const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { [key]: { baseVersion: v.data.versions[key] || 0, data } } }));
-  const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600, props: true, propsRate: 12.5 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400, props: false, propsRate: 0 }];
+  const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600, props: true, propsRate: 12.5 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400, props: false, propsRate: 0, price: null, needsPrice: true }];
   const typePricing = {
     'MFE New': { lmeMode: 'Variable', lmeBase: 2600, freezeAdj: 0, aluminium: 1.5, freight: 6.545 },
     'MFE Used (Refurbished)': { lmeMode: 'Fixed', lmeBase: null, freezeAdj: 0, aluminium: 0, freight: 4 }
@@ -459,7 +459,7 @@ test('pricing by product type and props per line: saved with the lines by BD, an
   }
   assert.ok(((await put(bd, { mr11Lines, typePricing: [] })).data.invalid || []).some(x => x.section === key));
   // Each line's props: supplied or not, and a rate from 0 up
-  for (const wrong of [{ props: 'yes' }, { propsRate: -1 }, { propsRate: '12' }]) {
+  for (const wrong of [{ props: 'yes' }, { propsRate: -1 }, { propsRate: '12' }, { needsPrice: 'yes' }]) {
     const res = await put(bd, { mr11Lines: [{ ...mr11Lines[0], ...wrong }, mr11Lines[1]], typePricing });
     assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
   }

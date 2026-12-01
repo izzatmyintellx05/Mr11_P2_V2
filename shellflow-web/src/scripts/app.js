@@ -899,10 +899,13 @@
     function recalculateCommercial() {
       const area = appState.simOrderArea ?? latestNca().qty;
       $('bd-nca-area').value = area;
+      // Selling prices are per MR11 line, in USD (mr11-lines.js). The hidden project price is the one
+      // saved before that (in its old currency, converted at the sample rate), and lines saved with no
+      // price of their own keep it.
       const priceInput = Math.max(0, parseFloat(document.getElementById('bd-base-price').value) || 0);
       const currency = $('bd-price-currency').value;
-      const basePrice = priceInput / USD_RATES[currency];
-      $('bd-price-usd-hint').textContent = currency === 'USD' ? '' : `${formatUSD(basePrice)} / m² at the sample rate of ${USD_RATES[currency]} ${currency} per USD`;
+      appState.legacyBasePrice = priceInput / (USD_RATES[currency] || 1);
+      let basePrice = appState.legacyBasePrice;
       // LME type, contract LME, aluminium and freight are set per product type, and props per line
       // (mr11-lines.js). These hidden project fields hold the values saved before that, and are the
       // starting values for product types and lines that have none of their own yet.
@@ -924,7 +927,7 @@
       if (defaults.lmeMode === 'Variable' && !isNaN(defaults.lmeBase)) lmeAdj = ((lmeToday - defaults.lmeBase) / 1000) * 21.5;
       else if (defaults.lmeMode === 'Freeze') lmeAdj = defaults.freezeAdj;
       let propsAcc = defaults.props, aluminium = defaults.aluminium, surcharge = defaults.freight, lmeMode = defaults.lmeMode, lmeBase = defaults.lmeBase, hasRate = !isNaN(defaults.lmeBase);
-      if (mix) ({ props: propsAcc, lmeAdj, aluminium, freight: surcharge, lmeMode, lmeBase, hasRate } = mix);
+      if (mix) ({ base: basePrice, props: propsAcc, lmeAdj, aluminium, freight: surcharge, lmeMode, lmeBase, hasRate } = mix);
 
       const finalUnitRate = basePrice + propsAcc + lmeAdj + aluminium + surcharge;
       const totalContract = area * finalUnitRate;
@@ -981,6 +984,8 @@
     function renderBdWarnings() {
       const w = [];
       if (!appState.lmeHasRate) w.push('A product type has Variable LME with no contract LME rate. Fill it in under its product type.');
+      const unpriced = typeof window.linesWithoutPrice === 'function' ? window.linesWithoutPrice() : [];
+      if (unpriced.length) w.push(`${unpriced.length === 1 ? 'Line' : 'Lines'} ${unpriced.join(', ')} ${unpriced.length === 1 ? 'has' : 'have'} no selling price. Enter it on the line.`);
       const termsTotal = termsList().reduce((a, t) => a + t.pct, 0);
       if (Math.abs(termsTotal - 100) >= 0.001) w.push(`Payment terms total ${fmtNum(termsTotal, 0)}%. They must total 100%.`);
       if ($('bd-nca-date').value && $('bd-po-date').value && $('bd-nca-date').value < $('bd-po-date').value) w.push('NCA date is before the PO date.');
