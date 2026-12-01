@@ -91,6 +91,9 @@ const VALIDATORS = {
       if (!l || typeof l !== 'object' || Array.isArray(l)) fail('An MR11 line is not valid');
       if (!SAFE_KEY.test(String(l.id || '')) || !isNum(l.m2) || l.m2 < 0 || l.m2 > 10000000) fail('An MR11 line is not valid');
       if (!isText(l.stream, 60) || !isText(l.blocks, 300) || !isText(l.formwork, 80) || !isText(l.product, 80) || !isText(l.terms, 80)) fail('MR11 line text is not valid');
+      // Props, WPB, waler & accessories: supplied or not, and the rate in USD/m²
+      if (l.props !== undefined && typeof l.props !== 'boolean') fail('An MR11 line is not valid');
+      if (l.propsRate !== undefined && l.propsRate !== null && (!isNum(l.propsRate) || l.propsRate < 0 || l.propsRate > 100000)) fail('An MR11 line is not valid');
       // A line's own selling price in USD per m²; none means the project's price
       if (l.price !== undefined && l.price !== null && (!isNum(l.price) || l.price < 0 || l.price > 1000000)) fail('An MR11 line price is not valid');
       // A line's own monthly forecast: up to 6 months of m²
@@ -108,12 +111,34 @@ const VALIDATORS = {
     const norm = v => String(v || '').trim().toLowerCase();
     const keys = lines.map(l => [String(l.stream || '').replace(/[^0-9.]/g, '') || '1', norm(l.formwork), norm(l.product)].join('|'));
     if (new Set(keys).size !== keys.length) fail('Two MR11 lines have the same stream, formwork type and product type');
+    // LME type, contract LME, freeze adjustment, aluminium and freight for each product type
+    if (d.typePricing !== undefined) {
+      const tp = d.typePricing;
+      if (!tp || typeof tp !== 'object' || Array.isArray(tp)) fail('Pricing by product type is not valid');
+      const entries = Object.entries(tp);
+      if (entries.length > 30) fail('There are too many product types');
+      const amount = v => isNum(v) && Math.abs(v) <= 100000;
+      entries.forEach(([type, p]) => {
+        const ok = type.length > 0 && type.length <= 80 && p && typeof p === 'object' && !Array.isArray(p)
+          && ['Variable', 'Fixed', 'Freeze'].includes(p.lmeMode)
+          && (p.lmeBase === null || p.lmeBase === undefined || (isNum(p.lmeBase) && p.lmeBase >= 0 && p.lmeBase <= 100000))
+          && amount(p.freezeAdj) && amount(p.aluminium) && amount(p.freight);
+        if (!ok) fail('Pricing by product type is not valid');
+      });
+    }
   },
   lineFinance: d => checkLineTrack(d, 'lineFinance'),
   lineDesign: d => checkLineTrack(d, 'lineDesign'),
   lineProduction: d => checkLineTrack(d, 'lineProduction'),
   lineDispatch: d => checkLineTrack(d, 'lineDispatch'),
   lineSite: d => checkLineTrack(d, 'lineSite'),
+  // The rules are administrators' only. They carry the system LME cash price (USD/MT), keyed in daily
+  rules(d) {
+    const l = d.lmeCash;
+    if (l === undefined || l === null) return;
+    if (typeof l !== 'object' || Array.isArray(l) || !isNum(l.value) || l.value <= 0 || l.value > 100000 || !DATE.test(String(l.date || ''))
+      || !isText(l.by, 120) || (l.prev !== undefined && l.prev !== null && !isNum(l.prev))) fail('The LME cash price is not valid');
+  },
   projects(d) {
     const list = Array.isArray(d.projects) ? d.projects : d.projects === undefined ? [] : fail('projects must be a list');
     if (list.length > 200) fail('There are too many projects');

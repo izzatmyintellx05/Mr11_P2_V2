@@ -96,6 +96,8 @@
             pendingM2: part(p.pendingM2),
             basePrice: money.base,
             finalPrice: money.final,
+            // A live line shows its own product type's LME and add-ons
+            ...(money.pricing ? { propsAcc: money.props.rate, lmeType: money.pricing.lmeMode, lme: money.pricing.lmeBase ?? 0, lmeAdj: money.pricing.lmeAdj, aluminium: money.pricing.aluminium, freightAdj: money.pricing.freight } : {}),
             paymentTerm: money.text,
             advancePct: money.advancePct,
             advStatus: /CLEARED/.test(p.advStatus) ? `CLEARED (${fmtNum(money.advancePct, 0)}%)` : p.advStatus,
@@ -225,16 +227,82 @@
       if (p.isLive) return origTermsList().map(t => ({ type: t.type, pct: t.pct }));
       return parseTerms(p._listTerm ?? p.paymentTerm);
     }
+    // ---- Pricing by product type (live project) ----
+    // LME type, contract LME, freeze adjustment, aluminium and freight are set for each product
+    // type the lines use, in appState.typePricing[productType] (saved with the lines). A type
+    // with nothing saved uses the project's values from before this change (appState.pricingDefaults),
+    // so existing projects keep their prices until BD changes them.
+    const LME_MODES = ['Variable', 'Fixed', 'Freeze'];
+    if (!appState.typePricing || typeof appState.typePricing !== 'object') appState.typePricing = {};
+    function pricingDefaults() {
+      const d = appState.pricingDefaults || {};
+      return { lmeMode: LME_MODES.includes(d.lmeMode) ? d.lmeMode : 'Variable', lmeBase: Number.isFinite(d.lmeBase) ? d.lmeBase : null, freezeAdj: Number(d.freezeAdj) || 0, aluminium: Number(d.aluminium) || 0, freight: Number(d.freight) || 0 };
+    }
+    function typePricingOf(type) {
+      const d = pricingDefaults();
+      const s = (appState.typePricing || {})[type] || {};
+      return {
+        lmeMode: LME_MODES.includes(s.lmeMode) ? s.lmeMode : d.lmeMode,
+        lmeBase: s.lmeBase === undefined ? d.lmeBase : (Number.isFinite(s.lmeBase) ? s.lmeBase : null),
+        freezeAdj: Number.isFinite(s.freezeAdj) ? s.freezeAdj : d.freezeAdj,
+        aluminium: Number.isFinite(s.aluminium) ? s.aluminium : d.aluminium,
+        freight: Number.isFinite(s.freight) ? s.freight : d.freight,
+        own: !!(appState.typePricing || {})[type]
+      };
+    }
+    // A product type's add-ons per m²: LME adjustment (Variable: (cash - contract) / 1000 x 21.5,
+    // Fixed: 0, Freeze: the frozen figure), aluminium and freight
+    function typeAddOns(type) {
+      const t = typePricingOf(type);
+      const cash = Number(appState.lmeCash?.value) || 0;
+      const lmeAdj = t.lmeMode === 'Variable' ? (t.lmeBase === null ? 0 : ((cash - t.lmeBase) / 1000) * 21.5) : t.lmeMode === 'Freeze' ? t.freezeAdj : 0;
+      return { ...t, lmeAdj, total: lmeAdj + t.aluminium + t.freight, hasRate: t.lmeMode !== 'Variable' || t.lmeBase !== null };
+    }
+    // Props, WPB, waler & accessories are per line: a tick box and a rate (USD/m²) added to that
+    // line's final price. A line saved before this has no tick yet: it counts as ticked at the
+    // project's old rate (kept in a hidden field), so its price does not change until BD sets it.
+    function lineProps(l) {
+      const legacy = !l || l.props === undefined;
+      const legacyRate = Number((appState.pricingDefaults || {}).props) || 0;
+      const on = legacy ? legacyRate > 0 : l.props === true;
+      const rate = !on ? 0 : legacy ? legacyRate : (Number(l.propsRate) || 0);
+      return { on, rate, legacy };
+    }
+    window.lineProps = lineProps;
+    // The product types the live lines use, in the order they first appear
+    function liveProductTypes() { return [...new Set(appState.mr11Lines.map(l => String(l.product || appState.productType || '').trim()).filter(Boolean))]; }
+    // The project's figures: each line's product type weighted by its m² (recalculateCommercial reads this)
+    window.liveTypeMix = function () {
+      const lines = appState.mr11Lines;
+      const m2 = lines.reduce((a, l) => a + (Number(l.m2) || 0), 0);
+      const types = liveProductTypes();
+      if (!types.length) return null;
+      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * f(typeAddOns(l.product || appState.productType)), 0) / m2 : f(typeAddOns(types[0])));
+      const each = types.map(typeAddOns);
+      const one = each.length === 1;
+      const props = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
+      return {
+        props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
+        lmeMode: one ? each[0].lmeMode : 'By product type', lmeBase: one ? (each[0].lmeBase ?? NaN) : NaN,
+        hasRate: each.every(t => t.hasRate), byType: types.map((type, i) => ({ type, ...each[i] }))
+      };
+    };
     function lineMoney(p, l) {
       const listBase = Number(p._listBase ?? p.basePrice) || 0;
       const listFinal = Number(p._listFinal ?? p.finalPrice) || 0;
       const base = ownPrice(l) ? Number(l.price) : listBase;
       const terms = ownTerms(l) ? parseTerms(l.terms) : projectTermsOf(p);
+      // A live line's final price: its selling price, its own props rate, and its product type's
+      // add-ons. Other projects' lines keep their project's add-ons.
+      const type = p.isLive ? typeAddOns(l.product || appState.productType) : null;
+      const props = p.isLive ? lineProps(l) : null;
+      const final = type ? base + props.rate + type.total : listFinal + (base - listBase);
       return {
-        base, final: listFinal + (base - listBase), terms, advancePct: advanceOf(terms),
+        base, final, terms, advancePct: advanceOf(terms),
         // Always written the same way ("20% Advance / 80% CAD"), so the Payment Term filter groups them
         text: terms.length ? formatTerms(terms) : (p._listTerm ?? p.paymentTerm),
-        ownPrice: ownPrice(l), ownTerms: ownTerms(l)
+        ownPrice: ownPrice(l), ownTerms: ownTerms(l),
+        pricing: type, props
       };
     }
     // A project row keeps its own price and terms as the default for its lines, and shows
@@ -265,7 +333,8 @@
       const m2 = liveLinesTotal();
       const scale = m2 > 0 ? appState.ncaArea / m2 : 0;
       const rows = appState.mr11Lines.map(l => { const money = lineMoney(p, l); return { l, money, value: (Number(l.m2) || 0) * scale * money.final }; });
-      const priced = m2 > 0 && appState.mr11Lines.some(ownPrice);
+      // The lines decide the value when they have their own prices or more than one product type
+      const priced = m2 > 0 && (appState.mr11Lines.some(ownPrice) || liveProductTypes().length > 1 || new Set(appState.mr11Lines.map(l => lineProps(l).rate)).size > 1);
       const value = priced ? rows.reduce((a, x) => a + x.value, 0) : appState.ncaArea * appState.finalUnitRate;
       return { rows, value, rate: priced && appState.ncaArea ? value / appState.ncaArea : appState.finalUnitRate, priced, termed: m2 > 0 && appState.mr11Lines.some(ownTerms) };
     }
@@ -299,6 +368,7 @@
     window.recalculateCommercial = (orig => function () {
       const out = orig.apply(this, arguments);
       syncLiveContract();
+      renderTypePricing();
       return out;
     })(window.recalculateCommercial);
     // A sample project's open advance is what its lines' advances add up to
@@ -328,8 +398,14 @@
       const box = $('bd-lines');
       // Never redraw under someone who is typing in a line. A focused button (Add a line, Remove,
       // Spread...) is not typing: skipping the redraw then hid the change it had just made.
+      // A field whose change was just applied (a month, the number of months, an m² figure) is not
+      // being typed in any more: redraw at once so the change shows, and put the cursor back on it.
       const focused = document.activeElement;
-      if (!box || (box.contains(focused) && focused.matches('input, select, textarea'))) return;
+      const applied = lineChangeSource;
+      lineChangeSource = null;
+      if (!box || (!applied && box.contains(focused) && focused.matches('input:not([type=checkbox]), select, textarea'))) return;
+      // The line field that has the cursor now (the changed one, or the next one after Tab) gets it back
+      const keep = applied && box.contains(focused) && focused.dataset.field ? { line: focused.closest('[data-line]')?.dataset.line, field: focused.dataset.field, m: focused.dataset.m } : null;
       // Keep keyboard focus on the same button after the redraw (Remove's line is gone, so it has none)
       const refocus = box.contains(focused) && focused.dataset.lines !== 'remove' ? focused.dataset.lines : '';
       const editable = can('BD');
@@ -385,6 +461,10 @@
             ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
             <div class="sf-lc-f"><span class="sf-line-k">Line value</span><span class="sf-line-v">${formatUSD(lineValue(l, money))}</span></div>
           </div>
+          ${(() => { const pr = lineProps(l); return `<div class="sf-lc-props">
+            <label class="sf-lc-tick"><input type="checkbox" data-field="props" ${pr.on ? 'checked' : ''} ${dis}><span>MFE supplies props, WPB, waler &amp; accessories</span></label>
+            ${pr.on ? `<label class="sf-lc-f sf-lc-props-rate"><span class="sf-line-k">Props rate (USD/m²)</span><input data-field="propsRate" type="number" min="0" step="0.01" value="${round2(pr.rate)}" aria-label="Props rate for line ${i + 1}" class="${inp} text-right font-mono" ${dis}>${pr.legacy ? '<span class="sf-line-n">The project\'s rate from before. Untick if MFE is not supplying them.</span>' : pr.rate > 0 ? '' : '<span class="sf-line-n sf-lc-bad">Enter the rate per m².</span>'}</label>` : '<span class="sf-line-n">Not supplied: nothing added to this line\'s price.</span>'}
+          </div>`; })()}
           <div class="sf-lc-fc">
             <div class="sf-lc-fc-h">
               <span class="sf-line-k">Monthly forecast</span>
@@ -407,6 +487,10 @@
         <div class="flex flex-wrap items-center gap-2">${editable && repeats.length ? '<button type="button" data-lines="combine" class="sf-btn sf-btn-sm sf-primary">Combine repeated lines</button>' : ''}${editable ? `<button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add a line</button>${!ok ? '<button type="button" data-lines="fit" class="sf-btn sf-btn-sm">Adjust the last line to match the NCA</button>' : ''}<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>` : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
+      if (keep) {
+        const back = box.querySelector(`[data-line="${keep.line}"] [data-field="${keep.field}"]${keep.m !== undefined ? `[data-m="${keep.m}"]` : ''}`);
+        if (back) back.focus({ preventScroll: true });
+      }
       syncProjectForecast();
     }
     // The project's stream list, block list, formwork type and product type come from its lines.
@@ -425,7 +509,12 @@
       if (main) { set('bd-formwork-type', main.formwork); set('bd-product-type', main.product); }
       if (changed) propagateBDData();
     }
+    // The line field whose change is being applied, so the redraw after it is not held back
+    let lineChangeSource = null;
+    let pendingLineField = null;
     function changeBdLines(mutate, what) {
+      lineChangeSource = pendingLineField;
+      pendingLineField = null;
       if (!guard(['BD'], 'change MR11 lines')) { renderBdLines(); return; }
       mutate(appState.mr11Lines);
       logActivity(what);
@@ -436,6 +525,8 @@
     document.addEventListener('change', e => {
       const el = e.target;
       if (!el.closest || !el.closest('#bd-lines') || !el.dataset.field) return;
+      // Remembered so the redraw after this change happens at once (see renderBdLines)
+      pendingLineField = { line: el.closest('[data-line]')?.dataset.line, field: el.dataset.field, m: el.dataset.m };
       const i = Number(el.closest('[data-line]').dataset.line);
       const field = el.dataset.field;
       const before = appState.mr11Lines[i]?.[field];
@@ -473,6 +564,22 @@
         changeBdLines(lines => { lines[i].forecast = fc; delete lines[i].months; }, `MR11 line ${i + 1}: ${what}`);
         return;
       }
+      // Props: the tick box asks for the rate (the cursor goes to it); the rate is the line's own
+      if (field === 'props' || field === 'propsRate') {
+        const cur = lineProps(appState.mr11Lines[i]);
+        if (field === 'props') {
+          const on = el.checked;
+          if (on === cur.on) return;
+          changeBdLines(lines => { lines[i].props = on; lines[i].propsRate = on ? (cur.legacy ? cur.rate : 0) : 0; },
+            `MR11 line ${i + 1}: props, WPB, waler & accessories ${on ? 'supplied by MFE' : 'not supplied'}`);
+          if (on) setTimeout(() => { const r = document.querySelector(`#bd-lines [data-line="${i}"] [data-field="propsRate"]`); if (r) { r.focus(); r.select(); } }, 0);
+          return;
+        }
+        const rate = Math.max(0, Math.round((parseFloat(el.value) || 0) * 100) / 100);
+        if (!cur.legacy && rate === cur.rate) return;
+        changeBdLines(lines => { lines[i].props = true; lines[i].propsRate = rate; }, `MR11 line ${i + 1}: props rate changed from ${fmtNum(cur.rate)} to ${fmtNum(rate)} USD/m²`);
+        return;
+      }
       if (field === 'm2') value = Math.max(0, parseFloat(el.value) || 0);
       else if (field === 'price') { const n = parseFloat(el.value); value = Number.isFinite(n) ? Math.max(0, Math.round(n * 100) / 100) : null; }
       else if (field === 'terms') {
@@ -496,6 +603,7 @@
     });
     document.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('#bd-lines [data-lines]');
+      if (b) pendingLineField = null;
       if (!b) return;
       const act = b.dataset.lines;
       if (act === 'add') {
@@ -503,7 +611,7 @@
         const id = `L${Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0)) + 1}`;
         // A new line starts on the next stream number, since each stream has one line
         const next = `Stream ${Math.max(0, ...appState.mr11Lines.map(l => parseFloat(streamNumber(l.stream)) || 0)) + 1}`;
-        changeBdLines(lines => lines.push({ id, stream: next, blocks: '', formwork: last.formwork || appState.formworkType, product: last.product || appState.productType, m2: 0, price: ownPrice(last) ? Number(last.price) : null, terms: ownTerms(last) ? last.terms : '' }), `Added MR11 line ${appState.mr11Lines.length + 1}`);
+        changeBdLines(lines => lines.push({ id, stream: next, blocks: '', formwork: last.formwork || appState.formworkType, product: last.product || appState.productType, m2: 0, price: ownPrice(last) ? Number(last.price) : null, terms: ownTerms(last) ? last.terms : '', props: false }), `Added MR11 line ${appState.mr11Lines.length + 1}`);
       } else if (act === 'remove') {
         const i = Number(b.closest('[data-line]').dataset.line);
         changeBdLines(lines => lines.splice(i, 1), `Removed MR11 line ${i + 1}`);
@@ -524,4 +632,53 @@
       } else if (act === 'fit') {
         changeBdLines(lines => { const last = lines[lines.length - 1]; last.m2 = Math.max(0, Number((appState.ncaArea - (liveLinesTotal() - (Number(last.m2) || 0))).toFixed(2))); delete last.months; delete last.forecast; }, 'Adjusted the last MR11 line to match the NCA');
       }
+    });
+
+    // ---- The BD price card: one block per product type the lines use ----
+    function renderTypePricing() {
+      const box = $('bd-type-pricing');
+      // Never redraw under someone who is typing in a block
+      if (!box || (box.contains(document.activeElement) && document.activeElement.matches('input, select, textarea'))) return;
+      const mix = window.liveTypeMix();
+      const editable = can('BD');
+      const dis = editable ? '' : 'disabled';
+      const ofType = type => appState.mr11Lines.filter(l => (l.product || appState.productType) === type);
+      const m2Of = type => ofType(type).reduce((a, l) => a + (Number(l.m2) || 0), 0);
+      const money = v => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(3)}`;
+      const num = (field, type, value, label, step) => `<label class="sf-tp-field"><span>${label}</span><input type="number" step="${step}" value="${value === null || value === undefined ? '' : esc(value)}" data-tp="${field}" data-type="${esc(type)}" ${dis} class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800"></label>`;
+      box.innerHTML = !mix ? '<p class="text-xs text-slate-500">Add an MR11 line to set its product type\'s LME, aluminium and freight.</p>' : `
+        <div class="sf-tp-head"><span class="sf-bd-label">LME, aluminium and freight by product type</span><span class="text-[11px] text-slate-500">Each line uses its product type's figures.</span></div>
+        ${mix.byType.map(t => { const n = ofType(t.type).length; return `<div class="sf-tp-block" data-type-block="${esc(t.type)}">
+          <div class="sf-tp-title"><strong>${esc(t.type)}</strong><span>${n} line${n === 1 ? '' : 's'} · ${fmtNum(m2Of(t.type))} m²${t.own ? '' : ' · project values until changed'}</span></div>
+          <div class="sf-tp-grid">
+            <label class="sf-tp-field"><span>LME type</span><select data-tp="lmeMode" data-type="${esc(t.type)}" ${dis} class="w-full px-2 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">${LME_MODES.map(m => `<option value="${m}" ${m === t.lmeMode ? 'selected' : ''}>${m === 'Fixed' ? 'Fixed ($0)' : m}</option>`).join('')}</select></label>
+            ${t.lmeMode === 'Variable' ? num('lmeBase', t.type, t.lmeBase, 'Contract LME ($/MT)', '1') : ''}
+            ${t.lmeMode === 'Freeze' ? num('freezeAdj', t.type, t.freezeAdj, 'Freeze adjustment ($/m²)', '0.01') : ''}
+            ${num('aluminium', t.type, t.aluminium, 'Aluminium weight ($/m²)', '0.5')}
+            ${num('freight', t.type, t.freight, 'Freight ($/m²)', '0.005')}
+          </div>
+          <p class="sf-tp-sum">LME ${money(t.lmeAdj)} · aluminium ${money(t.aluminium)} · freight ${money(t.freight)} = <strong>${money(t.total)} / m²</strong> on top of each line's selling price${t.hasRate ? '' : ' · <span class="text-rose-700 font-semibold">fill in the contract LME</span>'}</p>
+        </div>`; }).join('')}`;
+    }
+    window.renderTypePricing = renderTypePricing;
+    // BD changes a product type's figure: from then on the type keeps its own full set
+    document.addEventListener('change', e => {
+      const el = e.target;
+      if (!el.closest || !el.closest('#bd-type-pricing') || !el.dataset.tp) return;
+      const type = el.dataset.type, field = el.dataset.tp;
+      if (!guard(['BD'], 'change LME, aluminium or freight')) { el.blur(); renderTypePricing(); return; }
+      const cur = typePricingOf(type);
+      const set = { lmeMode: cur.lmeMode, lmeBase: cur.lmeBase, freezeAdj: cur.freezeAdj, aluminium: cur.aluminium, freight: cur.freight };
+      const before = set[field];
+      const n = parseFloat(el.value);
+      if (field === 'lmeMode') set.lmeMode = LME_MODES.includes(el.value) ? el.value : cur.lmeMode;
+      else if (field === 'lmeBase') set.lmeBase = Number.isFinite(n) && n >= 0 ? round2(n) : null;
+      else set[field] = Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
+      el.blur();
+      if (String(before ?? '') === String(set[field] ?? '')) { renderTypePricing(); return; }
+      appState.typePricing = { ...appState.typePricing, [type]: set };
+      const name = { lmeMode: 'LME type', lmeBase: 'contract LME', freezeAdj: 'freeze adjustment', aluminium: 'aluminium weight', freight: 'freight' }[field];
+      logActivity(`${type}: ${name} changed from "${before ?? 'none'}" to "${set[field] ?? 'none'}"`);
+      recalculateCommercial();
+      refreshAll();
     });

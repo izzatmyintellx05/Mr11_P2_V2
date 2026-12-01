@@ -424,6 +424,50 @@ test('NCA revisions: count when saved, can be fixed for 10 minutes, then are loc
   assert.deepStrictEqual(state.data.sections[key].data.ncaVersions.map(v => [v.version, v.qty]), [[1, 1000], [2, 1250], [3, 1200], [4, 1400]]);
 });
 
+test('LME cash price: only administrators key it in, and a bad price is refused', async () => {
+  const bd = await signedInUser('bd.lme@example.com', ['BD']);
+  const boss = await signedInUser('admin.lme@example.com', ['ADMIN']);
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { rules: { baseVersion: v.data.versions.rules || 0, data } } }));
+  const good = { value: 2650.5, prev: 2600, date: '2026-12-02', by: 'Test admin' };
+  // BD and every other department can read it but not change it
+  assert.deepStrictEqual((await put(bd, { lmeCash: good })).data.denied, ['rules']);
+  assert.deepStrictEqual((await put(boss, { lmeCash: good })).data.saved, ['rules']);
+  for (const wrong of [{ value: 0 }, { value: -5 }, { value: '2650' }, { date: '02/12/2026' }, { date: undefined }, { prev: 'x' }]) {
+    const res = await put(boss, { lmeCash: { ...good, ...wrong } });
+    assert.ok((res.data.invalid || []).some(x => x.section === 'rules'), JSON.stringify(wrong));
+  }
+  const state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections.rules.data.lmeCash, good);
+  await store.clearSections();
+});
+
+test('pricing by product type and props per line: saved with the lines by BD, and bad figures are refused', async () => {
+  const bd = await signedInUser('bd.types@example.com', ['BD']);
+  const design = await signedInUser('design.types@example.com', ['DESIGN']);
+  const key = 'lines@PTYPE1';
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { [key]: { baseVersion: v.data.versions[key] || 0, data } } }));
+  const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600, props: true, propsRate: 12.5 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400, props: false, propsRate: 0 }];
+  const typePricing = {
+    'MFE New': { lmeMode: 'Variable', lmeBase: 2600, freezeAdj: 0, aluminium: 1.5, freight: 6.545 },
+    'MFE Used (Refurbished)': { lmeMode: 'Fixed', lmeBase: null, freezeAdj: 0, aluminium: 0, freight: 4 }
+  };
+  assert.deepStrictEqual((await put(design, { mr11Lines, typePricing })).data.denied, [key]);
+  assert.deepStrictEqual((await put(bd, { mr11Lines, typePricing })).data.saved, [key]);
+  for (const wrong of [{ lmeMode: 'Floating' }, { lmeBase: -1 }, { aluminium: '1.5' }, { freight: undefined }, { freezeAdj: 1e9 }]) {
+    const res = await put(bd, { mr11Lines, typePricing: { ...typePricing, 'MFE New': { ...typePricing['MFE New'], ...wrong } } });
+    assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
+  }
+  assert.ok(((await put(bd, { mr11Lines, typePricing: [] })).data.invalid || []).some(x => x.section === key));
+  // Each line's props: supplied or not, and a rate from 0 up
+  for (const wrong of [{ props: 'yes' }, { propsRate: -1 }, { propsRate: '12' }]) {
+    const res = await put(bd, { mr11Lines: [{ ...mr11Lines[0], ...wrong }, mr11Lines[1]], typePricing });
+    assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
+  }
+  const state = await bd.call('GET', '/api/state');
+  assert.deepStrictEqual(state.data.sections[key].data.typePricing, typePricing);
+  assert.deepStrictEqual(state.data.sections[key].data.mr11Lines.map(l => [l.props, l.propsRate]), [[true, 12.5], [false, 0]]);
+});
+
 test('MR11 lines: only BD and administrators may change them, and bad lines are refused', async () => {
   const bd = await signedInUser('bd.lines@example.com', ['BD']);
   const finance = await signedInUser('finance.lines@example.com', ['FINANCE']);

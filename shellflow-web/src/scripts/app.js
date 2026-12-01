@@ -73,6 +73,9 @@
       lmeMode: 'Variable',
       lmeBase: 2600,
       lmeToday: 3190,
+      // LME aluminium cash price (USD/MT): one figure for the whole system, keyed in by an administrator
+      // each day (saved with the rules). prev is the figure before it, for the change shown.
+      lmeCash: { value: 3190, prev: 3172, date: '2026-11-18', by: 'Sample figure' },
       surchargeM2: 6.545,
       lmeAdjM2: 12.685,
       finalUnitRate: 176.23,
@@ -144,7 +147,6 @@
       mr11Zoom: 100,
       deletedOpen: false,
       lastSync: '2026-11-18 08:00',
-      lmePrev: 3172,
       sailedM2: 0,
       ceoRegion: '',
       currentUserEmail: 'admin@mfeformwork.com',
@@ -901,20 +903,28 @@
       const currency = $('bd-price-currency').value;
       const basePrice = priceInput / USD_RATES[currency];
       $('bd-price-usd-hint').textContent = currency === 'USD' ? '' : `${formatUSD(basePrice)} / m² at the sample rate of ${USD_RATES[currency]} ${currency} per USD`;
-      const propsAcc = Math.max(0, parseFloat(document.getElementById('bd-props-acc')?.value) || 0);
-      const aluminium = parseFloat($('bd-aluminium').value) || 0;
-      const lmeMode = document.getElementById('bd-lme-mode').value;
-      const lmeBase = parseFloat(document.getElementById('bd-lme-base').value);
-      const lmeToday = parseFloat(document.getElementById('bd-lme-today').value) || 0;
-      const surcharge = parseFloat(document.getElementById('bd-surcharge-m2').value) || 0;
-      $('bd-freeze-wrap').classList.toggle('hidden', lmeMode !== 'Freeze');
-
+      // LME type, contract LME, aluminium and freight are set per product type, and props per line
+      // (mr11-lines.js). These hidden project fields hold the values saved before that, and are the
+      // starting values for product types and lines that have none of their own yet.
+      const defaults = {
+        props: Math.max(0, parseFloat(document.getElementById('bd-props-acc')?.value) || 0),
+        lmeMode: document.getElementById('bd-lme-mode').value,
+        lmeBase: parseFloat(document.getElementById('bd-lme-base').value),
+        freezeAdj: parseFloat($('bd-freeze-adj').value) || 0,
+        aluminium: parseFloat($('bd-aluminium').value) || 0,
+        freight: parseFloat(document.getElementById('bd-surcharge-m2').value) || 0
+      };
+      appState.pricingDefaults = defaults;
+      // The LME cash price is the system figure an administrator keys in each day
+      const lmeToday = Number(appState.lmeCash?.value) || 0;
+      appState.lmeToday = lmeToday;
+      // The project's figures are the lines' product types weighted by m²
+      const mix = typeof window.liveTypeMix === 'function' ? window.liveTypeMix() : null;
       let lmeAdj = 0;
-      if (lmeMode === 'Variable' && !isNaN(lmeBase)) {
-        lmeAdj = ((lmeToday - lmeBase) / 1000) * 21.5;
-      } else if (lmeMode === 'Freeze') {
-        lmeAdj = parseFloat($('bd-freeze-adj').value) || 0;
-      }
+      if (defaults.lmeMode === 'Variable' && !isNaN(defaults.lmeBase)) lmeAdj = ((lmeToday - defaults.lmeBase) / 1000) * 21.5;
+      else if (defaults.lmeMode === 'Freeze') lmeAdj = defaults.freezeAdj;
+      let propsAcc = defaults.props, aluminium = defaults.aluminium, surcharge = defaults.freight, lmeMode = defaults.lmeMode, lmeBase = defaults.lmeBase, hasRate = !isNaN(defaults.lmeBase);
+      if (mix) ({ props: propsAcc, lmeAdj, aluminium, freight: surcharge, lmeMode, lmeBase, hasRate } = mix);
 
       const finalUnitRate = basePrice + propsAcc + lmeAdj + aluminium + surcharge;
       const totalContract = area * finalUnitRate;
@@ -925,8 +935,7 @@
       appState.aluminium = aluminium;
       appState.lmeMode = lmeMode;
       appState.lmeBase = isNaN(lmeBase) ? 0 : lmeBase;
-      appState.lmeHasRate = !isNaN(lmeBase);
-      appState.lmeToday = lmeToday;
+      appState.lmeHasRate = hasRate;
       appState.surchargeM2 = surcharge;
       appState.lmeAdjM2 = lmeAdj;
       appState.finalUnitRate = finalUnitRate;
@@ -943,6 +952,9 @@
       document.getElementById('summary-surcharge').textContent = '+$' + surcharge.toFixed(3) + ' / m²';
       document.getElementById('summary-unit-rate').textContent = formatUSD(finalUnitRate) + ' / m²';
       document.getElementById('summary-total-contract').textContent = formatUSD(totalContract);
+      renderLmeCashView();
+      if ($('market-cards') && !$('market-cards').contains(document.activeElement)) renderMarket();
+      renderRulesLme();
 
       const terms = termsList();
       const termsTotal = terms.reduce((a, t) => a + t.pct, 0);
@@ -968,7 +980,7 @@
     }
     function renderBdWarnings() {
       const w = [];
-      if (appState.lmeMode === 'Variable' && !appState.lmeHasRate) w.push('LME is Variable with no LME rate. Fill in the contract LME rate.');
+      if (!appState.lmeHasRate) w.push('A product type has Variable LME with no contract LME rate. Fill it in under its product type.');
       const termsTotal = termsList().reduce((a, t) => a + t.pct, 0);
       if (Math.abs(termsTotal - 100) >= 0.001) w.push(`Payment terms total ${fmtNum(termsTotal, 0)}%. They must total 100%.`);
       if ($('bd-nca-date').value && $('bd-po-date').value && $('bd-nca-date').value < $('bd-po-date').value) w.push('NCA date is before the PO date.');
@@ -2154,7 +2166,8 @@
       appState.ncaVersions.forEach(v => {
         if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, 'Design, Planning, Production, Dispatch', `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
-      if (appState.lmeMode === 'Variable' && !appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', 'BD', `${appState.projectName}: LME is Variable with no LME rate`, 1);
+      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, 'Admin', `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
+      if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', 'BD', `${appState.projectName}: a product type has Variable LME with no contract LME rate`, 1);
       appState.updates.forEach((u, i) => {
         if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, u.who, `${u.kind} update on ${u.row} has no source`, 11);
         if (u.urgent) add('URGENT_INPUT', 'HIGH', `${u.when}-${i}`, 'Finance', `Urgent ${u.kind} update on ${u.row}: ${u.detail}`, 11);
@@ -2340,6 +2353,7 @@
       ['importOpen', 'Open the one-time go-live workbook import', true]
     ];
     function renderRules() {
+      renderRulesLme();
       const admin = isAdmin();
       const disabled = admin ? '' : 'disabled';
       const confirmTag = '<span class="ml-1 text-[10px] font-bold text-amber-700">to confirm</span>';
@@ -2572,10 +2586,8 @@
     }
     function toggleDeletedRows() { appState.deletedOpen = !appState.deletedOpen; renderMR11PipelineTab(); }
 
-    // Market cards: sample figures here; the live system reads Bank Negara Malaysia and Westmetall LME
+    // Market cards: the exchange rates are sample figures; the LME cash price is the system figure below
     function renderMarket() {
-      const cash = appState.lmeToday;
-      const change = cash - appState.lmePrev;
       const badge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">SAMPLE</span>';
       $('market-cards').innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">
@@ -2583,21 +2595,58 @@
           <div class="flex flex-wrap gap-2">${Object.entries(USD_RATES).filter(([c]) => c !== 'USD').map(([c, v]) => `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">${c}</span> <strong class="font-mono">${v.toFixed(2)}</strong></div>`).join('')}</div>
           <p class="text-[11px] text-slate-500">Bank Negara Malaysia, hourly.</p>
         </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">
-          <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">LME Aluminium (USD/MT)</h3><div class="flex items-center gap-1.5">${badge}<button onclick="refreshLmeSample()" class="px-2 py-0.5 rounded border border-slate-300 text-[11px] font-semibold hover:bg-slate-50">Refresh Price</button></div></div>
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">${lmeCashPanel('lme-cash')}</div>`;
+    }
+    // LME cash price: one system figure, keyed in by an administrator each day. The same panel shows
+    // on the Rules (Admin) page and under Master Schedule > Tools > Rates & LME; prefix keeps ids apart.
+    function lmeCashStale() { return !appState.lmeCash?.date || appState.lmeCash.date < DEMO_TODAY; }
+    function lmeCashPanel(prefix) {
+      const lme = appState.lmeCash || {};
+      const cash = Number(lme.value) || 0;
+      const change = cash - (Number(lme.prev) || cash);
+      // Keep what an administrator is typing when the page redraws
+      const draft = id => { const el = $(id); return el && document.activeElement === el ? el.value : null; };
+      return `<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-900">LME Aluminium cash price (USD/MT)</h3>${lmeCashStale() ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">NOT UPDATED TODAY</span>' : ''}</div>
           <div class="flex flex-wrap gap-2">
             <div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Cash</span> <strong class="font-mono">${fmtNum(cash, 0)}</strong></div>
-            <div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">3-Month</span> <strong class="font-mono">${fmtNum(cash + 15, 0)}</strong></div>
-            <div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Change</span> <strong class="font-mono ${change >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${change >= 0 ? '+' : ''}${fmtNum(change, 0)}</strong></div>
+            ${Number.isFinite(lme.prev) ? `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Change</span> <strong class="font-mono ${change >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${change >= 0 ? '+' : ''}${fmtNum(change, 0)}</strong></div>` : ''}
           </div>
-          <p class="text-[11px] text-slate-500">Westmetall LME, hourly.</p>
-        </div>`;
+          <p class="text-[11px] text-slate-500">Keyed in by an administrator each day. Last set ${esc(lme.date || 'never')}${lme.by ? ` by ${esc(lme.by)}` : ''}. Every project's Variable LME uses it.</p>
+          ${isAdmin() ? `<div class="flex flex-wrap items-end gap-2 pt-1">
+            <label class="font-semibold text-slate-700">Today's cash price<input id="${prefix}-input" type="number" min="1" step="0.5" value="${esc(draft(`${prefix}-input`) ?? cash)}" class="mt-1 block w-28 px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"></label>
+            <label class="font-semibold text-slate-700">Date<input id="${prefix}-date" type="date" value="${esc(draft(`${prefix}-date`) ?? DEMO_TODAY)}" class="mt-1 block px-2.5 py-1.5 border border-slate-300 rounded-lg"></label>
+            <button type="button" onclick="saveLmeCash('${prefix}')" class="sf-btn sf-btn-sm sf-primary">Save LME price</button>
+          </div>` : ''}`;
     }
-    function refreshLmeSample() {
-      appState.lmePrev = appState.lmeToday;
-      $('bd-lme-today').value = appState.lmeToday + 15;
+    // The Rules (Admin) page: the easiest place for an administrator to key it in each day
+    function renderRulesLme() {
+      const box = $('rules-lme');
+      if (!box || box.contains(document.activeElement) && document.activeElement.matches('input')) return;
+      box.innerHTML = lmeCashPanel('rules-lme-cash');
+    }
+    function saveLmeCash(prefix = 'lme-cash') {
+      if (!guard(['ADMIN'], 'set the LME cash price')) return;
+      const value = Math.round((parseFloat($(`${prefix}-input`).value) || 0) * 100) / 100;
+      const date = $(`${prefix}-date`).value;
+      if (!(value > 0) || value > 100000) { notify('Enter the LME cash price in USD per metric tonne, for example 2650.', 'error'); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('Enter the date of the price.', 'error'); return; }
+      const old = appState.lmeCash || {};
+      appState.lmeCash = { value, prev: Number.isFinite(old.value) ? old.value : null, date, by: (appState.me && appState.me.name) || ROLES[appState.role] };
+      logActivity(`LME cash price set to ${fmtNum(value)} USD/MT for ${date}${Number.isFinite(old.value) ? ` (was ${fmtNum(old.value)})` : ''}`);
+      document.activeElement?.blur?.();
       recalculateCommercial();
-      notify(`LME cash moved to ${fmtNum(appState.lmeToday, 0)}. Live row re-priced to ${formatUSD(appState.finalUnitRate)} / m².`, 'info');
+      renderMarket();
+      renderRulesLme();
+      notify(`LME cash price saved: ${fmtNum(value)} USD/MT. Variable LME prices now use it.`, 'success');
+      refreshAll();
+    }
+    // The BD card shows the figure read-only, with when it was set
+    function renderLmeCashView() {
+      const el = $('bd-lme-cash-view');
+      if (!el) return;
+      const lme = appState.lmeCash || {};
+      el.innerHTML = `<strong class="font-mono">${Number.isFinite(lme.value) ? fmtNum(lme.value) : '—'}</strong> <span class="text-slate-500">set ${esc(lme.date || 'never')}</span>${lmeCashStale() ? ' <span class="sf-lme-stale">not updated today</span>' : ''}`;
+      el.title = 'A system figure an administrator keys in each day, on the Rules (Admin) page.';
     }
 
     // =========================================================================
@@ -2634,7 +2683,7 @@
       if (!/^\d{4}-/.test(r.designDate)) issues.push('Design completion date is missing');
       if (Math.abs(r.totalForecastM2 - r.ncaQty) >= 0.05) issues.push(`Monthly forecast differs from NCA by ${fmtNum(r.totalForecastM2 - r.ncaQty)} m²`);
       if (r.isLive && Math.abs(termsList().reduce((a, t) => a + t.pct, 0) - 100) >= 0.001) issues.push('Payment terms do not total 100%');
-      if (r.isLive && appState.lmeMode === 'Variable' && !appState.lmeHasRate) issues.push('LME is Variable with no LME rate');
+      if (r.isLive && !appState.lmeHasRate) issues.push('A product type has Variable LME with no contract LME rate');
       return issues;
     }
     function renderValidation() {
