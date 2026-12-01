@@ -80,7 +80,8 @@ const VALIDATORS = {
     list(d, 'ncaVersions').forEach(v => {
       if (!Number.isInteger(v.version) || !isNum(v.qty) || v.qty <= 0 || !DATE.test(v.date)) fail('An NCA version is not valid');
       if (!['PENDING', 'APPROVED', 'REJECTED'].includes(v.status)) fail('An NCA status is not valid');
-      if (!isText(v.ref, 200) || !isText(v.reason, 1000) || !isText(v.rejectReason, 1000)) fail('NCA text is not valid');
+      if (!isText(v.ref, 200) || !isText(v.reason, 1000) || !isText(v.rejectReason, 1000) || !isText(v.by, 120)) fail('NCA text is not valid');
+      if (v.savedAt !== undefined && (!isNum(v.savedAt) || v.savedAt < 0)) fail('An NCA version is not valid');
     });
   },
   lines(d) {
@@ -180,6 +181,8 @@ const VALIDATORS = {
   approvals(d) {
     list(d, 'approvals').forEach(a => {
       if (!Number.isInteger(a.id) || !SAFE_KEY.test(a.row) || !['EDIT', 'DELETE'].includes(a.type)) fail('An approval is not valid');
+      // 'nca' (the NCA no. column, now removed) stays accepted so older saved edits still load and save;
+      // the page no longer offers it
       if (a.type === 'EDIT' && !['country', 'pic', 'status', 'po', 'nca', 'incoterms'].includes(a.field)) fail('That column cannot be edited');
       if (!['PENDING', 'APPROVED', 'REJECTED', 'UNDONE', 'LAPSED', 'REPLACED'].includes(a.status)) fail('An approval status is not valid');
     });
@@ -239,16 +242,46 @@ function canonical(value) {
 }
 const same = (a, b) => canonical(a) === canonical(b);
 
+// NCA revisions need no approval: a new one counts as soon as it is saved. For 10 minutes after
+// saving (savedAt), a revision can be edited (reference, date, qty, reason) or, if it is the newest,
+// deleted, to fix a typo. After that it is locked for everyone, and a change needs a new revision.
+const NCA_EDIT_MS = 10 * 60 * 1000;
+const NCA_GRACE_MS = 60 * 1000;
+const NCA_EDITABLE_FIELDS = ['ref', 'date', 'qty', 'reason'];
+function checkNcaRevisions(before, after, now = Date.now()) {
+  const old = before?.ncaVersions || [];
+  const next = after.ncaVersions || [];
+  const open = v => isNum(v.savedAt) && v.status !== 'REJECTED' && now - v.savedAt < NCA_EDIT_MS + NCA_GRACE_MS;
+  const strip = v => Object.fromEntries(Object.entries(v).filter(([k]) => !NCA_EDITABLE_FIELDS.includes(k)));
+  let i = 0;
+  old.forEach((o, k) => {
+    const n = next[i];
+    if (n && n.version === o.version) {
+      i++;
+      if (same(n, o)) return;
+      if (!open(o)) fail('That NCA revision is locked: it can only be changed for 10 minutes after saving. Save a new revision instead');
+      if (!same(strip(n), strip(o))) fail('Only the reference, date, quantity and reason of an NCA revision can be edited');
+      return;
+    }
+    // Missing from the new list: deleted
+    if (k !== old.length - 1) fail('Only the newest NCA revision can be deleted');
+    if (!open(o)) fail('That NCA revision is locked: it can only be deleted for 10 minutes after saving');
+  });
+  const top = Math.max(0, ...old.map(v => v.version));
+  next.slice(i).forEach(v => {
+    if (v.version <= top) fail('NCA revisions must keep their order');
+    if (v.status !== 'APPROVED') fail('A new NCA revision counts as soon as it is saved');
+    if (!isNum(v.savedAt) || v.savedAt > now + 5 * 60 * 1000) fail('A new NCA revision needs the time it was saved. Check this computer\'s clock');
+  });
+  if (old.some(v => v.status !== 'REJECTED') && !next.some(v => v.status !== 'REJECTED')) fail('The project must keep an NCA');
+}
+
 // Status changes only an administrator may make, even on a list everyone can add to
 function checkRoleRules(name, before, after, user, newProject) {
   const admin = user.roles.includes('ADMIN');
   const finance = user.roles.includes('FINANCE');
-  // A new project's first NCA comes with the project itself; after that, revisions wait for approval
-  if (name === 'nca' && !admin && !(newProject && !before && (after.ncaVersions || []).length <= 1)) {
-    const old = before?.ncaVersions || [];
-    if (!same((after.ncaVersions || []).slice(0, old.length), old)) fail('Only an administrator can decide NCA revisions');
-    if ((after.ncaVersions || []).slice(old.length).some(v => v.status !== 'PENDING')) fail('A new NCA revision must wait for approval');
-  }
+  // A new project's first NCA comes with the project itself; after that see checkNcaRevisions
+  if (name === 'nca' && !(newProject && !before && (after.ncaVersions || []).length <= 1)) checkNcaRevisions(before, after);
   if (name === 'approvals' && !admin) {
     const old = new Map((before?.approvals || []).map(a => [a.id, a]));
     (after.approvals || []).forEach(a => {

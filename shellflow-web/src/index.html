@@ -271,14 +271,16 @@
                   <input type="date" id="bd-po-date" value="2026-10-12" onchange="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 outline-none focus:ring-2 focus:ring-sky-500">
                 </div>
               </div>
-              <div class="grid grid-cols-2 gap-2">
-                <div>
-                  <label class="sf-bd-label">NCA no.</label>
-                  <input type="text" id="bd-nca-no" value="NCA-2026-001" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-900 outline-none focus:ring-2 focus:ring-sky-500">
-                </div>
-                <div>
-                  <label class="sf-bd-label">NCA date</label>
+              <!-- The date follows Status: Identified shows the Identified date, every other status the
+                   NCA date (propagateBDData). The hidden one keeps its value. -->
+              <div>
+                <div id="bd-nca-date-wrap">
+                  <label for="bd-nca-date" class="sf-bd-label">NCA date</label>
                   <input type="date" id="bd-nca-date" value="2026-10-15" onchange="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 outline-none focus:ring-2 focus:ring-sky-500">
+                </div>
+                <div id="bd-identified-date-wrap" class="hidden">
+                  <label for="bd-identified-date" class="sf-bd-label">Identified date</label>
+                  <input type="date" id="bd-identified-date" value="" onchange="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg text-slate-900 outline-none focus:ring-2 focus:ring-sky-500">
                 </div>
               </div>
 
@@ -474,14 +476,14 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4 sf-bd-card">
             <div class="border-b border-slate-100 pb-3">
 <div class="flex items-start justify-between gap-3"><div><h3 class="sf-bd-title" data-no="3">NCA versions</h3>
-                <p class="sf-bd-hint">A new NCA quantity counts once an administrator approves it.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
+                <p class="sf-bd-hint">A new NCA quantity counts as soon as it is saved. For 10 minutes after saving, a revision can be edited or deleted to fix a typo.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs">
               <input type="text" id="nca-ref" placeholder="Reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
               <input type="date" id="nca-date" aria-label="NCA date" value="2026-11-18" class="px-2.5 py-2 border border-slate-300 rounded-lg">
               <input type="number" id="nca-qty" placeholder="New qty (m²)" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
               <input type="text" id="nca-reason" placeholder="Reason for change" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-              <button onclick="submitNcaRevision()" class="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white rounded-lg font-bold transition">Submit Revision</button>
+              <button type="button" onclick="submitNcaRevision()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold transition">Save Revision</button>
             </div>
             <div id="nca-history" class="overflow-x-auto"></div>
           </div>
@@ -1373,7 +1375,6 @@
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Active Live</span></td>
             <td class="text-amber-800 font-bold">MFE New</td>
             <td>PO-SKY-2026-01</td>
-            <td>NCA-2026-001</td>
             <td class="text-right font-bold">850.00</td>
             <td>M1: $29,959.10 / M2: $119,836.40</td>
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">CLEARED (20%)</span></td>
@@ -1417,7 +1418,6 @@
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Confirmed</span></td>
             <td class="text-amber-800 font-bold">MFE New</td>
             <td>PO-GAM-8821</td>
-            <td>NCA-2026-104</td>
             <td class="text-right font-bold">1200.00</td>
             <td>20% Adv / 80% CAD</td>
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">CLEARED (20%)</span></td>
@@ -1461,7 +1461,6 @@
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Confirmed</span></td>
             <td class="text-amber-800 font-bold">MFE Used (Refurbished)</td>
             <td>PO-AYA-4410</td>
-            <td>NCA-2026-219</td>
             <td class="text-right font-bold">950.00</td>
             <td>30% Adv / 70% CAD</td>
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">CLEARED (30%)</span></td>
@@ -1505,7 +1504,6 @@
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-100 text-emerald-800">Contract Issued</span></td>
             <td class="text-amber-800 font-bold">Modification</td>
             <td>Pending PO</td>
-            <td>NCA-2026-305</td>
             <td class="text-right font-bold">620.00</td>
             <td>20% Adv / 80% CAD</td>
             <td><span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">HOLD (Awaiting M1)</span></td>
