@@ -269,6 +269,19 @@
       return { on, rate, legacy };
     }
     window.lineProps = lineProps;
+    // Selling prices are per line, in USD; there is no project selling price any more. A line saved
+    // before this with no price of its own keeps the project's old price (kept in a hidden field), so
+    // its price does not change. A new line, or one whose price was cleared (needsPrice), must have
+    // its own: until then it has none and is flagged.
+    function lineSelling(l) {
+      if (ownPrice(l)) return { price: Number(l.price), legacy: false, missing: false };
+      const legacy = Number(appState.legacyBasePrice) || 0;
+      if (l && !l.needsPrice && legacy > 0) return { price: legacy, legacy: true, missing: false };
+      return { price: 0, legacy: false, missing: true };
+    }
+    window.lineSelling = lineSelling;
+    // The live lines with no selling price, by line number
+    window.linesWithoutPrice = () => appState.mr11Lines.map((l, i) => (lineSelling(l).missing ? i + 1 : 0)).filter(Boolean);
     // The product types the live lines use, in the order they first appear
     function liveProductTypes() { return [...new Set(appState.mr11Lines.map(l => String(l.product || appState.productType || '').trim()).filter(Boolean))]; }
     // The project's figures: each line's product type weighted by its m² (recalculateCommercial reads this)
@@ -281,8 +294,9 @@
       const each = types.map(typeAddOns);
       const one = each.length === 1;
       const props = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
+      const base = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
       return {
-        props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
+        base, props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
         lmeMode: one ? each[0].lmeMode : 'By product type', lmeBase: one ? (each[0].lmeBase ?? NaN) : NaN,
         hasRate: each.every(t => t.hasRate), byType: types.map((type, i) => ({ type, ...each[i] }))
       };
@@ -290,7 +304,8 @@
     function lineMoney(p, l) {
       const listBase = Number(p._listBase ?? p.basePrice) || 0;
       const listFinal = Number(p._listFinal ?? p.finalPrice) || 0;
-      const base = ownPrice(l) ? Number(l.price) : listBase;
+      // A live line's selling price is its own (see lineSelling); other projects' lines keep their project's
+      const base = p.isLive ? lineSelling(l).price : (ownPrice(l) ? Number(l.price) : listBase);
       const terms = ownTerms(l) ? parseTerms(l.terms) : projectTermsOf(p);
       // A live line's final price: its selling price, its own props rate, and its product type's
       // add-ons. Other projects' lines keep their project's add-ons.
@@ -333,8 +348,8 @@
       const m2 = liveLinesTotal();
       const scale = m2 > 0 ? appState.ncaArea / m2 : 0;
       const rows = appState.mr11Lines.map(l => { const money = lineMoney(p, l); return { l, money, value: (Number(l.m2) || 0) * scale * money.final }; });
-      // The lines decide the value when they have their own prices or more than one product type
-      const priced = m2 > 0 && (appState.mr11Lines.some(ownPrice) || liveProductTypes().length > 1 || new Set(appState.mr11Lines.map(l => lineProps(l).rate)).size > 1);
+      // Every line has its own selling price, so the lines always decide the value
+      const priced = m2 > 0;
       const value = priced ? rows.reduce((a, x) => a + x.value, 0) : appState.ncaArea * appState.finalUnitRate;
       return { rows, value, rate: priced && appState.ncaArea ? value / appState.ncaArea : appState.finalUnitRate, priced, termed: m2 > 0 && appState.mr11Lines.some(ownTerms) };
     }
@@ -431,7 +446,7 @@
       const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-500">A blank price or blank terms use the project's, below.</p>
+          <p class="text-xs text-slate-500">Each line has its own selling price in USD. Blank payment terms use the project's, below.</p>
           <span class="px-2 py-0.5 rounded text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${ok ? `Lines match the NCA (${fmtNum(nca)} m²)` : `Lines add up to ${fmtNum(total)} m², the NCA is ${fmtNum(nca)} m²`}</span>
         </div>
         <div class="sf-lc-list">${live.rows.map(({ l, money }, i) => {
@@ -457,7 +472,7 @@
             ${field('NCA m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) || 0}" class="${inp} text-right font-mono" ${dis}>`)}
           </div>
           <div class="sf-lc-grid sf-lc-money">
-            ${field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${money.ownPrice ? Number(l.price) : ''}" placeholder="${fmtNum(appState.basePrice)}" class="${inp} text-right font-mono" ${dis}><span class="sf-line-n">${money.ownPrice ? 'Own price' : 'Project price'} · final ${formatUSD(money.final)}</span>`)}
+            ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before · ' : ''}final ${formatUSD(money.final)}`}</span>`); })()}
             ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
             <div class="sf-lc-f"><span class="sf-line-k">Line value</span><span class="sf-line-v">${formatUSD(lineValue(l, money))}</span></div>
           </div>
@@ -564,6 +579,16 @@
         changeBdLines(lines => { lines[i].forecast = fc; delete lines[i].months; }, `MR11 line ${i + 1}: ${what}`);
         return;
       }
+      // Selling price: the line's own. Cleared, the line has no price (it does not fall back to a project price)
+      if (field === 'price') {
+        const sp = lineSelling(appState.mr11Lines[i]);
+        const n = parseFloat(el.value);
+        const price = Number.isFinite(n) ? Math.max(0, round2(n)) : null;
+        if (price === null ? sp.missing : (!sp.legacy && !sp.missing && price === sp.price)) return;
+        changeBdLines(lines => { if (price === null) { lines[i].price = null; lines[i].needsPrice = true; } else { lines[i].price = price; delete lines[i].needsPrice; } },
+          `MR11 line ${i + 1}: selling price ${price === null ? 'cleared' : `set to ${fmtNum(price)} USD/m²`}${sp.missing ? '' : ` (was ${fmtNum(sp.price)})`}`);
+        return;
+      }
       // Props: the tick box asks for the rate (the cursor goes to it); the rate is the line's own
       if (field === 'props' || field === 'propsRate') {
         const cur = lineProps(appState.mr11Lines[i]);
@@ -611,7 +636,7 @@
         const id = `L${Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0)) + 1}`;
         // A new line starts on the next stream number, since each stream has one line
         const next = `Stream ${Math.max(0, ...appState.mr11Lines.map(l => parseFloat(streamNumber(l.stream)) || 0)) + 1}`;
-        changeBdLines(lines => lines.push({ id, stream: next, blocks: '', formwork: last.formwork || appState.formworkType, product: last.product || appState.productType, m2: 0, price: ownPrice(last) ? Number(last.price) : null, terms: ownTerms(last) ? last.terms : '', props: false }), `Added MR11 line ${appState.mr11Lines.length + 1}`);
+        changeBdLines(lines => lines.push({ id, stream: next, blocks: '', formwork: last.formwork || appState.formworkType, product: last.product || appState.productType, m2: 0, ...(lineSelling(last).missing ? { price: null, needsPrice: true } : { price: round2(lineSelling(last).price) }), terms: ownTerms(last) ? last.terms : '', props: false }), `Added MR11 line ${appState.mr11Lines.length + 1}`);
       } else if (act === 'remove') {
         const i = Number(b.closest('[data-line]').dataset.line);
         changeBdLines(lines => lines.splice(i, 1), `Removed MR11 line ${i + 1}`);

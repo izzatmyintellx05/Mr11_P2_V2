@@ -344,9 +344,9 @@
             </section>
 
             <div class="sf-bd-parts">
-              <section class="sf-bd-part" aria-label="Selling price and LME">
+              <section class="sf-bd-part" aria-label="LME, aluminium and freight">
                 <div class="sf-bd-sub">
-                  <div><h4 class="sf-bd-subtitle">Project price and LME</h4><p class="sf-bd-hint">Final price = selling price + LME + extras + freight.</p></div>
+                  <div><h4 class="sf-bd-subtitle">LME, aluminium and freight</h4><p class="sf-bd-hint">Each line's final price = its selling price + its props + its product type's LME, aluminium and freight.</p></div>
               <select id="bd-incoterms" aria-label="Incoterms" class="px-2.5 py-1 bg-slate-100 border border-slate-300 rounded text-xs font-semibold text-slate-800">
                 <option value="CIF">Incoterms: CIF</option>
                 <option value="FOB">Incoterms: FOB</option>
@@ -357,19 +357,6 @@
               <div>
                 <label class="sf-bd-label">NCA (m², approved)</label>
                 <input type="number" id="bd-nca-area" value="850" readonly class="w-full px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg font-mono font-bold text-slate-900" title="Changes only through an approved NCA revision">
-              </div>
-              <div>
-                <label class="sf-bd-label">Selling price per m²</label>
-                <div class="flex gap-1.5">
-                  <input type="number" id="bd-base-price" value="145.00" step="0.5" oninput="recalculateCommercial()" class="w-2/3 px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-slate-900 focus:ring-2 focus:ring-sky-500">
-                  <select id="bd-price-currency" aria-label="Price currency" onchange="recalculateCommercial()" class="w-1/3 px-1.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">
-                    <option value="USD" selected>USD</option>
-                    <option value="MYR">MYR</option>
-                    <option value="SGD">SGD</option>
-                    <option value="INR">INR</option>
-                  </select>
-                </div>
-                <p id="bd-price-usd-hint" class="text-[11px] text-slate-500 mt-1"></p>
               </div>
 
               <div>
@@ -393,6 +380,15 @@
                 <input type="number" id="bd-freeze-adj" value="2.15" tabindex="-1">
                 <!-- Props are per MR11 line now; this is the rate for lines saved before that -->
                 <input type="number" id="bd-props-acc" value="12.00" tabindex="-1">
+                <!-- Selling prices are per MR11 line, in USD. This is the project price saved before that (in
+                     its old currency): lines saved with no price of their own keep it -->
+                <input type="number" id="bd-base-price" value="145.00" tabindex="-1">
+                <select id="bd-price-currency" tabindex="-1">
+                  <option value="USD" selected>USD</option>
+                  <option value="MYR">MYR</option>
+                  <option value="SGD">SGD</option>
+                  <option value="INR">INR</option>
+                </select>
               </div>
             </div>
               </section>
@@ -560,7 +556,7 @@
                 <span class="font-mono font-bold text-white" id="summary-area">850.00 m²</span>
               </div>
               <div class="flex justify-between text-slate-300">
-                <span>Selling price</span>
+                <span>Selling price (lines, by m²)</span>
                 <span class="font-mono" id="summary-base">$145.00 / m²</span>
               </div>
               <div class="flex justify-between text-slate-300">

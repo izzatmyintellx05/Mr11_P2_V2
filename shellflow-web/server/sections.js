@@ -94,8 +94,9 @@ const VALIDATORS = {
       // Props, WPB, waler & accessories: supplied or not, and the rate in USD/m²
       if (l.props !== undefined && typeof l.props !== 'boolean') fail('An MR11 line is not valid');
       if (l.propsRate !== undefined && l.propsRate !== null && (!isNum(l.propsRate) || l.propsRate < 0 || l.propsRate > 100000)) fail('An MR11 line is not valid');
-      // A line's own selling price in USD per m²; none means the project's price
+      // A line's own selling price in USD per m². needsPrice marks a line that must still get one
       if (l.price !== undefined && l.price !== null && (!isNum(l.price) || l.price < 0 || l.price > 1000000)) fail('An MR11 line price is not valid');
+      if (l.needsPrice !== undefined && typeof l.needsPrice !== 'boolean') fail('An MR11 line price is not valid');
       // A line's own monthly forecast: up to 6 months of m²
       if (l.months !== undefined && (!Array.isArray(l.months) || l.months.length > 6 || l.months.some(m => !isNum(m) || m < 0 || m > 10000000))) fail('An MR11 line forecast is not valid');
       // A line's chosen forecast months: each a calendar month ("2027-03") with its m², a month once per line
