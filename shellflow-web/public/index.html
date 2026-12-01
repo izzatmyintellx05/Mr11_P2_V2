@@ -7362,8 +7362,12 @@
       // The contract value shown on the BD and Finance pages always comes from the lines
       syncLiveContract();
       const box = $('bd-lines');
-      // Never redraw under someone who is typing in a line
-      if (!box || box.contains(document.activeElement)) return;
+      // Never redraw under someone who is typing in a line. A focused button (Add a line, Remove,
+      // Spread...) is not typing: skipping the redraw then hid the change it had just made.
+      const focused = document.activeElement;
+      if (!box || (box.contains(focused) && focused.matches('input, select, textarea'))) return;
+      // Keep keyboard focus on the same button after the redraw (Remove's line is gone, so it has none)
+      const refocus = box.contains(focused) && focused.dataset.lines !== 'remove' ? focused.dataset.lines : '';
       const editable = can('BD');
       const total = liveLinesTotal();
       const nca = appState.ncaArea;
@@ -7438,6 +7442,7 @@
         ${repeats.length ? `<p class="px-3 py-2 rounded-lg bg-rose-50 text-rose-800 text-xs font-semibold">${esc(repeats.join(', '))} ${repeats.length === 1 ? 'has' : 'have'} more than one line. A stream has one line for each formwork and product type: combine them${editable ? ' with the button below' : ''}.</p>` : ''}
         <div class="flex flex-wrap items-center gap-2">${editable && repeats.length ? '<button type="button" data-lines="combine" class="sf-btn sf-btn-sm sf-primary">Combine repeated lines</button>' : ''}${editable ? `<button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add a line</button>${!ok ? '<button type="button" data-lines="fit" class="sf-btn sf-btn-sm">Adjust the last line to match the NCA</button>' : ''}<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>` : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
+      if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
       syncProjectForecast();
     }
     // The project's stream list, block list, formwork type and product type come from its lines.
