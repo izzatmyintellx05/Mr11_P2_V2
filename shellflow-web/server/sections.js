@@ -122,11 +122,14 @@ const VALIDATORS = {
       if (l.needsPrice !== undefined && typeof l.needsPrice !== 'boolean') fail('An MR11 line price is not valid');
       // A line's own monthly forecast: up to 6 months of m²
       if (l.months !== undefined && (!Array.isArray(l.months) || l.months.length > 6 || l.months.some(m => !isNum(m) || m < 0 || m > 10000000))) fail('An MR11 line forecast is not valid');
-      // A line's chosen forecast months: each a calendar month ("2027-03") with its m², a month once per line
+      // A line's chosen forecast months: each a calendar month ("2027-03") with its % of the line
+      // (pct, 0-100), or its m² in forecasts saved before that (value); a month once per line
       if (l.forecast !== undefined) {
         if (!Array.isArray(l.forecast) || l.forecast.length > 12) fail('An MR11 line forecast is not valid');
         l.forecast.forEach(f => {
-          if (!f || typeof f !== 'object' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(f.month)) || !isNum(f.value) || f.value < 0 || f.value > 10000000) fail('An MR11 line forecast is not valid');
+          if (!f || typeof f !== 'object' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(f.month))) fail('An MR11 line forecast is not valid');
+          const ok = f.pct !== undefined ? isNum(f.pct) && f.pct >= 0 && f.pct <= 100 : isNum(f.value) && f.value >= 0 && f.value <= 10000000;
+          if (!ok) fail('An MR11 line forecast is not valid');
         });
         if (new Set(l.forecast.map(f => f.month)).size !== l.forecast.length) fail('A month can only be used once in a line forecast');
       }

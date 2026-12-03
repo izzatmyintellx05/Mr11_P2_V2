@@ -1062,7 +1062,10 @@
 .sf-lc-count { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 11px; font-weight: 600; color: var(--ink-3, #64748b); }
 .sf-lc-count select { height: 30px; padding: 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; background: #fff; }
 .sf-lc-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
-.sf-lc-slot { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) 40px; gap: 6px; align-items: center; }
+.sf-lc-slot { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(64px, auto); gap: 6px; align-items: center; }
+/* A forecast month is a % of the line; its m² shows beside it */
+.sf-lc-pctin { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--ink-2, #475569); }
+.sf-lc-pctin input { width: 100%; }
 .sf-lc-slot select, .sf-lc-slot input { height: 34px; min-width: 0; padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12.5px; background: #fff; }
 .sf-lc-slot input { text-align: right; font-family: ui-monospace, monospace; }
 .sf-lc-pct { font-size: 11px; color: var(--ink-3, #64748b); text-align: right; font-variant-numeric: tabular-nums; }
