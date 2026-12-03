@@ -340,8 +340,8 @@
       const add = (group, iconName, label, hint, run, keywords = '') => items.push({ key: `${group}:${label}`, group, icon: iconName, label, hint, run, hay: `${label} ${hint} ${keywords}`.toLowerCase() });
       MENU_ORDER.forEach(id => { const p = PAGES[id]; if (tabAllowed(id)) add('Pages', p.icon, p.name, p.step ? `Step ${p.step} · ${p.purpose}` : p.purpose, () => switchTab(id), 'page go open'); });
       add('Actions', 'printer', 'Print this page on A4', 'Prints the page you are on', () => printFor(appState.activeTab), 'pdf paper');
-      if (tabAllowed(12)) add('Actions', 'file-text', 'Print the weekly report on A4', 'Summary, cash at risk, gate, alerts and lorries', () => printReport('weekly'), 'pdf paper report');
-      if (tabAllowed(15)) add('Actions', 'line-chart', 'Print the CEO summary on A4', 'Regions, stages, cash and top risks', () => printReport('ceo'), 'pdf paper executive');
+      if (tabAllowed(12)) add('Actions', 'file-text', 'Print the weekly report on A4', 'Summary, gate, alerts and lorries', () => printReport('weekly'), 'pdf paper report');
+      if (tabAllowed(15)) add('Actions', 'line-chart', 'Print the CEO summary on A4', 'Regions, stages and top risks', () => printReport('ceo'), 'pdf paper executive');
       add('Actions', 'file-spreadsheet', 'Export the MR11 workbook', 'Excel (.xlsx)', () => exportMR11Workbook(), 'download excel xlsx');
       const shown = sel => { const el = document.querySelector(sel); return !!el && !el.classList.contains('hidden'); };
       if (shown('[onclick="resetAllDemoData()"]')) add('Actions', 'rotate-ccw', 'Reset the sample data', 'Puts the prototype back to its starting figures', () => resetAllDemoData(), 'reset demo');
@@ -352,7 +352,7 @@
         switchTab(9);
         if ($('mr11-search')) { $('mr11-search').value = r.projectNo; renderMR11PipelineTab(); }
       }, `${r.buildingStream} ${r.po}`));
-      if (tabAllowed(1)) appState.ncaVersions.forEach(v => add('NCA versions', 'ruler', `NCA v${v.version} · ${fmtNum(v.qty)} m²`, `${v.status === 'REJECTED' ? 'rejected · ' : ''}${v.ref || ''} · ${fmtDate(v.date)}`, () => switchTab(1), 'nca'));
+      if (tabAllowed(1)) appState.ncaVersions.forEach(v => add('NCA versions', 'ruler', `NCA v${v.version} · ${fmtNum(v.qty)} m²`, `${v.status === 'REJECTED' ? 'rejected · ' : ''}${fmtDate(v.date)}`, () => switchTab(1), 'nca'));
       appState.lorries.forEach(l => add('Lorries', 'truck', `${l.id} · ${l.ref || ''}`, `${l.status} · ${fmtDate(l.date)} · ${rowLabel(l.row)}`, () => switchTab(tabAllowed(7) ? 7 : 9), `lorry ${l.dest}`));
       computeAlerts().filter(a => a.decision !== 'RESOLVED').forEach(a => add('Alerts', 'bell-ring', a.message, `${a.severity.toLowerCase()} · for ${a.dept}`, () => switchTab(tabAllowed(a.tab) ? a.tab : 10), `${a.rule} alert`));
       appState.approvals.filter(a => a.status === 'PENDING').forEach(a => add('Approvals', 'clipboard-check', `${rowLabel(a.row)}: ${a.type === 'DELETE' ? 'delete row' : MR11_FIELD_LABELS[a.field]}`, `Waiting · ${a.by}`, () => switchTab(11), 'approval pending'));
@@ -450,12 +450,11 @@
       const sheets = reportSheets();
       const rows = allMr11Rows();
       const green = rows.filter(r => gateFor(r.key).green).length;
-      const kpis = [['Pipeline m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Green / blocked rows', `${green} / ${rows.length - green}`], ['Cash at risk', formatUSD(rows.reduce((a, r) => a + cashAtRisk(r), 0))], ['Open alerts', String(sheets.Alerts.length - 1)]];
+      const kpis = [['Pipeline m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Green / blocked rows', `${green} / ${rows.length - green}`], ['Open alerts', String(sheets.Alerts.length - 1)]];
       const section = (name, title, numeric) => { const [head, ...body] = sheets[name]; return `<h2>${esc(title)}</h2>${body.length ? printTable(head, body, numeric) : '<p>Nothing to report.</p>'}`; };
       return printShell('MR11 weekly report', `${plural(rows.length, 'project')} · week ending ${fmtDate(DEMO_TODAY)}`,
         `<dl class="sf-print-kpis">${kpis.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
         ${section('Pipeline', 'Pipeline by status', [1, 2])}
-        ${section('Cash at Risk', 'Cash at risk', [1, 2])}
         ${section('Dispatch Gate', 'Dispatch gate', [])}
         ${section('Reconciliation', '4-way reconciliation', [1, 2, 3, 4])}
         ${section('Lorry Forecast', 'Lorry forecast', [1, 2, 3])}
@@ -466,12 +465,12 @@
       const alerts = computeAlerts().filter(a => a.decision !== 'RESOLVED' && a.severity === 'HIGH');
       const byRegion = Object.entries(CEO_REGIONS).map(([k, name]) => {
         const rs = rows.filter(r => regionOf(r) === k);
-        return [name, rs.length, rs.reduce((a, r) => a + r.ncaQty, 0), rs.reduce((a, r) => a + r.producedM2, 0), rs.reduce((a, r) => a + r.shippedM2, 0), Number(rs.reduce((a, r) => a + cashAtRisk(r), 0).toFixed(2))];
+        return [name, rs.length, rs.reduce((a, r) => a + r.ncaQty, 0), rs.reduce((a, r) => a + r.producedM2, 0), rs.reduce((a, r) => a + r.shippedM2, 0)];
       });
       const stages = stageTotals(rows);
       return printShell('CEO summary', `Every MR11 project · ${fmtDate(DEMO_TODAY)}`,
-        `<dl class="sf-print-kpis">${[['Projects', rows.length], ['NCA m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Shipped m²', fmtNum(stages.Dispatched, 0)], ['Cash at risk', formatUSD(rows.reduce((a, r) => a + cashAtRisk(r), 0))]].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-        <h2>By region</h2>${printTable(['Region', 'Projects', 'NCA m²', 'Produced m²', 'Shipped m²', 'Cash at risk USD'], byRegion, [1, 2, 3, 4, 5])}
+        `<dl class="sf-print-kpis">${[['Projects', rows.length], ['NCA m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Shipped m²', fmtNum(stages.Dispatched, 0)]].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+        <h2>By region</h2>${printTable(['Region', 'Projects', 'NCA m²', 'Produced m²', 'Shipped m²'], byRegion, [1, 2, 3, 4])}
         <h2>Where the m² are</h2>${printTable(Object.keys(stages), [Object.values(stages).map(v => Math.round(v))], Object.keys(stages).map((_, i) => i))}
         <h2>Projects</h2>${printTable(['Project', 'Country', 'Status', 'NCA m²', 'Shipped m²', 'Advance'], rows.map(r => [r.customerProject.trim(), r.country, r.status, r.ncaQty, r.shippedM2, r.advStatus]), [3, 4])}
         <h2>High risks open</h2>${alerts.length ? printTable(['For', 'What'], alerts.map(a => [a.dept, a.message])) : '<p>No high alerts are open.</p>'}`);

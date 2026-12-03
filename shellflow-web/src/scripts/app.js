@@ -237,7 +237,7 @@
         po: 'Pending PO',
         ncaQty: 620,
         paymentTerm: '20% Adv / 80% CAD',
-        advStatus: 'HOLD (Awaiting M1)',
+        advStatus: 'PENDING (Awaiting M1)',
         shellDate: '2026-10-20',
         designDate: '2026-11-02',
         lme: 2600,
@@ -582,7 +582,7 @@
         const paid = isAdv ? appState.advanceCleared : !!appState.otherPaid[t.idx];
         const received = isAdv ? (appState.advanceCleared ? (appState.advanceReceived ?? t.amount) : 0) : (appState.otherPaid[t.idx]?.amount || 0);
         const date = isAdv ? (appState.advanceCleared ? appState.advanceDate : '') : (appState.otherPaid[t.idx]?.date || '');
-        const badge = paid ? pill('CLEARED', 'emerald') : isAdv ? pill('PAYMENT HOLD', 'rose') : pill('DUE PRE-SHIP', 'slate');
+        const badge = paid ? pill('CLEARED', 'emerald') : isAdv ? pill('PAYMENT PENDING', 'rose') : pill('DUE PRE-SHIP', 'slate');
         return `<tr>
           <td class="py-3 px-3 font-bold text-slate-900">M${t.idx + 1}: ${esc(t.type)}${isAdv ? '<span class="block text-[11px] font-normal text-slate-500">Checked at the dispatch gate; can also hold Design (see Rules)</span>' : ''}</td>
           <td class="py-3 px-3 font-mono font-bold text-sky-700">${fmtNum(t.pct, 1)}%</td>
@@ -631,7 +631,7 @@
         ? 'bg-white rounded-xl border-2 border-emerald-500 shadow-xs p-6 text-center space-y-4'
         : 'bg-rose-50/40 rounded-xl border-2 border-rose-500 shadow-xs p-6 text-center space-y-4';
       const headerPill = $('header-finance-pill');
-      headerPill.textContent = appState.advanceCleared ? `CLEARED (${fmtNum(adv.pct, 0)}%)` : 'HOLD (AWAITING ADVANCE)';
+      headerPill.textContent = appState.advanceCleared ? `CLEARED (${fmtNum(adv.pct, 0)}%)` : 'PENDING (AWAITING ADVANCE)';
       headerPill.dataset.state = appState.advanceCleared ? 'ok' : 'hold';
       const finTopPill = $('fin-top-pill');
       finTopPill.textContent = appState.advanceCleared ? 'Advance Cleared' : 'Awaiting Advance';
@@ -642,7 +642,7 @@
       if (isCleared && !appState.advanceDate) appState.advanceDate = DEMO_TODAY;
       if (!isCleared) { appState.advanceReceived = null; appState.advanceDate = ''; }
       applyDesignLock();
-      if (!quiet) notify(isCleared ? 'Advance payment confirmed.' : 'Payment hold set. It is re-checked when the next bank line lands.', isCleared ? 'success' : 'error');
+      if (!quiet) notify(isCleared ? 'Advance payment confirmed.' : 'Payment marked pending. It is re-checked when the next bank line lands.', isCleared ? 'success' : 'error');
       refreshAll();
     }
 
@@ -693,8 +693,8 @@
       if (!(qty > 0)) { notify('Enter the new NCA quantity as a number above 0.', 'error'); return; }
       if (!reason) { notify('A reason is required for every NCA revision.', 'error'); return; }
       const version = Math.max(0, ...appState.ncaVersions.map(v => v.version)) + 1;
-      appState.ncaVersions.push({ version, ref: $('nca-ref').value.trim() || `NCA-REV-${version}`, date: $('nca-date').value || DEMO_TODAY, qty, reason, status: 'APPROVED', decidedAt: DEMO_TODAY, savedAt: Date.now(), by: ROLES[appState.role] });
-      $('nca-qty').value = ''; $('nca-reason').value = ''; $('nca-ref').value = '';
+      appState.ncaVersions.push({ version, ref: `NCA-REV-${version}`, date: $('nca-date').value || DEMO_TODAY, qty, reason, status: 'APPROVED', decidedAt: DEMO_TODAY, savedAt: Date.now(), by: ROLES[appState.role] });
+      $('nca-qty').value = ''; $('nca-reason').value = '';
       logActivity(`Saved NCA v${version}: ${fmtNum(qty)} m² (${reason})`);
       notify(`NCA v${version} saved and in force. Design, Planning, Production & Dispatch are alerted for 14 days. You can edit or delete it for 10 minutes.`, 'success');
       ncaChanged();
@@ -719,11 +719,10 @@
       if (!(qty > 0)) { notify('Enter the NCA quantity as a number above 0.', 'error'); return; }
       if (!reason) { notify('A reason is required for every NCA revision.', 'error'); return; }
       if (!date) { notify('Enter the revision date.', 'error'); return; }
-      const ref = $('nca-edit-ref').value.trim() || `NCA-REV-${version}`;
-      const changes = [['reference', v.ref, ref], ['date', v.date, date], ['qty', `${fmtNum(v.qty)} m²`, `${fmtNum(qty)} m²`], ['reason', v.reason, reason]].filter(([, a, b]) => String(a ?? '') !== String(b));
+      const changes = [['date', v.date, date], ['qty', `${fmtNum(v.qty)} m²`, `${fmtNum(qty)} m²`], ['reason', v.reason, reason]].filter(([, a, b]) => String(a ?? '') !== String(b));
       ncaEditing = null;
       if (!changes.length) { renderNca(); return; }
-      Object.assign(v, { ref, date, qty, reason });
+      Object.assign(v, { date, qty, reason });
       logActivity(`Edited NCA v${version}: ${changes.map(([f, a, b]) => `${f} "${a ?? ''}" to "${b}"`).join(', ')}`);
       notify(`NCA v${version} updated.`, 'success');
       ncaChanged();
@@ -755,7 +754,7 @@
     let ncaLockTimer = null;
     function renderNca() {
       // A redraw (autosave, someone else's change) keeps what is being typed in an open edit
-      const draft = ncaEditing !== null && $('nca-edit-qty') ? Object.fromEntries(['ref', 'date', 'qty', 'reason'].map(k => [k, $(`nca-edit-${k}`).value])) : null;
+      const draft = ncaEditing !== null && $('nca-edit-qty') ? Object.fromEntries(['date', 'qty', 'reason'].map(k => [k, $(`nca-edit-${k}`).value])) : null;
       const focusId = document.activeElement?.id?.startsWith('nca-edit-') ? document.activeElement.id : '';
       let prev = null;
       const bd = can('BD');
@@ -767,7 +766,7 @@
         if (counts) prev = v.qty;
         if (ncaEditing === v.version && bd && ncaEditable(v)) {
           const d = draft || v;
-          return [`v${v.version}`, field('nca-edit-ref', 'text', d.ref, 'Reference', 'font-mono'), field('nca-edit-date', 'date', d.date, 'Date'), field('nca-edit-qty', 'number', d.qty, 'Qty in m²', 'font-mono'), delta, field('nca-edit-reason', 'text', d.reason, 'Reason'),
+          return [`v${v.version}`, field('nca-edit-date', 'date', d.date, 'Date'), field('nca-edit-qty', 'number', d.qty, 'Qty in m²', 'font-mono'), delta, field('nca-edit-reason', 'text', d.reason, 'Reason'),
             `<div class="flex gap-1"><button type="button" onclick="saveNcaEdit(${v.version})" class="sf-btn sf-btn-sm sf-primary">Save</button><button type="button" onclick="cancelNcaEdit()" class="sf-btn sf-btn-sm">Cancel</button></div>`];
         }
         const open = ncaEditable(v);
@@ -777,9 +776,9 @@
         const left = open ? Math.ceil((NCA_EDIT_MS - (Date.now() - v.savedAt)) / 60000) : 0;
         const actions = bd ? `<div class="flex gap-1">${btn('Edit', open, `editNcaRevision(${v.version})`, open ? `Fix a typo. Open for ${left} more minute${left === 1 ? '' : 's'}.` : lockedTip)}${btn('Delete', canDelete, `deleteNcaRevision(${v.version})`, canDelete ? `Delete this revision. Open for ${left} more minute${left === 1 ? '' : 's'}.` : open ? 'Only the newest revision can be deleted.' : lockedTip)}</div>` : '';
         const reason = counts ? esc(v.reason) : `<span class="line-through text-slate-400">${esc(v.reason)}</span> <span class="text-[11px] text-rose-700">rejected${v.rejectReason ? `: ${esc(v.rejectReason)}` : ''}</span>`;
-        return [`v${v.version}`, esc(v.ref), esc(v.date), `<span class="font-mono font-bold${counts ? '' : ' line-through text-slate-400'}">${fmtNum(v.qty)}</span>`, delta, reason, actions];
+        return [`v${v.version}`, esc(v.date), `<span class="font-mono font-bold${counts ? '' : ' line-through text-slate-400'}">${fmtNum(v.qty)}</span>`, delta, reason, actions];
       });
-      $('nca-history').innerHTML = table(['Version', 'Reference', 'Date', 'Qty (m²)', 'Change', 'Reason', bd ? 'Actions' : ''], rows);
+      $('nca-history').innerHTML = table(['Version', 'Date', 'Qty (m²)', 'Change', 'Reason', bd ? 'Actions' : ''], rows);
       $('bd-nca-pill').textContent = `NCA v${latestNca().version} Active`;
       if (focusId && $(focusId)) $(focusId).focus();
       // Grey the buttons out when the next revision's 10 minutes run out
@@ -1585,7 +1584,7 @@
     }
     function renderEtdLog() {
       $('log-audit-entries').innerHTML = appState.etdLog.map(e => `<div class="p-2.5 rounded ${e.baseline ? 'bg-white border border-slate-200' : 'bg-amber-50 border border-amber-200'} flex justify-between gap-2">
-        <span><strong>${e.baseline ? 'Baseline' : 'Revised'} ETD: ${esc(e.date)}</strong> — ${esc(e.reason)}</span>
+        <span><strong>${e.baseline ? 'Baseline' : 'Revised'} ETD: ${esc(e.date)}</strong>${e.reason ? ` — ${esc(e.reason)}` : ''}</span>
         <span class="font-mono ${e.baseline ? 'text-slate-400' : 'text-amber-800'}">${e.baseline ? `Logged by ${esc(e.who)}` : `${esc(e.who)} • In-platform alert to BD`}</span>
       </div>`).join('');
     }
@@ -1609,10 +1608,10 @@
       if (!guard(['DISPATCH'], 'change ETDs')) return;
       const date = document.getElementById('log-new-etd').value;
       const reason = document.getElementById('log-delay-reason').value.trim();
-      if (!reason) { notify('Every ETD change needs a reason.', 'error'); return; }
+      if (!date) { notify('Pick the new ETD date.', 'error'); return; }
       appState.etdLog.unshift({ date, reason, who: ROLES[appState.role] });
       document.getElementById('log-delay-reason').value = '';
-      logActivity(`ETD changed to ${date}: ${reason}`);
+      logActivity(`ETD changed to ${date}${reason ? `: ${reason}` : ''}`);
       notify('Audited ETD change logged.', 'info');
       refreshAll();
     }
@@ -1700,6 +1699,8 @@
         product: appState.productType,
         po: appState.poNo,
         ncaQty: appState.ncaArea,
+        // Date of the newest NCA revision that counts (the original NCA when there are no revisions)
+        ncaRevDate: latestNca()?.date || '',
         designFinal: parseFloat($('des-final-m2').value) || null,
         shortName: $('bd-short-name').value.trim(),
         location: $('bd-location').value.trim(),
@@ -1713,7 +1714,7 @@
         etd: '',
         atd: '',
         paymentTerm: termsList().map(t => `${t.type} ${fmtNum(t.pct, 0)}%: ${formatUSD(t.amount)}`).join(' / '),
-        advStatus: appState.advanceCleared ? `CLEARED (${fmtNum(adv.pct, 0)}%)` : 'HOLD (Awaiting Advance)',
+        advStatus: appState.advanceCleared ? `CLEARED (${fmtNum(adv.pct, 0)}%)` : 'PENDING (Awaiting Advance)',
         advancePct: adv.pct,
         shellDate: spDate,
         designDate: designValid ? desDate : 'DATE/GATE HOLD',
@@ -1972,7 +1973,7 @@
         [],
         [
           'Row', 'Customer & Project Name', 'Stream / Building / Block', 'Project No', 'Countries', 'PIC', 'Status',
-          'Products', 'PO', 'NCA Qty (m²)', 'Payment Term', 'Advance Received / Status',
+          'Products', 'PO', 'NCA Qty (m²)', 'Latest NCA Revision', 'Payment Term', 'Advance Received / Status',
           'Shell Plan Completion Date', 'Design Completion Date', 'LME Base ($/MT)', 'Incoterms',
           'Selling Price ($/m²)', 'Props/WPB/Waler/Acc ($/m²)', 'Aluminium Weight ($/m²)', 'LME Adjusted ($/m²)', 'Freight Adjusted ($/m²)',
           'Final Selling Price ($/m²)', 'Nov 26 (m²)', 'Dec 26 (m²)', 'Jan 27 (m²)', 'Feb 27 (m²)', 'Mar 27 (m²)', 'Apr 27 (m²)',
@@ -1996,6 +1997,7 @@
           r.product,
           r.po,
           r.ncaQty,
+          r.ncaRevDate || '',
           r.paymentTerm,
           r.advStatus,
           r.shellDate,
@@ -2211,11 +2213,6 @@
     // =========================================================================
     // AUTOMATED REPORTING
     // =========================================================================
-    function cashAtRisk(r) {
-      const value = r.ncaQty * r.finalPrice;
-      const received = /CLEARED/.test(r.advStatus) ? value * (r.advancePct || 0) / 100 : 0;
-      return value - received;
-    }
     function reportSheets() {
       const rows = allMr11Rows();
       const alerts = computeAlerts().filter(a => a.decision !== 'RESOLVED');
@@ -2223,9 +2220,8 @@
       const green = rows.filter(r => gateFor(r.key).green).length;
       const statuses = [...new Set(rows.map(r => r.status))];
       return {
-        Summary: [['MR11 Weekly Report', DEMO_TODAY], [], ['Rows', rows.length], ['Total NCA m²', totalM2], ['Green rows', green], ['Blocked rows', rows.length - green], ['Outstanding USD', Number(rows.reduce((a, r) => a + cashAtRisk(r), 0).toFixed(2))], ['Open alerts', alerts.length], ['Recipients', appState.rules.reportRecipients]],
+        Summary: [['MR11 Weekly Report', DEMO_TODAY], [], ['Rows', rows.length], ['Total NCA m²', totalM2], ['Green rows', green], ['Blocked rows', rows.length - green], ['Open alerts', alerts.length], ['Recipients', appState.rules.reportRecipients]],
         Pipeline: [['Status', 'Rows', 'm²'], ...statuses.map(s => { const m = rows.filter(r => r.status === s); return [s, m.length, m.reduce((a, r) => a + r.ncaQty, 0)]; })],
-        'Cash at Risk': [['MR11 Row', 'Outstanding USD', 'Stock Waiting m²'], ...rows.map(r => [r.customerProject.trim(), Number(cashAtRisk(r).toFixed(2)), stockWaiting(r)])],
         Incidents: [['Type', 'Count', 'Cost MYR', 'm²'], ...Object.entries(incidentTotals()).map(([t, v]) => [t, v.count, v.cost, v.m2])],
         Reconciliation: [['MR11 Row', 'NCA', 'Design Final', 'Produced', 'Shipped', 'Result'], ...rows.map(r => [r.customerProject.trim(), r.ncaQty, r.designFinal ?? '', r.producedM2, r.shippedM2, reconFor(r).status])],
         Alerts: [['Level', 'Rule', 'For', 'Message'], ...alerts.map(a => [a.severity, a.rule, a.dept, a.message])],
@@ -2252,8 +2248,7 @@
       const green = rows.filter(r => gateFor(r.key).green).length;
       $('report-kpis').innerHTML = kpi('Pipeline m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0), 'sky')
         + kpi('Green / Blocked Rows', `${green} / ${rows.length - green}`, 'emerald')
-        + kpi('Lorries Needed, 8 Weeks', Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2), 'indigo')
-        + kpi('Outstanding (Cash at Risk)', formatUSD(rows.reduce((a, r) => a + cashAtRisk(r), 0)), 'amber');
+        + kpi('Lorries Needed, 8 Weeks', Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2), 'indigo');
       $('reports-list').innerHTML = appState.reports.map(r => `<div class="p-3 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div><strong>Weekly Report, ${esc(r.date)}</strong><div class="text-[11px] text-slate-500">${esc(r.trigger)} • ${Object.keys(r.sheets).length} sheets • To: ${esc(appState.rules.reportRecipients)}</div></div>
         <button onclick="downloadReport(${r.id})" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Download Excel</button>
@@ -2466,6 +2461,7 @@
         col('project', 'Products', r => td(esc(r.product), 'font-bold')),
         col('project', 'PO', r => mr11EditCell(r, 'po', esc(r.po))),
         col('finance', 'NCA Qty (m²)', r => td(r.ncaQty.toFixed(2), 'text-right font-bold')),
+        col('finance', 'Latest NCA Revision', r => td(esc(r.ncaRevDate || '—'))),
         col('finance', 'Payment Term', r => td(esc(r.paymentTerm))),
         col('finance', 'Advance Received / Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
         col('finance', 'Actual Received', r => td(formatUSD(actualReceivedOf(r)), 'text-right')),
@@ -2872,7 +2868,6 @@
       const value = rows.reduce((a, r) => a + r.ncaQty * r.finalPrice, 0);
       const area = rows.reduce((a, r) => a + r.ncaQty, 0);
       const avg = area ? value / area : 0;
-      const outstanding = rows.reduce((a, r) => a + cashAtRisk(r), 0);
       const green = rows.filter(r => gateFor(r.key).green).length;
       const ended = series.filter(s => s.actual !== null && s.forecast > 0);
       const accuracy = ended.length ? Math.max(0, 100 - ended.reduce((a, s) => a + Math.abs(s.actual - s.forecast), 0) / ended.reduce((a, s) => a + s.forecast, 0) * 100) : null;
@@ -2880,7 +2875,7 @@
       const byRegion = Object.entries(CEO_REGIONS).map(([k, name]) => {
         const list = allMr11Rows().filter(r => regionOf(r) === k);
         const s = stageTotals(list);
-        return [name, list.length, ...Object.values(s).map(v => `<span class="font-mono">${fmtNum(v, 0)}</span>`), `<span class="font-mono">${formatUSD(list.reduce((a, r) => a + cashAtRisk(r), 0))}</span>`];
+        return [name, list.length, ...Object.values(s).map(v => `<span class="font-mono">${fmtNum(v, 0)}</span>`)];
       });
       const latency = DEPT_KEYS.map(k => {
         const mine = appState.updates.concat(appState.activity).some(u => u.who === ROLES[k] && (u.when || '').startsWith(DEMO_TODAY));
@@ -2907,27 +2902,22 @@
             ${ceoDataTable(['Month', 'Actual m²', 'Forecast m²'], series.map(x => [x.label, x.actual === null ? '—' : fmtNum(x.actual, 0), fmtNum(x.forecast, 0)]))}
           </div>
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2.5 text-xs">
-            <h3 class="text-sm font-bold text-slate-900">Pricing, Readiness &amp; Cash</h3>
-            ${[['Average price per m² (USD)', formatUSD(avg)], ['Average price per m² (MYR)', `MYR ${fmtNum(avg * USD_RATES.MYR)}`], ['USD to MYR', fmtNum(USD_RATES.MYR)], ['LME cash (USD/MT)', fmtNum(appState.lmeToday, 0)], ['Green / blocked rows', `${green} / ${rows.length - green}`], ['Outstanding (cash at risk)', formatUSD(outstanding)], ['Forecast accuracy, ended months', accuracy === null ? 'n/a' : `${fmtNum(accuracy, 1)}%`]].map(([k, v]) => `<div class="flex justify-between gap-2 border-b border-slate-100 pb-1.5"><span class="text-slate-500">${k}</span><strong class="font-mono text-right">${v}</strong></div>`).join('')}
+            <h3 class="text-sm font-bold text-slate-900">Pricing &amp; Readiness</h3>
+            ${[['Average price per m² (USD)', formatUSD(avg)], ['Average price per m² (MYR)', `MYR ${fmtNum(avg * USD_RATES.MYR)}`], ['USD to MYR', fmtNum(USD_RATES.MYR)], ['LME cash (USD/MT)', fmtNum(appState.lmeToday, 0)], ['Green / blocked rows', `${green} / ${rows.length - green}`], ['Forecast accuracy, ended months', accuracy === null ? 'n/a' : `${fmtNum(accuracy, 1)}%`]].map(([k, v]) => `<div class="flex justify-between gap-2 border-b border-slate-100 pb-1.5"><span class="text-slate-500">${k}</span><strong class="font-mono text-right">${v}</strong></div>`).join('')}
           </div>
         </div>
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 gap-6">
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             <h3 class="text-sm font-bold text-slate-900">Production Pipeline (m²)</h3>
             <p class="text-[11px] text-slate-500">${esc(month ? `How far ${MONTH_LABELS[monthIdx]} has moved through each stage.` : 'How far the work has moved through each stage.')}</p>
             ${ceoBars(Object.entries(stages).map(([label, value]) => ({ label, value })), 'm2')}
-          </div>
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
-            <h3 class="text-sm font-bold text-slate-900">Cash at Risk by Project</h3>
-            <p class="text-[11px] text-slate-500">Contract value not yet received, largest first.</p>
-            ${ceoBars(rows.map(r => ({ label: r.customerProject.trim(), value: cashAtRisk(r) })).sort((a, b) => b.value - a.value), 'USD')}
           </div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             <h3 class="text-sm font-bold text-slate-900">Total m² by Region</h3>
             <p class="text-[11px] text-slate-500">Design, processed, produced and dispatched per region.</p>
-            <div class="overflow-x-auto">${table(['Region', 'Rows', 'Design', 'Processed', 'Produced', 'Dispatched', 'Sailed', 'Outstanding'], byRegion)}</div>
+            <div class="overflow-x-auto">${table(['Region', 'Rows', 'Design', 'Processed', 'Produced', 'Dispatched', 'Sailed'], byRegion)}</div>
           </div>
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             <h3 class="text-sm font-bold text-slate-900">KPI Baseline: Data Latency</h3>

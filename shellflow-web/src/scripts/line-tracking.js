@@ -56,7 +56,7 @@
       const paid = o('lineFinance', 'advancePaid');
       if (paid !== undefined) {
         x._ownPaid = !!paid;
-        x.advStatus = paid ? `CLEARED (${fmtNum(x.advancePct || 0, 0)}%)` : 'HOLD (Awaiting Advance)';
+        x.advStatus = paid ? `CLEARED (${fmtNum(x.advancePct || 0, 0)}%)` : 'PENDING (Awaiting Advance)';
       }
       if (o('lineSite', 'receivedM2') !== undefined) x._receivedM2 = o('lineSite', 'receivedM2');
       return x;
