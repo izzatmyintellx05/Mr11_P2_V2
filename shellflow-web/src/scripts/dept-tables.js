@@ -62,10 +62,11 @@
 
       // ---- The workbook columns ----
       // type: show (worked out), number, date, text, select; first: only on a project's first line
-      function identity(key, remarks) {
+      // everyLine: show the short name on every line, not only a project's first (Production asked for this)
+      function identity(key, remarks, everyLine = false) {
         const other = key === 'lineProduction' ? null : 'lineProduction';
         return [
-          { label: 'Project Shortname', type: 'show', text: true, first: true, stick: true, value: r => r.shortName || r.projectNo || '' },
+          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, value: r => r.shortName || r.projectNo || '' },
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
           { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
@@ -80,7 +81,7 @@
       function productionCols() {
         const days = daysOf(view.month);
         const back = monthsBack(view.month, 5);
-        return [...identity('lineProduction'),
+        return [...identity('lineProduction', undefined, true),
           { label: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
           { f: 'producedM2', label: 'Cumulative Produced (Project)', type: 'number', def: r => r.producedM2, sum: true },
           { label: 'Current Produced (Month)', type: 'show', value: r => monthSum(r, 'lineProduction', view.month), sum: true },
