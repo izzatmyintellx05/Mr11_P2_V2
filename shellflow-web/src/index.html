@@ -63,7 +63,7 @@
         <button onclick="performLogin()" class="w-full py-2.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-bold">Sign In</button>
         <div id="signin-quick" class="<!--@if hosted-->hidden <!--@endif-->space-y-2" role="group" aria-label="Quick login by department">
           <p class="text-xs font-semibold text-slate-700">Quick login</p>
-          <div class="grid grid-cols-3 gap-2"><button type="button" onclick="quickLogin('ADMIN')" class="sf-quick-login">Administrator</button><button type="button" onclick="quickLogin('CEO')" class="sf-quick-login">CEO</button><button type="button" onclick="quickLogin('BD')" class="sf-quick-login">BD</button><button type="button" onclick="quickLogin('FINANCE')" class="sf-quick-login">Finance</button><button type="button" onclick="quickLogin('SHELLPLAN')" class="sf-quick-login">Shell Plan</button><button type="button" onclick="quickLogin('DESIGN')" class="sf-quick-login">Design</button><button type="button" onclick="quickLogin('PLANNING')" class="sf-quick-login">Planning</button><button type="button" onclick="quickLogin('PRODUCTION')" class="sf-quick-login">Production</button><button type="button" onclick="quickLogin('DISPATCH')" class="sf-quick-login">Dispatch</button></div>
+          <div class="grid grid-cols-3 gap-2"><button type="button" onclick="quickLogin('ADMIN')" class="sf-quick-login">Administrator</button><button type="button" onclick="quickLogin('CEO')" class="sf-quick-login">CEO</button><button type="button" onclick="quickLogin('BD')" class="sf-quick-login">BD</button><button type="button" onclick="quickLogin('FINANCE')" class="sf-quick-login">Finance</button><button type="button" onclick="quickLogin('SHELLPLAN')" class="sf-quick-login">Shell Plan</button><button type="button" onclick="quickLogin('DESIGN')" class="sf-quick-login">Design</button><button type="button" onclick="quickLogin('PLANNING')" class="sf-quick-login">Planning</button><button type="button" onclick="quickLogin('PRODUCTION')" class="sf-quick-login">Production</button><button type="button" onclick="quickLogin('DISPATCH')" class="sf-quick-login">Dispatch</button><button type="button" onclick="quickLogin('SITE')" class="sf-quick-login">Site</button></div>
         </div>
         <p id="signin-quick-note" class="<!--@if hosted-->hidden <!--@endif-->text-[11px] text-slate-500 text-center">Demo only: signs in as that department without a password.</p><!--@if single-->
         <p class="text-[11px] text-slate-500 pt-1 border-t border-slate-100">Demo: any user email, password demo1234.</p><!--@endif-->
@@ -209,7 +209,7 @@
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
 <h3 class="sf-bd-title" data-no="1">Project details</h3>
-                <p class="sf-bd-hint">Name, country and the PO reference. Every other page uses these.</p>
+                <p class="sf-bd-hint">Name, country, PIC and state. Fields marked <span class="sf-req">*</span> are required. Every other page uses these.</p>
               </div>
               
             </div>
@@ -224,12 +224,12 @@
                 <input type="text" id="bd-building-name" value="Tower A - Podium &amp; Core" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
               </div>
               <div>
-                <label class="sf-bd-label">Country</label>
-                <input type="text" id="bd-country-name" value="Malaysia (MY)" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
+                <label for="bd-country-name" class="sf-bd-label">Country <span class="sf-req" aria-hidden="true">*</span></label>
+                <input type="text" id="bd-country-name" value="Malaysia (MY)" required aria-required="true" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
               </div>
               <div>
-                <label class="sf-bd-label">Commercial PIC</label>
-                <input type="text" id="bd-pic-name" value="Alex Tan" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
+                <label for="bd-pic-name" class="sf-bd-label">Commercial PIC <span class="sf-req" aria-hidden="true">*</span></label>
+                <input type="text" id="bd-pic-name" value="Alex Tan" required aria-required="true" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
               </div>
               <div>
                 <label class="sf-bd-label">Project No. (made automatically)</label>
@@ -261,7 +261,19 @@
                   <option value="Metro Manila"></option><option value="Singapore"></option>
                 </datalist>
               </div>
-              <div class="grid grid-cols-2 gap-2">
+              <div>
+                <!-- Priority, set by BD: Design & Shell Plan sort their master table by it -->
+                <label for="bd-priority" class="sf-bd-label">Priority (for Design &amp; Shell Plan)</label>
+                <select id="bd-priority" onchange="propagateBDData()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800 focus:ring-2 focus:ring-sky-500 outline-none">
+                  <option value="">Not set</option>
+                  <option value="High">High</option>
+                  <option value="Medium">Medium</option>
+                  <option value="Low">Low</option>
+                </select>
+              </div>
+              <!-- POs moved to Finance (several per project). These two stay hidden so older saved
+                   projects keep their PO; MR11 shows Finance's POs once there are any. -->
+              <div class="hidden" aria-hidden="true">
                 <div>
                   <label class="sf-bd-label">PO no.</label>
                   <input type="text" id="bd-po-no" value="PO-SKY-2026-01" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-900 outline-none focus:ring-2 focus:ring-sky-500">
@@ -1156,7 +1168,7 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Forward lorry planning (<span id="log-cap-label">450</span> m² per lorry)</h2>
+            <h2 class="text-base font-bold text-slate-900">Lorries &amp; shipping<span class="hidden" aria-hidden="true"> (<span id="log-cap-label">450</span> m² per lorry)</span></h2>
             <p class="text-xs text-slate-500">Project: <strong id="log-proj-label">Skyline Tower Phase 2</strong> (<span id="log-bldg-label">Tower A - Podium &amp; Core</span>)</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
@@ -1165,9 +1177,11 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
-          <div class="p-4 rounded-xl bg-sky-50 border border-sky-200">
-            <span class="text-sky-700 font-semibold block">Produced Stock Waiting (All Rows)</span>
+        <!-- Forward lorry planning was removed at Dispatch's request (2 Dec 2026 meetings). Its figures
+             stay in the page, hidden, because other parts of the page still read them. -->
+        <div class="hidden" aria-hidden="true">
+          <div>
+            <span>Produced Stock Waiting (All Rows)</span>
             <span class="text-2xl font-extrabold font-mono text-slate-900" id="log-area-m2">0 m²</span>
           </div>
           <div class="p-4 rounded-xl bg-indigo-50 border border-indigo-200">
@@ -1188,7 +1202,6 @@
         <div class="space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="text-sm font-bold text-slate-900">Lorries</h3>
-            <button onclick="planLorriesForGreenStock()" class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-bold">Plan Lorries for Green Stock</button>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
             <select id="lorry-row" aria-label="MR11 row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
@@ -1201,10 +1214,7 @@
           <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
 
-        <div class="space-y-2">
-          <h3 class="text-sm font-bold text-slate-900">Lorries Needed by Month (MR11 Forecast m² ÷ Lorry Capacity)</h3>
-          <div id="lorry-forecast" class="overflow-x-auto"></div>
-        </div>
+        <div class="hidden" aria-hidden="true"><div id="lorry-forecast"></div></div>
 
         <div class="space-y-2">
           <h3 class="text-sm font-bold text-slate-900">Monthly Dispatched (m²)</h3>
@@ -1936,6 +1946,7 @@
   <script><!--@include scripts/lazy-libs.js--></script>
   <script><!--@include scripts/perf.js--></script>
   <script><!--@include scripts/lost-projects.js--></script>
+  <script><!--@include scripts/meeting-features.js--></script>
 
 <!--@if hosted--><script src="/hosted.js"></script>
 <!--@endif--></body></html>

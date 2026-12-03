@@ -25,14 +25,14 @@
   // ----- Which part of the shared data each piece of the page belongs to -----
   const FORM_PATTERNS = { form_bd: /^(bd-|pt-)/, form_design: /^(sp-|des-(start|est|act|status|level|final|dcf))/, form_gate: /^(recon-|freight-ref$)/ };
   const SECTION_KEYS = {
-    finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid'],
+    finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid', 'purchaseOrders', 'crossChecks'],
     bankLines: ['bankLines'],
     nca: ['ncaVersions'],
-    shell: ['shellRevisions'],
+    shell: ['shellRevisions', 'levels'],
     items: ['items'],
     panels: ['panels', 'panelLog', 'planningSeries'],
     yard: ['yardEvidence', 'confirmOver'],
-    logistics: ['lorries', 'etdLog', 'sailedM2'],
+    logistics: ['lorries', 'etdLog', 'sailedM2', 'packLog'],
     site: ['siteRegister', 'siteProgressM2'],
     incidents: ['incidents'],
     releases: ['releases'],
@@ -44,7 +44,11 @@
     updates: ['updates'],
     notes: ['notes'],
     comments: ['comments'],
-    lines: ['mr11Lines', 'typePricing'],
+    lines: ['mr11Lines', 'typePricing', 'blockNca'],
+    // Planning's records across projects, Site Status, and each project's attached documents
+    planning: ['planningProjects', 'planProduction', 'planPast', 'poChecks'],
+    siteStatus: ['siteItems'],
+    attachments: ['attachFiles'],
     // Shell Plan's split of each MR11 line into streams (the actual NCA m²)
     streams: ['streamPlan'],
     lineFinance: ['lineFinance'], lineDesign: ['lineDesign'], lineProduction: ['lineProduction'], lineDispatch: ['lineDispatch'], lineSite: ['lineSite']
@@ -55,7 +59,7 @@
     logistics: ['DISPATCH'], site: null, incidents: ['DISPATCH', 'FINANCE'], releases: [], rules: [], referenceRows: ['FINANCE', 'DISPATCH'],
     approvals: null, reminders: null, reports: null, activity: null, updates: null, notes: null, comments: null, lines: ['BD'], streams: ['SHELLPLAN', 'DESIGN'],
     lineFinance: ['FINANCE'], lineDesign: ['SHELLPLAN', 'DESIGN'], lineProduction: ['PLANNING', 'PRODUCTION'], lineDispatch: ['DISPATCH'], lineSite: ['DISPATCH'],
-    projects: ['BD'], summary: null
+    projects: ['BD'], summary: null, planning: ['PLANNING'], siteStatus: ['SITE', 'DISPATCH'], attachments: null
   };
   const mayWrite = name => {
     if (appState.roles.includes('ADMIN')) return true;
@@ -66,7 +70,7 @@
   // ----- Projects -----
   // Each project keeps its own copy of the project sections, saved as name@projectId; the first
   // project (P1) keeps the plain names. Which project this browser works on is its own choice.
-  const SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary']);
+  const SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary', 'attachments']);
   let PROJECT = 'P1';
   try { PROJECT = localStorage.getItem('mr11.project') || 'P1'; } catch {}
   window.MR11_ACTIVE_PROJECT = PROJECT;
@@ -119,7 +123,7 @@
     appState.streamPlan = { names: [], split: {} };
     appState.typePricing = {};
     ['lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
-    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, incidents: [], approvals: [] });
+    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, incidents: [], approvals: [], purchaseOrders: [], crossChecks: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
     appState.shellRevisions = [{ rev: 0, status: 'Draft', date: DEMO_TODAY, remarks: 'New project' }];
     propagateBDData();
     recalculateCommercial();

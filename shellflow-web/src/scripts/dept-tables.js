@@ -195,6 +195,8 @@
         let rows = allLines();
         const counts = { Local: rows.filter(r => modeOf(r) === 'Local').length, Overseas: rows.filter(r => modeOf(r) === 'Overseas').length };
         if (t.modes) rows = rows.filter(r => modeOf(r) === view.mode);
+        // A project shows in Production only after Planning releases it (meeting-features.js)
+        if (t.id === 'lineProduction' && typeof window.mfReleased === 'function') rows = rows.filter(window.mfReleased);
         if (q) rows = rows.filter(r => [r.customerProject, r.projectNo, r.shortName, r.country, r._line.stream, r._line.blocks, r._line.formwork].some(x => String(x ?? '').toLowerCase().includes(q)));
         const cols = t.cols();
         const projects = new Set(rows.map(r => (r.isLive ? 'LIVE' : r.key)));

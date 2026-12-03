@@ -8,9 +8,17 @@ const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const { createStore } = require('./store');
-const { MERGED_LISTS, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
+const { MERGED_LISTS, ATTACH_DEPTS, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
+// Documents a department may attach: PDF, pictures, Office files, CSV and drawings, up to 3 MB each
+const FILE_TYPES = {
+  pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', xls: 'application/vnd.ms-excel',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', doc: 'application/msword',
+  csv: 'text/csv', dwg: 'application/acad', dxf: 'application/dxf', zip: 'application/zip'
+};
+const FILE_MAX = 3 * 1024 * 1024;
 
-const ROLES = ['ADMIN', 'CEO', 'BD', 'FINANCE', 'SHELLPLAN', 'DESIGN', 'PLANNING', 'PRODUCTION', 'DISPATCH'];
+const ROLES = ['ADMIN', 'CEO', 'BD', 'FINANCE', 'SHELLPLAN', 'DESIGN', 'PLANNING', 'PRODUCTION', 'DISPATCH', 'SITE'];
 const COOKIE = 'sf_session';
 const SESSION_HOURS = 12;
 const MAX_FAILED_LOGINS = 10;
@@ -370,6 +378,48 @@ function createApp(options = {}) {
         sections: Object.fromEntries(touched.filter(n => outcome.sections[n]).map(n => [n, outcome.sections[n]])),
         versions: versionsOf(outcome.sections)
       });
+    } catch (err) { return next(err); }
+  });
+
+  // ----- Attached documents -----
+  // The file is kept here; the page keeps the list of a project's documents in its "attachments" section
+  const mayAttach = (user, dept) => user.roles.includes('ADMIN') || (ATTACH_DEPTS[dept] || []).some(r => user.roles.includes(r));
+  api.post('/files', signedIn, async (req, res, next) => {
+    try {
+      const { project, dept, name, data } = req.body || {};
+      if (!ATTACH_DEPTS[dept]) return res.status(400).json({ error: 'Choose a department.' });
+      if (!mayAttach(req.user, dept)) return res.status(403).json({ error: 'Only that department can add its documents.', code: 'ACCESS_DENIED' });
+      if (typeof project !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9-]{0,40}$/.test(project)) return res.status(400).json({ error: 'Choose a project.' });
+      const clean = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').trim().slice(0, 160);
+      const ext = (clean.split('.').pop() || '').toLowerCase();
+      if (!clean || !FILE_TYPES[ext]) return res.status(400).json({ error: 'That kind of file cannot be attached. Use PDF, a picture, Excel, Word, CSV, DWG, DXF or ZIP.' });
+      if (typeof data !== 'string' || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) return res.status(400).json({ error: 'That file could not be read.' });
+      const size = Buffer.byteLength(data, 'base64');
+      if (size === 0) return res.status(400).json({ error: 'That file is empty.' });
+      if (size > FILE_MAX) return res.status(413).json({ error: 'A file can be at most 3 MB.' });
+      const file = { id: `f-${crypto.randomBytes(12).toString('hex')}`, project, dept, name: clean, type: FILE_TYPES[ext], size, data, by: req.user.name };
+      await store.putFile(file);
+      return res.json({ file: { id: file.id, dept, name: clean, type: file.type, size, by: file.by } });
+    } catch (err) { return next(err); }
+  });
+  api.get('/files/:id', signedIn, async (req, res, next) => {
+    try {
+      if (!/^f-[a-f0-9]{24}$/.test(req.params.id)) return res.status(404).json({ error: 'Not found.' });
+      const f = await store.getFile(req.params.id);
+      if (!f) return res.status(404).json({ error: 'That file is no longer here.' });
+      // Always a download, never shown as a page, so a file cannot run anything on this site
+      res.set({ 'Content-Type': 'application/octet-stream', 'Content-Disposition': `attachment; filename="${f.name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, '')}"; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'Cache-Control': 'private, no-store' });
+      return res.send(Buffer.from(f.data, 'base64'));
+    } catch (err) { return next(err); }
+  });
+  api.delete('/files/:id', signedIn, async (req, res, next) => {
+    try {
+      if (!/^f-[a-f0-9]{24}$/.test(req.params.id)) return res.status(404).json({ error: 'Not found.' });
+      const f = await store.getFile(req.params.id);
+      if (!f) return res.json({ ok: true });
+      if (!mayAttach(req.user, f.dept)) return res.status(403).json({ error: 'Only that department can remove its documents.', code: 'ACCESS_DENIED' });
+      await store.deleteFile(f.id);
+      return res.json({ ok: true });
     } catch (err) { return next(err); }
   });
 

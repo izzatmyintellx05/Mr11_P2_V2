@@ -30,6 +30,14 @@ const SECTION_WRITERS = {
   yard: ['PRODUCTION', 'DISPATCH'],
   logistics: ['DISPATCH'],
   site: ANYONE,
+  // Site Status across every project: when each item is needed on site (Site and Dispatch keep it)
+  siteStatus: ['SITE', 'DISPATCH'],
+  // Planning's own records across projects: Planning-only projects (Master Schedule only), which
+  // projects are released to Production, which are past, and which Finance POs Planning has checked
+  planning: ['PLANNING'],
+  // Each department's documents for a project (the files themselves are kept apart, see /api/files);
+  // who may add or remove each entry is checked in checkRoleRules
+  attachments: ANYONE,
   incidents: ['DISPATCH', 'FINANCE'],
   releases: ADMIN_ONLY,
   rules: ADMIN_ONLY,
@@ -50,7 +58,10 @@ const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9-]{0,40}$/;
 
 // Each project keeps its own copy of these sections, saved as name@projectId (the first project
 // keeps the plain names). They follow the same writers and checks as the plain section.
-const PROJECT_SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary']);
+const PROJECT_SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary', 'attachments']);
+// Which roles may add or remove a department's documents (Shell Plan and Design share theirs)
+const ATTACH_DEPTS = { BD: ['BD'], FINANCE: ['FINANCE'], PLANNING: ['PLANNING'], DESIGN: ['DESIGN', 'SHELLPLAN'] };
+const FILE_ID = /^f-[a-f0-9]{24}$/;
 function baseName(name) {
   const m = /^([A-Za-z_]+)@([A-Za-z0-9][A-Za-z0-9-]{0,40})$/.exec(String(name));
   return m && PROJECT_SCOPED.has(m[1]) ? m[1] : name;
@@ -116,6 +127,11 @@ const VALIDATORS = {
       if (!isText(l.stream, 60) || !isText(l.blocks, 300) || !isText(l.formwork, 80) || !isText(l.product, 80) || !isText(l.terms, 80) || !isText(l.label, 60)) fail('MR11 line text is not valid');
       // Props, WPB, waler & accessories: supplied or not, and the rate in USD/m²
       if (l.props !== undefined && typeof l.props !== 'boolean') fail('An MR11 line is not valid');
+      // Which of props, WPB, waler and accessories MFE supplies, each ticked on its own
+      if (l.supply !== undefined) {
+        const s = l.supply;
+        if (!s || typeof s !== 'object' || Array.isArray(s) || Object.keys(s).some(k => !['props', 'wpb', 'waler', 'acc'].includes(k)) || Object.values(s).some(v => typeof v !== 'boolean')) fail('An MR11 line is not valid');
+      }
       if (l.propsRate !== undefined && l.propsRate !== null && (!isNum(l.propsRate) || l.propsRate < 0 || l.propsRate > 100000)) fail('An MR11 line is not valid');
       // A line's own selling price in USD per m². needsPrice marks a line that must still get one
       if (l.price !== undefined && l.price !== null && (!isNum(l.price) || l.price < 0 || l.price > 1000000)) fail('An MR11 line price is not valid');
@@ -138,6 +154,15 @@ const VALIDATORS = {
     const norm = v => String(v || '').trim().toLowerCase();
     const keys = lines.map(l => [String(l.stream || '').replace(/[^0-9.]/g, '') || '1', norm(l.formwork), norm(l.product)].join('|'));
     if (new Set(keys).size !== keys.length) fail('Two MR11 lines have the same stream, formwork type and product type');
+    // Each tower or block with BD's estimated NCA m², then the actual NCA m²
+    if (d.blockNca !== undefined) {
+      const b = list(d, 'blockNca');
+      if (b.length > 100) fail('There are too many blocks');
+      b.forEach(x => {
+        const m2 = v => v === null || v === undefined || (isNum(v) && v >= 0 && v <= 10000000);
+        if (!x || typeof x !== 'object' || !SAFE_KEY.test(String(x.id || '')) || typeof x.block !== 'string' || !x.block.trim() || x.block.length > 80 || !m2(x.est) || !m2(x.actual)) fail('A block NCA is not valid');
+      });
+    }
     // LME type, contract LME, freeze adjustment, aluminium and freight for each product type
     if (d.typePricing !== undefined) {
       const tp = d.typePricing;
@@ -196,6 +221,62 @@ const VALIDATORS = {
     list(d, 'shellRevisions').forEach(r => {
       if (!Number.isInteger(r.rev) || !isText(r.status, 60) || !isText(r.date, 20) || !isText(r.remarks, 500)) fail('A Shell Plan revision is not valid');
     });
+    // A building broken down into levels: [{ id, block, level, m2 }]
+    list(d, 'levels').forEach(l => {
+      if (!l || !SAFE_KEY.test(String(l.id || '')) || typeof l.block !== 'string' || l.block.length > 80 || typeof l.level !== 'string' || !l.level.trim() || l.level.length > 40
+        || !(l.m2 === null || l.m2 === undefined || (isNum(l.m2) && l.m2 >= 0 && l.m2 <= 10000000))) fail('A building level is not valid');
+    });
+    if (list(d, 'levels').length > 500) fail('There are too many levels');
+  },
+  // Finance: the project's POs (several, and they can come after delivery) and the cross-checks
+  // made with other departments after a payment
+  finance(d) {
+    const pos = list(d, 'purchaseOrders');
+    if (pos.length > 200) fail('There are too many POs');
+    pos.forEach(p => {
+      if (!p || !SAFE_KEY.test(String(p.id || '')) || typeof p.no !== 'string' || !p.no.trim() || p.no.length > 60 || !(p.date === '' || p.date === undefined || DATE.test(p.date))
+        || !(p.amount === null || p.amount === undefined || (isNum(p.amount) && p.amount >= 0 && p.amount <= 1e12)) || !isText(p.note, 300)) fail('A PO is not valid');
+    });
+    const checks = list(d, 'crossChecks');
+    if (checks.length > 500) fail('There are too many cross-checks');
+    checks.forEach(c => {
+      if (!c || !SAFE_KEY.test(String(c.id || '')) || !['BD', 'PLANNING', 'DESIGN', 'PRODUCTION', 'DISPATCH'].includes(c.dept) || !DATE.test(String(c.date || ''))
+        || !['MATCH', 'MISMATCH'].includes(c.result) || !isText(c.payment, 120) || !isText(c.note, 500) || !isText(c.by, 120)) fail('A cross-check is not valid');
+    });
+  },
+  planning(d) {
+    const ids = v => v === undefined || (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500
+      && Object.entries(v).every(([k, x]) => k.length <= 90 && /^[A-Za-z0-9:~-]+$/.test(k) && x && typeof x === 'object' && !Array.isArray(x) && (x.date === undefined || DATE.test(x.date)) && isText(x.by, 120) && isText(x.state, 20)));
+    if (!ids(d.planProduction) || !ids(d.planPast) || !ids(d.poChecks)) fail('Planning records are not valid');
+    const projects = list(d, 'planningProjects');
+    if (projects.length > 200) fail('There are too many Planning projects');
+    projects.forEach(p => {
+      const ok = p && /^PL-\d{1,8}$/.test(String(p.id || '')) && typeof p.name === 'string' && p.name.trim() && p.name.length <= 160
+        && isText(p.customer, 160) && isText(p.country, 60) && isText(p.pic, 120) && isText(p.formwork, 80) && isText(p.product, 80) && isText(p.shortName, 20) && isText(p.remarks, 500)
+        && isNum(p.m2) && p.m2 >= 0 && p.m2 <= 10000000
+        && (p.months === undefined || (Array.isArray(p.months) && p.months.length <= 12 && p.months.every(m => m && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m.month)) && isNum(m.m2) && m.m2 >= 0 && m.m2 <= 10000000)));
+      if (!ok) fail('A Planning project is not valid');
+    });
+  },
+  siteStatus(d) {
+    const items = list(d, 'siteItems');
+    if (items.length > 2000) fail('There are too many site items');
+    items.forEach(s => {
+      const ok = s && SAFE_KEY.test(String(s.id || '')) && isText(s.project, 90) && isText(s.customer, 160) && isText(s.name, 160) && isText(s.country, 60) && isText(s.pic, 120)
+        && typeof s.item === 'string' && s.item.trim() && s.item.length <= 200 && DATE.test(String(s.needed || ''))
+        && ['Waiting', 'On the way', 'Delivered', 'Late'].includes(s.status) && isText(s.note, 500);
+      if (!ok) fail('A site item is not valid');
+    });
+  },
+  attachments(d) {
+    const files = list(d, 'attachFiles');
+    if (files.length > 300) fail('There are too many attachments');
+    files.forEach(f => {
+      const ok = f && FILE_ID.test(String(f.id || '')) && ATTACH_DEPTS[f.dept] && /^[a-z]{2,20}$/.test(String(f.kind || ''))
+        && typeof f.name === 'string' && f.name.trim() && f.name.length <= 160 && isNum(f.size) && f.size >= 0 && f.size <= 5000000
+        && isText(f.type, 100) && isText(f.by, 120) && isText(f.at, 40) && isText(f.note, 300);
+      if (!ok) fail('An attachment is not valid');
+    });
   },
   items(d) {
     list(d, 'items').forEach(i => {
@@ -212,6 +293,12 @@ const VALIDATORS = {
     list(d, 'planningSeries').forEach(s => { if (!isNum(s.area) || !isNum(s.processed) || !isText(s.series, 40)) fail('A planning series is not valid'); });
   },
   logistics(d) {
+    // Dispatch's daily packaging output
+    list(d, 'packLog').forEach(p => {
+      if (!p || !SAFE_KEY.test(String(p.id || '')) || !DATE.test(String(p.date || '')) || !isNum(p.m2) || p.m2 < 0 || p.m2 > 1000000
+        || !(p.packs === null || p.packs === undefined || (Number.isInteger(p.packs) && p.packs >= 0 && p.packs <= 100000)) || !isText(p.note, 300) || !isText(p.by, 120)) fail('A packaging entry is not valid');
+    });
+    if (list(d, 'packLog').length > 2000) fail('There are too many packaging entries');
     list(d, 'lorries').forEach(l => {
       if (!/^LORRY-\d{1,6}$/.test(l.id) || !SAFE_KEY.test(l.row) || !DATE.test(l.date) || !isNum(l.m2) || !isNum(l.cap)) fail('A lorry is not valid');
       if (!['Planned', 'Loaded', 'Departed', 'Cancelled'].includes(l.status) || !isText(l.ref, 80) || !isText(l.dest, 200)) fail('A lorry is not valid');
@@ -343,6 +430,15 @@ function checkRoleRules(name, before, after, user, newProject) {
       if (prior ? (!same(prior, a) && !(prior.status === 'APPROVED' && a.status === 'LAPSED')) : a.status !== 'PENDING') fail('Only an administrator can decide changes');
     });
   }
+  // A department's documents: only that department (or an administrator) adds or removes them
+  if (name === 'attachments' && !admin) {
+    const may = f => (ATTACH_DEPTS[f.dept] || []).some(r => user.roles.includes(r));
+    const key = f => canonical(f);
+    const old = new Map((before?.attachFiles || []).map(f => [f.id, f]));
+    const next = new Map((after.attachFiles || []).map(f => [f.id, f]));
+    next.forEach((f, id) => { const prior = old.get(id); if ((!prior || key(prior) !== key(f)) && !may(f)) fail('Only that department can add its documents'); });
+    old.forEach((f, id) => { if (!next.has(id) && !may(f)) fail('Only that department can remove its documents'); });
+  }
   if (name === 'bankLines' && !admin && !finance) {
     const old = new Map((before?.bankLines || []).map(l => [l.id, l]));
     (after.bankLines || []).forEach(l => {
@@ -385,4 +481,4 @@ function validateSection(fullName, data, before, user) {
   checkRoleRules(name, before, data, user, name !== fullName);
 }
 
-module.exports = { SECTION_WRITERS, MERGED_LISTS, canWrite, validateSection, mergeList, mergeComments };
+module.exports = { SECTION_WRITERS, MERGED_LISTS, ATTACH_DEPTS, canWrite, validateSection, mergeList, mergeComments };

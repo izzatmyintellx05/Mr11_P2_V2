@@ -46,7 +46,7 @@ before(async () => {
   store = process.env.TEST_DATABASE_URL ? new PgStore(process.env.TEST_DATABASE_URL) : new FileStore(dir);
   if (process.env.TEST_DATABASE_URL) {
     await store.init();
-    await store.pool.query('TRUNCATE sf_users, sf_sections');
+    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files');
   }
   const app = createApp({ store, loginLimit: 1000, env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD } });
   await app.locals.ready();
@@ -543,4 +543,63 @@ test('NCA: Shell Plan logs the actual NCA, and the first save of a never-saved N
   // Within 10 minutes the same revision can take the next figure
   const v2b = { ...v2, qty: 975 };
   assert.deepStrictEqual((await sp.call('PUT', '/api/state', { changes: { 'nca@P7': { baseVersion: 1, data: { ncaVersions: [v1, v2b] } } } })).data.saved, ['nca@P7']);
+});
+
+test('documents: each department attaches and removes only its own, and only safe files of up to 3 MB', async () => {
+  const finance = await signedInUser('finance.files@example.com', ['FINANCE']);
+  const bd = await signedInUser('bd.files@example.com', ['BD']);
+  const pdf = Buffer.from('%PDF-1.4 slip').toString('base64');
+  const up = await finance.call('POST', '/api/files', { project: 'P1', dept: 'FINANCE', kind: 'payment', name: 'slip.pdf', data: pdf });
+  assert.strictEqual(up.status, 200);
+  assert.match(up.data.file.id, /^f-[a-f0-9]{24}$/);
+  assert.strictEqual((await bd.call('POST', '/api/files', { project: 'P1', dept: 'FINANCE', kind: 'payment', name: 'x.pdf', data: pdf })).status, 403);
+  assert.strictEqual((await finance.call('POST', '/api/files', { project: 'P1', dept: 'FINANCE', kind: 'payment', name: 'page.html', data: pdf })).status, 400);
+  assert.strictEqual((await finance.call('POST', '/api/files', { project: 'P1', dept: 'FINANCE', kind: 'payment', name: 'big.pdf', data: Buffer.alloc(3 * 1024 * 1024 + 1).toString('base64') })).status, 413);
+  // Anyone signed in may download, always as a file, never as a page
+  const res = await fetch(`${base}/api/files/${up.data.file.id}`, { headers: { Cookie: bd.cookie } });
+  assert.strictEqual(res.status, 200);
+  assert.match(res.headers.get('content-disposition'), /^attachment;/);
+  assert.strictEqual(res.headers.get('content-type'), 'application/octet-stream');
+  assert.strictEqual(await res.text(), '%PDF-1.4 slip');
+  // The list of documents: a department cannot add or remove another's entry
+  const entry = { id: up.data.file.id, dept: 'FINANCE', kind: 'payment', name: 'slip.pdf', size: 13, type: 'application/pdf', by: 'x', at: '2026-12-03' };
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'attachments@P9': { baseVersion: 0, data: { attachFiles: [entry] } } } })).data.saved, ['attachments@P9']);
+  const fake = await bd.call('PUT', '/api/state', { changes: { 'attachments@P9': { baseVersion: 1, data: { attachFiles: [entry, { ...entry, id: `f-${'b'.repeat(24)}` }] } } } });
+  assert.ok((fake.data.invalid || []).some(x => x.section === 'attachments@P9'));
+  const removed = await bd.call('PUT', '/api/state', { changes: { 'attachments@P9': { baseVersion: 1, data: { attachFiles: [] } } } });
+  assert.ok((removed.data.invalid || []).some(x => x.section === 'attachments@P9'));
+  assert.strictEqual((await bd.call('DELETE', `/api/files/${up.data.file.id}`)).status, 403);
+  assert.strictEqual((await finance.call('DELETE', `/api/files/${up.data.file.id}`)).status, 200);
+  assert.strictEqual((await fetch(`${base}/api/files/${up.data.file.id}`, { headers: { Cookie: bd.cookie } })).status, 404);
+});
+
+test('meeting requests: POs, Planning records, Site Status and packaging follow their departments and refuse bad data', async () => {
+  const finance = await signedInUser('finance.pos@example.com', ['FINANCE']);
+  const planning = await signedInUser('planning.rec@example.com', ['PLANNING']);
+  const site = await signedInUser('site.status@example.com', ['SITE']);
+  const bd = await signedInUser('bd.meeting@example.com', ['BD']);
+  const dispatch = await signedInUser('dispatch.pack@example.com', ['DISPATCH']);
+  const po = { id: 'po-1', no: 'PO-1', date: '2026-12-01', amount: 1000, note: '' };
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'finance@P8': { baseVersion: 0, data: { purchaseOrders: [po], crossChecks: [{ id: 'cc-1', dept: 'PLANNING', date: '2026-12-02', result: 'MATCH', payment: 'Advance', note: '', by: 'F' }] } } } })).data.saved, ['finance@P8']);
+  const badPo = await finance.call('PUT', '/api/state', { changes: { 'finance@P8': { baseVersion: 1, data: { purchaseOrders: [{ ...po, amount: -5 }] } } } });
+  assert.ok((badPo.data.invalid || []).length);
+  const rec = { planProduction: { P8: { state: 'released', date: '2026-12-03', by: 'P' } }, planPast: {}, poChecks: { 'P8:po-1': { date: '2026-12-03', by: 'P' } },
+    planningProjects: [{ id: 'PL-1', name: 'Annex', customer: '', country: '', pic: '', formwork: '', product: 'MFE New', shortName: 'AX', remarks: '', m2: 100, months: [{ month: '2026-12', m2: 50 }] }] };
+  assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { planning: { baseVersion: 0, data: rec } } })).data.denied, ['planning']);
+  assert.deepStrictEqual((await planning.call('PUT', '/api/state', { changes: { planning: { baseVersion: 0, data: rec } } })).data.saved, ['planning']);
+  const badPlan = await planning.call('PUT', '/api/state', { changes: { planning: { baseVersion: 1, data: { ...rec, planningProjects: [{ ...rec.planningProjects[0], id: 'P1' }] } } } });
+  assert.ok((badPlan.data.invalid || []).length);
+  const item = { id: 'si-1', project: 'P8', customer: 'C', name: 'N', country: 'MY', pic: 'A', item: 'Panels L5', needed: '2026-12-10', status: 'Waiting', note: '' };
+  assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { siteStatus: { baseVersion: 0, data: { siteItems: [item] } } } })).data.denied, ['siteStatus']);
+  assert.deepStrictEqual((await site.call('PUT', '/api/state', { changes: { siteStatus: { baseVersion: 0, data: { siteItems: [item] } } } })).data.saved, ['siteStatus']);
+  const badItem = await site.call('PUT', '/api/state', { changes: { siteStatus: { baseVersion: 1, data: { siteItems: [{ ...item, status: 'Lost' }] } } } });
+  assert.ok((badItem.data.invalid || []).length);
+  assert.deepStrictEqual((await dispatch.call('PUT', '/api/state', { changes: { 'logistics@P8': { baseVersion: 0, data: { packLog: [{ id: 'pk-1', date: '2026-12-03', m2: 120, packs: 6, note: '', by: 'D' }] } } } })).data.saved, ['logistics@P8']);
+  const badPack = await dispatch.call('PUT', '/api/state', { changes: { 'logistics@P8': { baseVersion: 1, data: { packLog: [{ id: 'pk-1', date: 'today', m2: 120 }] } } } });
+  assert.ok((badPack.data.invalid || []).length);
+  // BD's lines carry the four supply ticks and the blocks' NCA
+  const lines = { mr11Lines: [{ id: 'L1', m2: 100, props: true, propsRate: 2, supply: { props: true, wpb: false, waler: true, acc: false } }], blockNca: [{ id: 'b-1', block: 'Block A', est: 100, actual: null }] };
+  assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { 'lines@P8': { baseVersion: 0, data: lines } } })).data.saved, ['lines@P8']);
+  const badSupply = await bd.call('PUT', '/api/state', { changes: { 'lines@P8': { baseVersion: 1, data: { ...lines, mr11Lines: [{ ...lines.mr11Lines[0], supply: { props: 'yes' } }] } } } });
+  assert.ok((badSupply.data.invalid || []).length);
 });

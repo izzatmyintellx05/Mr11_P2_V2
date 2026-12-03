@@ -72,6 +72,10 @@ class FileStore {
       this.flush();
     });
   }
+  // Attached documents, kept apart from the shared data so loading the page stays quick
+  putFile(file) { return this.locked(() => { (this.data.files = this.data.files || {})[file.id] = { ...file }; this.flush(); }); }
+  async getFile(id) { const f = (this.data.files || {})[id]; return f ? { ...f } : null; }
+  deleteFile(id) { return this.locked(() => { if (this.data.files) delete this.data.files[id]; this.flush(); }); }
 }
 
 class PgStore {
@@ -108,8 +112,28 @@ class PgStore {
         data jsonb NOT NULL,
         version integer NOT NULL,
         updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS sf_files (
+        id text PRIMARY KEY,
+        project text NOT NULL,
+        dept text NOT NULL,
+        name text NOT NULL,
+        type text NOT NULL,
+        size integer NOT NULL,
+        data bytea NOT NULL,
+        by_name text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now()
       );`);
   }
+  async putFile(f) {
+    await this.pool.query('INSERT INTO sf_files (id, project, dept, name, type, size, data, by_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
+      [f.id, f.project, f.dept, f.name, f.type, f.size, Buffer.from(f.data, 'base64'), f.by]);
+  }
+  async getFile(id) {
+    const r = (await this.pool.query('SELECT * FROM sf_files WHERE id = $1', [id])).rows[0];
+    return r ? { id: r.id, project: r.project, dept: r.dept, name: r.name, type: r.type, size: r.size, data: r.data.toString('base64'), by: r.by_name } : null;
+  }
+  async deleteFile(id) { await this.pool.query('DELETE FROM sf_files WHERE id = $1', [id]); }
   row(r) {
     return r && {
       id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, roles: r.roles, mustChangePassword: r.must_change_password,

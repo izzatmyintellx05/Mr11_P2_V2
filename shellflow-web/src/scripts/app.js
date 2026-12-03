@@ -5,8 +5,8 @@
     // The prototype runs on a fixed demo clock so SLA timers and reminders always show the same story
     const DEMO_NOW = new Date(window.SHELLFLOW_NOW || '2026-11-18T09:00:00');
     const DEMO_TODAY = `${DEMO_NOW.getFullYear()}-${String(DEMO_NOW.getMonth() + 1).padStart(2, '0')}-${String(DEMO_NOW.getDate()).padStart(2, '0')}`;
-    const ROLES = { ADMIN: 'Administrator', BD: 'BD', FINANCE: 'Finance', SHELLPLAN: 'Shell Plan', DESIGN: 'Design', PLANNING: 'Planning', PRODUCTION: 'Production', DISPATCH: 'Dispatch', CEO: 'CEO' };
-    const DEPT_KEYS = ['BD', 'FINANCE', 'SHELLPLAN', 'DESIGN', 'PLANNING', 'PRODUCTION', 'DISPATCH'];
+    const ROLES = { ADMIN: 'Administrator', BD: 'BD', FINANCE: 'Finance', SHELLPLAN: 'Shell Plan', DESIGN: 'Design', PLANNING: 'Planning', PRODUCTION: 'Production', DISPATCH: 'Dispatch', SITE: 'Site', CEO: 'CEO' };
+    const DEPT_KEYS = ['BD', 'FINANCE', 'SHELLPLAN', 'DESIGN', 'PLANNING', 'PRODUCTION', 'DISPATCH', 'SITE'];
     const MONTH_LABELS = ['Nov 26', 'Dec 26', 'Jan 27', 'Feb 27', 'Mar 27', 'Apr 27'];
     const MONTH_KEYS = ['2026-11', '2026-12', '2027-01', '2027-02', '2027-03', '2027-04'];
     // Sample rates for the demo; the live system reads Bank Negara Malaysia rates
@@ -166,7 +166,8 @@
         { name: 'Design Demo User', email: 'design@mfeformwork.com', roles: ['DESIGN'] },
         { name: 'Planning Demo User', email: 'planning@mfeformwork.com', roles: ['PLANNING'] },
         { name: 'Production Demo User', email: 'production@mfeformwork.com', roles: ['PRODUCTION'] },
-        { name: 'Dispatch Demo User', email: 'dispatch@mfeformwork.com', roles: ['DISPATCH'] }
+        { name: 'Dispatch Demo User', email: 'dispatch@mfeformwork.com', roles: ['DISPATCH'] },
+        { name: 'Site Demo User', email: 'site@mfeformwork.com', roles: ['SITE'] }
       ]
     };
 
@@ -1633,7 +1634,9 @@
         pic: appState.picName,
         status: (appState.existingPlantLoad + appState.ncaArea > appState.plantCapacityCap) ? 'Over Capacity (Alert)' : appState.projectStatus,
         product: appState.productType,
-        po: appState.poNo,
+        // Finance keeps the POs now (several per project); a project with none yet shows its old BD PO
+        po: (appState.purchaseOrders || []).length ? appState.purchaseOrders.map(p => p.no).join(', ') : appState.poNo,
+        priority: ($('bd-priority') || {}).value || '',
         ncaQty: appState.ncaArea,
         // Date of the newest NCA revision that counts (the original NCA when there are no revisions)
         ncaRevDate: latestNca()?.date || '',
@@ -2646,7 +2649,7 @@
     // Sample history, so the chart has ended months to compare against the forecast
     const CEO_HISTORY_LABELS = ['Jul 26', 'Aug 26', 'Sep 26', 'Oct 26'];
     const CEO_HISTORY = { MALAYSIA: { actual: [300, 420, 380, 650], forecast: [350, 400, 400, 600] }, INDIA: { actual: [0, 0, 0, 0], forecast: [0, 0, 0, 0] }, ROW: { actual: [120, 0, 90, 140], forecast: [100, 50, 100, 150] } };
-    const DEPT_LAST_ENTRY = { BD: '2026-11-17', FINANCE: '2026-11-16', SHELLPLAN: '2026-11-14', DESIGN: '2026-11-17', PLANNING: '2026-11-13', PRODUCTION: '2026-11-13', DISPATCH: '2026-11-16' };
+    const DEPT_LAST_ENTRY = { BD: '2026-11-17', FINANCE: '2026-11-16', SHELLPLAN: '2026-11-14', DESIGN: '2026-11-17', PLANNING: '2026-11-13', PRODUCTION: '2026-11-13', DISPATCH: '2026-11-16', SITE: '2026-11-16' };
     function regionOf(r) {
       const text = String(r.country || r.customerProject).toLowerCase();
       if (text.includes('malaysia')) return 'MALAYSIA';
@@ -2671,7 +2674,9 @@
     function ceoSeries(rows) {
       const regions = appState.ceoRegion ? [appState.ceoRegion] : Object.keys(CEO_REGIONS);
       const history = CEO_HISTORY_LABELS.map((_, i) => ({ actual: regions.reduce((a, g) => a + CEO_HISTORY[g].actual[i], 0), forecast: regions.reduce((a, g) => a + CEO_HISTORY[g].forecast[i], 0) }));
-      const future = MONTH_KEYS.map((key, i) => ({ actual: null, forecast: rows.reduce((a, r) => a + (r.monthsM2[i] || 0), 0), key }));
+      // Monthly m² counts new formwork only (MFE New lines), as the CEO asked
+      const newLines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(l => /^MFE New$/i.test(String(l.product || '').trim()));
+      const future = MONTH_KEYS.map((key, i) => ({ actual: null, forecast: newLines.reduce((a, r) => a + ((r.monthsM2 || [])[i] || 0), 0), key }));
       return [...history.map((h, i) => ({ label: CEO_HISTORY_LABELS[i], ...h })), ...future.map((f, i) => ({ label: MONTH_LABELS[i], ...f }))];
     }
     // Charts speak the same materials: verdigris for what happened, formwork steel (dashed) for the forecast, ochre for the third series
@@ -2832,7 +2837,7 @@
         <div><div class="grid grid-cols-2 sm:grid-cols-6 gap-3">${card('Projects', rows.length, 'rows')}${Object.entries(stages).map(([k, v]) => card(k, v)).join('')}</div><p class="text-[11px] text-slate-500 mt-1.5">${esc(stageNote)}</p></div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
-            <h3 class="text-sm font-bold text-slate-900">Monthly m² · Actual vs Forecast</h3>
+            <h3 class="text-sm font-bold text-slate-900">Monthly m² · Actual vs Forecast <span class="text-[11px] font-semibold text-slate-500">(new formwork only)</span></h3>
             <p class="text-[11px] text-slate-500">Click a forecast point to see that month's pipeline.</p>
             ${ceoChart(series)}
             ${ceoDataTable(['Month', 'Actual m²', 'Forecast m²'], series.map(x => [x.label, x.actual === null ? '—' : fmtNum(x.actual, 0), fmtNum(x.forecast, 0)]))}
@@ -3140,7 +3145,7 @@
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
     const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
-    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], CEO: [15] };
+    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], SITE: [8], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {
       const admin = isAdmin();

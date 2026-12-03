@@ -337,6 +337,16 @@
       return { on, rate, legacy };
     }
     window.lineProps = lineProps;
+    // Props, WPB, waler and accessories are ticked one by one (l.supply). A line saved before the split
+    // that had the single tick counts as all four ticked. The line's props rate applies while any is ticked.
+    const SUPPLY_ITEMS = [['props', 'Props'], ['wpb', 'WPB'], ['waler', 'Waler'], ['acc', 'Accessories']];
+    function lineSupply(l) {
+      const on = lineProps(l).on;
+      const s = l && l.supply && typeof l.supply === 'object' ? l.supply : null;
+      return Object.fromEntries(SUPPLY_ITEMS.map(([k]) => [k, s ? s[k] === true : on]));
+    }
+    window.lineSupply = lineSupply;
+    window.SUPPLY_ITEMS = SUPPLY_ITEMS;
     // Selling prices are per line, in USD; there is no project selling price any more. A line saved
     // before this with no price of its own keeps the project's old price (kept in a hidden field), so
     // its price does not change. A new line, or one whose price was cleared (needsPrice), must have
@@ -552,7 +562,7 @@
             <div class="sf-lc-f"><span class="sf-line-k">Line value</span><span class="sf-line-v">${formatUSD(lineValue(l, money))}</span></div>
           </div>
           ${(() => { const pr = lineProps(l); return `<div class="sf-lc-props">
-            <label class="sf-lc-tick"><input type="checkbox" data-field="props" ${pr.on ? 'checked' : ''} ${dis}><span>MFE supplies props, WPB, waler &amp; accessories</span></label>
+            <div class="sf-lc-supply" role="group" aria-label="What MFE supplies on line ${i + 1}"><span class="sf-line-k">MFE supplies</span>${(() => { const su = lineSupply(l); return SUPPLY_ITEMS.map(([k, label]) => `<label class="sf-lc-tick"><input type="checkbox" data-field="supply" data-item="${k}" ${su[k] ? 'checked' : ''} ${dis}><span>${label}</span></label>`).join(''); })()}</div>
             ${pr.on ? `<label class="sf-lc-f sf-lc-props-rate"><span class="sf-line-k">Props rate (USD/m²)</span><input data-field="propsRate" type="number" min="0" step="0.01" value="${round2(pr.rate)}" aria-label="Props rate for line ${i + 1}" class="${inp} text-right font-mono" ${dis}>${pr.legacy ? '<span class="sf-line-n">The project\'s rate from before. Untick if MFE is not supplying them.</span>' : pr.rate > 0 ? '' : '<span class="sf-line-n sf-lc-bad">Enter the rate per m².</span>'}</label>` : '<span class="sf-line-n">Not supplied: nothing added to this line\'s price.</span>'}
           </div>`; })()}
           <div class="sf-lc-fc">
@@ -675,6 +685,19 @@
         return;
       }
       // Props: the tick box asks for the rate (the cursor goes to it); the rate is the line's own
+      // One of props, WPB, waler or accessories ticked or unticked: the line counts as supplied while any is
+      if (field === 'supply') {
+        const item = el.dataset.item;
+        if (!SUPPLY_ITEMS.some(([k]) => k === item)) return;
+        const cur = lineProps(appState.mr11Lines[i]);
+        const next = { ...lineSupply(appState.mr11Lines[i]), [item]: el.checked };
+        const any = Object.values(next).some(Boolean);
+        const label = SUPPLY_ITEMS.find(([k]) => k === item)[1];
+        changeBdLines(lines => { lines[i].supply = next; lines[i].props = any; lines[i].propsRate = any ? (cur.on ? cur.rate : 0) : 0; },
+          `MR11 line ${i + 1}: ${label} ${el.checked ? 'supplied by MFE' : 'not supplied'}`);
+        if (any && !cur.on) setTimeout(() => { const r = document.querySelector(`#bd-lines [data-line="${i}"] [data-field="propsRate"]`); if (r) { r.focus(); r.select(); } }, 0);
+        return;
+      }
       if (field === 'props' || field === 'propsRate') {
         const cur = lineProps(appState.mr11Lines[i]);
         if (field === 'props') {
