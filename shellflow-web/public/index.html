@@ -742,6 +742,8 @@
     .sf-edit-menu > div button:hover { background: var(--panel); }
     /* The frozen Row cell holding an open menu sits above the rows below it (each sticky cell is its own layer) */
     .mr11-table tbody td:has(> .sf-edit-menu[open]) { z-index: 6; }
+    /* The hover shade is a filter, which would trap that cell in its row's layer again */
+    .mr11-table tbody tr:has(.sf-edit-menu[open]) { filter: none; }
     .sf-edit-menu.sf-up > div { top: auto; bottom: calc(100% + 4px); }
     .sf-add-project { margin-left: 8px; }
     @keyframes sf-flash { from { background-color: #FED7AA; } to { background-color: transparent; } }
