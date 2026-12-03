@@ -37,8 +37,6 @@
       ]
     };
     const streamNumber = s => String(s ?? '').replace(/[^0-9.]/g, '') || '1';
-    // A line is one stream with one formwork type and one product type
-    const lineKey = l => [streamNumber(l && l.stream), String((l && l.formwork) || '').trim().toLowerCase(), String((l && l.product) || '').trim().toLowerCase()].join('|');
     const fillOf = formwork => FORMWORK_FILL[formwork] || '';
     // A line's stream number is its own; a project row keeps the old rule
     window.rowStreamNo = (orig => r => (r && r._line ? streamNumber(r._line.stream) : orig(r)))(window.rowStreamNo);
@@ -470,16 +468,11 @@
       const refocus = box.contains(focused) && focused.dataset.lines !== 'remove' ? focused.dataset.lines : '';
       const editable = can('BD');
       const total = liveLinesTotal();
-      const nca = appState.ncaArea;
-      const ok = Math.abs(total - nca) < 0.01;
+      const estimate = liveEstimateTotal();
+      const splitCount = appState.mr11Lines.filter(isSplit).length;
       const opt = (values, current) => values.map(v => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(v)}</option>`).join('');
-      // Stream suggestions: the streams in use, then the next stream number for a new one
-      const used = [...new Set([...appState.mr11Lines.map(l => l.stream), ...appState.streams])].filter(Boolean);
-      const nextStream = `Stream ${Math.max(0, ...used.map(st => parseFloat(streamNumber(st)) || 0)) + 1}`;
-      const streams = [...used, nextStream];
       const dis = editable ? '' : 'disabled';
       const live = liveMoney();
-      const repeats = [...new Set(appState.mr11Lines.map(lineKey).filter((n, i, all) => all.indexOf(n) !== i))].map(k => { const [n, f, p] = k.split('|'); const l = appState.mr11Lines.find(x => lineKey(x) === k); return `Stream ${n} (${l.formwork}, ${l.product})`; });
       const projectTerms = formatTerms(projectTermsOf({ isLive: true }));
       const lineValue = (l, money) => lineActual(l) * money.final;
       const valueTotal = live.rows.reduce((a, x) => a + lineValue(x.l, x.money), 0);
@@ -491,8 +484,8 @@
       const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-500">Each line has its own selling price in USD. Blank payment terms use the project's, below.</p>
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${ok ? `Lines match the NCA (${fmtNum(nca)} m²)` : `Lines add up to ${fmtNum(total)} m², the NCA is ${fmtNum(nca)} m²`}</span>
+          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Its m² is BD's estimate until Shell Plan splits it into streams. Blank payment terms use the project's, below.</p>
+          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">NCA ${fmtNum(total)} m² · estimated ${fmtNum(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
         <div class="sf-lc-list">${live.rows.map(({ l, money }, i) => {
           const fc = lineForecast(l);
@@ -506,16 +499,19 @@
           return `<article data-line="${i}" class="sf-lc" aria-label="MR11 line ${i + 1}">
           <header class="sf-lc-h">
             <span class="sf-lc-no"><span class="sf-fill-dot" style="background:${fillOf(l.formwork) || 'transparent'}" title="MR11 fill colour"></span>Line ${i + 1}</span>
-            <span class="sf-lc-sum">${esc(l.stream)} · ${esc(l.formwork)} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
+            <span class="sf-lc-sum">${[l.label, l.blocks, l.formwork].filter(Boolean).map(esc).join(' · ')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
             ${editable && appState.mr11Lines.length > 1 ? `<button type="button" data-lines="remove" class="sf-btn sf-btn-sm" aria-label="Remove line ${i + 1}">Remove</button>` : ''}
           </header>
           <div class="sf-lc-grid sf-lc-scope">
-            ${field('Stream', `<input data-field="stream" list="bd-lines-streams" value="${esc(l.stream)}" class="${inp}" ${dis}>`)}
             ${field('Building / block', `<input data-field="blocks" list="bd-lines-blocks" value="${esc(l.blocks)}" class="${inp}" ${dis}>`)}
             ${field('Formwork type', `<select data-field="formwork" title="${esc(l.formwork)}" class="${inp}" ${dis}>${opt(Object.keys(FORMWORK_FILL), l.formwork)}</select>`)}
             ${field('Product type', `<select data-field="product" title="${esc(l.product)}" class="${inp}" style="color:${PRODUCT_FONT[l.product] || '#000000'}" ${dis}>${opt(Object.keys(PRODUCT_FONT), l.product)}</select>`)}
-            ${field('NCA m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) || 0}" class="${inp} text-right font-mono" ${dis}>`)}
+            ${field('Estimated m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) || 0}" class="${inp} text-right font-mono" ${dis}>`)}
+            ${field('Label (optional)', `<input data-field="label" maxlength="60" value="${esc(l.label || '')}" placeholder="e.g. Promo Q1" class="${inp}" ${dis}>`)}
           </div>
+          ${(() => { const pieces = linePieces(l); return `<p class="sf-lc-streams text-[11px] ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">Streams (Shell Plan)</span> ${isSplit(l)
+            ? `${pieces.map(pc => `${esc(pc.stream)}: ${fmtNum(pc.m2)} m²`).join(' · ')} · actual ${fmtNum(lineActual(l))} m²`
+            : `Not split yet: counts at the estimate${l.stream ? ` under ${esc(l.stream)}` : ''}`}</p>`; })()}
           <div class="sf-lc-grid sf-lc-money">
             ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before · ' : ''}final ${formatUSD(money.final)}`}</span>`); })()}
             ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
@@ -539,12 +535,19 @@
             ${dupes.length ? `<p class="sf-lc-bad text-[11px]">${[...new Set(dupes)].map(monthLabel).join(', ')} is picked more than once. Pick a different month.</p>` : ''}
           </div>
         </article>`; }).join('')}</div>
-        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${live.priced ? ` · average final price ${formatUSD(valueTotal / (total || 1))} / m²` : ''}</span><strong class="font-mono">${fmtNum(total)} m²</strong></div>
+        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${live.priced ? ` · average final price ${formatUSD(valueTotal / (total || 1))} / m²` : ''}</span><strong class="font-mono">NCA ${fmtNum(total)} m²</strong></div>
         <datalist id="bd-lines-blocks">${appState.blocks.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist>
-        <datalist id="bd-lines-streams">${streams.map(st => `<option value="${esc(st)}"></option>`).join('')}</datalist>
         <datalist id="bd-lines-terms">${TERM_PRESETS.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
-        ${repeats.length ? `<p class="px-3 py-2 rounded-lg bg-rose-50 text-rose-800 text-xs font-semibold">${esc(repeats.join(', '))} ${repeats.length === 1 ? 'has' : 'have'} more than one line. A stream has one line for each formwork and product type: combine them${editable ? ' with the button below' : ''}.</p>` : ''}
-        <div class="flex flex-wrap items-center gap-2">${editable && repeats.length ? '<button type="button" data-lines="combine" class="sf-btn sf-btn-sm sf-primary">Combine repeated lines</button>' : ''}${editable ? `<button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add a line</button>${!ok ? '<button type="button" data-lines="fit" class="sf-btn sf-btn-sm">Adjust the last line to match the NCA</button>' : ''}<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>` : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
+        ${editable ? `<div class="sf-lc-add" aria-label="Add lines">
+          <span class="sf-line-k">Add lines: pick the formwork type, then tick the product types (one line each)</span>
+          <div class="sf-lc-add-row">
+            <label class="sf-lc-f"><span class="sf-line-k">Building / block</span><input data-add="blocks" list="bd-lines-blocks" value="${esc(addDraft.blocks)}" class="${inp}"></label>
+            <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
+          </div>
+          <div class="sf-lc-add-types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
+          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add lines</button></div>
+        </div>` : ''}
+        <div class="flex flex-wrap items-center gap-2">${editable ? '<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>' : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
       if (keep) {
@@ -570,6 +573,14 @@
       if (main) { set('bd-formwork-type', main.formwork); set('bd-product-type', main.product); }
       if (changed) propagateBDData();
     }
+    // What BD has picked in "Add lines" so far, kept across redraws
+    const addDraft = { blocks: '', formwork: '', products: [] };
+    document.addEventListener('change', e => {
+      const el = e.target;
+      if (!el.closest || !el.closest('#bd-lines') || !el.dataset.add) return;
+      if (el.dataset.add === 'product') addDraft.products = el.checked ? [...new Set([...addDraft.products, el.value])] : addDraft.products.filter(p => p !== el.value);
+      else addDraft[el.dataset.add] = el.value.trim();
+    });
     // The line field whose change is being applied, so the redraw after it is not held back
     let lineChangeSource = null;
     let pendingLineField = null;
@@ -661,16 +672,11 @@
         if (text && !parsed.length) { notify('Write payment terms like "20% Advance / 80% CAD".', 'error'); el.value = ownTerms(appState.mr11Lines[i]) ? before : ''; return; }
         value = text ? formatTerms(parsed) : '';
         el.value = value;
-      } else if (field === 'stream' && !el.value.trim()) { el.value = before || ''; return; } else value = el.value.trim();
-      // One line per stream + formwork type + product type: the same stream can have more lines
-      // only when the formwork or product type differs
-      if (field === 'stream' || field === 'formwork' || field === 'product') {
-        const k = lineKey({ ...appState.mr11Lines[i], [field]: value });
-        const taken = appState.mr11Lines.findIndex((l, j) => j !== i && lineKey(l) === k);
-        if (taken >= 0) { notify(`Line ${taken + 1} already has this stream with the same formwork and product type. Change the formwork or product type to make it a separate line.`, 'error'); el.value = before || ''; return; }
-      }
+      } else value = el.value.trim();
+      // The same building, formwork and product type can have more than one line (for example at a
+      // different selling price): give them a label to tell them apart
       if (String(before ?? '') === String(value ?? '')) return;
-      const name = { m2: 'NCA m²', price: 'selling price', terms: 'payment terms' }[field] || field;
+      const name = { m2: 'estimated m²', price: 'selling price', terms: 'payment terms' }[field] || field;
       const shown = v => (v === null || v === undefined || v === '' ? "the project's" : `"${v}"`);
       changeBdLines(lines => { if (field === 'm2' && (Array.isArray(lines[i].forecast) || Array.isArray(lines[i].months))) { const fc = lineForecast(lines[i]); const old = fc.reduce((a, f) => a + f.value, 0); lines[i].forecast = fc.map(f => ({ month: f.month, value: round2(old > 0 ? f.value * value / old : value / fc.length) })); delete lines[i].months; } lines[i][field] = value; }, `MR11 line ${i + 1}: ${name} changed from ${shown(before)} to ${shown(value)}`);
     });
@@ -680,30 +686,26 @@
       if (!b) return;
       const act = b.dataset.lines;
       if (act === 'add') {
-        const last = appState.mr11Lines[appState.mr11Lines.length - 1] || {};
-        const id = `L${Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0)) + 1}`;
-        // A new line starts on the next stream number, since each stream has one line
-        const next = `Stream ${Math.max(0, ...appState.mr11Lines.map(l => parseFloat(streamNumber(l.stream)) || 0)) + 1}`;
-        changeBdLines(lines => lines.push({ id, stream: next, blocks: '', formwork: last.formwork || appState.formworkType, product: last.product || appState.productType, m2: 0, ...(lineSelling(last).missing ? { price: null, needsPrice: true } : { price: round2(lineSelling(last).price) }), terms: ownTerms(last) ? last.terms : '', props: false }), `Added MR11 line ${appState.mr11Lines.length + 1}`);
+        // One line for each ticked product type, on the chosen building and formwork type. Every
+        // product type is offered under every formwork type. A new line needs its own selling price.
+        const products = Object.keys(PRODUCT_FONT).filter(p => addDraft.products.includes(p));
+        if (!products.length) { notify('Tick at least one product type to add lines for.', 'error'); return; }
+        const formwork = addDraft.formwork || appState.formworkType;
+        const blocks = addDraft.blocks;
+        // An id no line and no stream piece has used (removed lines' ids are not reused)
+        const taken = new Set([...appState.mr11Lines.map(l => l.id), ...Object.values(splitOf()).flat().map(pc => pc && pc.id)]);
+        let n = Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0));
+        const ids = products.map(() => { do n++; while (taken.has(`L${n}`)); return `L${n}`; });
+        const first = appState.mr11Lines.length + 1;
+        changeBdLines(lines => products.forEach((product, k) => lines.push({ id: ids[k], blocks, formwork, product, m2: 0, price: null, needsPrice: true, terms: '', props: false })),
+          `Added MR11 line${products.length === 1 ? ` ${first}` : `s ${first}–${first + products.length - 1}`} (${[blocks, formwork].filter(Boolean).join(', ')}: ${products.join(', ')})`);
+        addDraft.products = [];
       } else if (act === 'remove') {
         const i = Number(b.closest('[data-line]').dataset.line);
         changeBdLines(lines => lines.splice(i, 1), `Removed MR11 line ${i + 1}`);
-      } else if (act === 'combine') {
-        changeBdLines(lines => {
-          const kept = [];
-          lines.forEach(l => {
-            const same = kept.find(k => lineKey(k) === lineKey(l));
-            if (!same) { kept.push(l); return; }
-            same.m2 = Math.round(((Number(same.m2) || 0) + (Number(l.m2) || 0)) * 100) / 100;
-            if (same.forecast || l.forecast || same.months || l.months) { const by = {}; [...lineForecast(same), ...lineForecast(l)].forEach(f => { by[f.month] = round2((by[f.month] || 0) + f.value); }); same.forecast = Object.keys(by).sort().map(month => ({ month, value: by[month] })); delete same.months; }
-            same.blocks = [...new Set([same.blocks, l.blocks].flatMap(b => String(b || '').split(',')).map(b => b.trim()).filter(Boolean))].join(', ');
-          });
-          lines.splice(0, lines.length, ...kept);
-        }, 'Combined MR11 lines with the same stream, formwork and product type');
       } else if (act === 'spread') {
         changeBdLines(lines => lines.forEach(l => { delete l.months; delete l.forecast; }), 'Spread every MR11 line evenly over the default months');
-      } else if (act === 'fit') {
-        changeBdLines(lines => { const last = lines[lines.length - 1]; last.m2 = Math.max(0, Number((appState.ncaArea - (liveLinesTotal() - (Number(last.m2) || 0))).toFixed(2))); delete last.months; delete last.forecast; }, 'Adjusted the last MR11 line to match the NCA');
+
       }
     });
 
