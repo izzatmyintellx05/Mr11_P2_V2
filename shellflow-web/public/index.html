@@ -7617,6 +7617,15 @@
           <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Its m² is BD's estimate until Shell Plan splits it into streams. Blank payment terms use the project's, below.</p>
           <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">NCA ${fmtNum(total)} m² · estimated ${fmtNum(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
+        ${editable ? `<div class="sf-lc-add" aria-label="Add lines">
+          <span class="sf-line-k">Add lines: pick the formwork type, then tick the product types (one line each)</span>
+          <div class="sf-lc-add-row">
+            <label class="sf-lc-f"><span class="sf-line-k">Building / block</span><input data-add="blocks" list="bd-lines-blocks" value="${esc(addDraft.blocks)}" class="${inp}"></label>
+            <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
+          </div>
+          <div class="sf-lc-add-types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
+          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add lines</button></div>
+        </div>` : ''}
         <div class="sf-lc-list">${live.rows.map(({ l, money }, i) => {
           const fc = lineForecast(l);
           const pcts = linePcts(l);
@@ -7668,15 +7677,6 @@
         <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${live.priced ? ` · average final price ${formatUSD(valueTotal / (total || 1))} / m²` : ''}</span><strong class="font-mono">NCA ${fmtNum(total)} m²</strong></div>
         <datalist id="bd-lines-blocks">${appState.blocks.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist>
         <datalist id="bd-lines-terms">${TERM_PRESETS.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
-        ${editable ? `<div class="sf-lc-add" aria-label="Add lines">
-          <span class="sf-line-k">Add lines: pick the formwork type, then tick the product types (one line each)</span>
-          <div class="sf-lc-add-row">
-            <label class="sf-lc-f"><span class="sf-line-k">Building / block</span><input data-add="blocks" list="bd-lines-blocks" value="${esc(addDraft.blocks)}" class="${inp}"></label>
-            <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
-          </div>
-          <div class="sf-lc-add-types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
-          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add lines</button></div>
-        </div>` : ''}
         <div class="flex flex-wrap items-center gap-2">${editable ? '<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>' : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
