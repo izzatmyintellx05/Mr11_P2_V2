@@ -9,8 +9,12 @@ const SECTION_WRITERS = {
   form_gate: ['PLANNING', 'PRODUCTION', 'DISPATCH'],
   finance: ['FINANCE'],
   bankLines: ANYONE,
-  nca: ['BD'],
+  // The NCA is the total of the MR11 lines: BD's estimates and Shell Plan's stream split both change
+  // it, and each change is logged as a revision by whoever made it
+  nca: ['BD', 'SHELLPLAN', 'DESIGN'],
   lines: ['BD'],
+  // Shell Plan's split of each MR11 line into streams: the actual NCA m²
+  streams: ['SHELLPLAN', 'DESIGN'],
   // The list of projects (BD adds them) and each project's MR11 summary (kept by whoever works on it)
   projects: ['BD'],
   summary: ANYONE,
@@ -46,7 +50,7 @@ const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9-]{0,40}$/;
 
 // Each project keeps its own copy of these sections, saved as name@projectId (the first project
 // keeps the plain names). They follow the same writers and checks as the plain section.
-const PROJECT_SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary']);
+const PROJECT_SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary']);
 function baseName(name) {
   const m = /^([A-Za-z_]+)@([A-Za-z0-9][A-Za-z0-9-]{0,40})$/.exec(String(name));
   return m && PROJECT_SCOPED.has(m[1]) ? m[1] : name;
@@ -82,6 +86,25 @@ const VALIDATORS = {
       if (!['PENDING', 'APPROVED', 'REJECTED'].includes(v.status)) fail('An NCA status is not valid');
       if (!isText(v.ref, 200) || !isText(v.reason, 1000) || !isText(v.rejectReason, 1000) || !isText(v.by, 120)) fail('NCA text is not valid');
       if (v.savedAt !== undefined && (!isNum(v.savedAt) || v.savedAt < 0)) fail('An NCA version is not valid');
+    });
+  },
+  streams(d) {
+    const plan = d.streamPlan;
+    if (plan === undefined || plan === null) return;
+    if (typeof plan !== 'object' || Array.isArray(plan)) fail('The stream split is not valid');
+    const names = plan.names === undefined ? [] : plan.names;
+    if (!Array.isArray(names) || names.length > 60 || names.some(n => typeof n !== 'string' || !n.trim() || n.length > 60)) fail('A stream name is not valid');
+    const split = plan.split === undefined ? {} : plan.split;
+    if (!split || typeof split !== 'object' || Array.isArray(split) || Object.keys(split).length > 60) fail('The stream split is not valid');
+    const ids = new Set();
+    Object.entries(split).forEach(([lineId, pieces]) => {
+      if (!SAFE_KEY.test(lineId) || !Array.isArray(pieces) || pieces.length > 30) fail('The stream split is not valid');
+      pieces.forEach(pc => {
+        if (!pc || typeof pc !== 'object' || !SAFE_KEY.test(String(pc.id || '')) || ids.has(pc.id)) fail('A stream piece is not valid');
+        ids.add(pc.id);
+        if (typeof pc.stream !== 'string' || !pc.stream.trim() || pc.stream.length > 60) fail('A stream piece needs a stream');
+        if (!isNum(pc.m2) || pc.m2 < 0 || pc.m2 > 10000000) fail('A stream piece m² is not valid');
+      });
     });
   },
   lines(d) {
@@ -306,8 +329,10 @@ function checkNcaRevisions(before, after, now = Date.now()) {
 function checkRoleRules(name, before, after, user, newProject) {
   const admin = user.roles.includes('ADMIN');
   const finance = user.roles.includes('FINANCE');
-  // A new project's first NCA comes with the project itself; after that see checkNcaRevisions
-  if (name === 'nca' && !(newProject && !before && (after.ncaVersions || []).length <= 1)) checkNcaRevisions(before, after);
+  // The first save of a project's NCA (a new project, or one whose NCA was never saved) sets where
+  // its history starts; after that see checkNcaRevisions
+  if (name === 'nca' && before) checkNcaRevisions(before, after);
+  else if (name === 'nca' && (after.ncaVersions || []).some(v => v.status === 'PENDING')) fail('A new NCA revision counts as soon as it is saved');
   if (name === 'approvals' && !admin) {
     const old = new Map((before?.approvals || []).map(a => [a.id, a]));
     (after.approvals || []).forEach(a => {

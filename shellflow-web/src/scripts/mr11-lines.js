@@ -50,8 +50,49 @@
       if (typeof orig === 'function') window[name] = r => orig(r) * shareOf(r);
     });
 
+    // ---- Streams: Shell Plan splits each BD line into streams ----
+    // BD's line m² is an estimate. Shell Plan gives each line its actual m² per stream, kept in
+    // appState.streamPlan.split[lineId] = [{ id, stream, m2 }] (its own saved section, which only
+    // Shell Plan and Design write). The first piece of a line keeps the line's id, so what departments
+    // entered for the line stays with it. A line Shell Plan has not split yet counts at BD's estimate:
+    // under the stream it was saved with (lines from before streams moved to Shell Plan), or none.
+    if (!appState.streamPlan || typeof appState.streamPlan !== 'object') appState.streamPlan = { names: [], split: {} };
+    if (!appState.streamPlan.split || typeof appState.streamPlan.split !== 'object') appState.streamPlan.split = {};
+    if (!Array.isArray(appState.streamPlan.names)) appState.streamPlan.names = [];
+    // Saved data may come back without parts of the plan, so read it through these
+    const splitOf = () => ((appState.streamPlan && appState.streamPlan.split) || {});
+    window.streamSplitOf = splitOf;
+    function linePieces(l) {
+      const own = splitOf()[l.id];
+      if (Array.isArray(own) && own.length) return own.map(pc => ({ id: String(pc.id), stream: String(pc.stream || ''), m2: Number(pc.m2) || 0, split: true }));
+      return [{ id: l.id, stream: String(l.stream || ''), m2: Number(l.m2) || 0, split: false }];
+    }
+    window.linePieces = linePieces;
+    // A line's actual m²: Shell Plan's split when there is one, else BD's estimate
+    function lineActual(l) { return linePieces(l).reduce((a, pc) => a + pc.m2, 0); }
+    window.lineActual = lineActual;
+    const isSplit = l => Array.isArray(splitOf()[l.id]) && splitOf()[l.id].length > 0;
+    window.lineIsSplit = isSplit;
+    // The live project's MR11 rows: one for each stream piece of each BD line. A piece carries its
+    // BD line's price, props, terms and its share of the line's forecast.
+    function livePieceLines() {
+      return appState.mr11Lines.flatMap((l, i) => {
+        const pieces = linePieces(l);
+        const actual = pieces.reduce((a, pc) => a + pc.m2, 0);
+        return pieces.map((pc, k) => {
+          const share = actual > 0 ? pc.m2 / actual : (k === 0 ? 1 : 0);
+          const part = list => list.map(f => ({ month: f.month, value: Math.round(f.value * share * 100) / 100 }));
+          return {
+            ...l, id: pc.id, bdId: l.id, _bdIndex: i, stream: pc.stream, m2: pc.m2, _split: pc.split,
+            ...(Array.isArray(l.forecast) ? { forecast: part(l.forecast) } : {}),
+            ...(Array.isArray(l.months) ? { months: l.months.map(v => (Number(v) || 0) * share) } : {})
+          };
+        });
+      });
+    }
+    window.livePieceLines = livePieceLines;
     function linesOf(p) {
-      const defs = p.isLive ? appState.mr11Lines : REF_LINES[p.projectNo];
+      const defs = p.isLive ? livePieceLines() : REF_LINES[p.projectNo];
       return Array.isArray(defs) && defs.length ? defs : [{ id: 'L1', stream: `Stream ${p.stream || 1}`, blocks: '', formwork: p.formworkSystem, product: p.product, m2: p.ncaQty }];
     }
     // Phase 1 order: stream, then lines with no fill before filled ones, then fill, then black text first
@@ -107,7 +148,11 @@
       });
       return out;
     }
-    function liveLinesTotal() { return appState.mr11Lines.reduce((a, l) => a + (Number(l.m2) || 0), 0); }
+    // The live project's NCA: each line's actual m² (see lineActual)
+    function liveLinesTotal() { return appState.mr11Lines.reduce((a, l) => a + lineActual(l), 0); }
+    window.liveLinesTotal = liveLinesTotal;
+    // BD's estimates, before Shell Plan's split
+    window.liveEstimateTotal = () => appState.mr11Lines.reduce((a, l) => a + (Number(l.m2) || 0), 0);
 
     // ---- Each line's own monthly forecast ----
     // A line keeps its forecast in l.forecast as [{ month: 'YYYY-MM', value: m² }]. The user picks
@@ -287,14 +332,14 @@
     // The project's figures: each line's product type weighted by its m² (recalculateCommercial reads this)
     window.liveTypeMix = function () {
       const lines = appState.mr11Lines;
-      const m2 = lines.reduce((a, l) => a + (Number(l.m2) || 0), 0);
+      const m2 = lines.reduce((a, l) => a + lineActual(l), 0);
       const types = liveProductTypes();
       if (!types.length) return null;
-      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * f(typeAddOns(l.product || appState.productType)), 0) / m2 : f(typeAddOns(types[0])));
+      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * f(typeAddOns(l.product || appState.productType)), 0) / m2 : f(typeAddOns(types[0])));
       const each = types.map(typeAddOns);
       const one = each.length === 1;
-      const props = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
-      const base = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
+      const props = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
+      const base = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
       return {
         base, props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
         lmeMode: one ? each[0].lmeMode : 'By product type', lmeBase: one ? (each[0].lmeBase ?? NaN) : NaN,
@@ -347,7 +392,7 @@
       const p = { isLive: true, _listBase: appState.basePrice, _listFinal: appState.finalUnitRate };
       const m2 = liveLinesTotal();
       const scale = m2 > 0 ? appState.ncaArea / m2 : 0;
-      const rows = appState.mr11Lines.map(l => { const money = lineMoney(p, l); return { l, money, value: (Number(l.m2) || 0) * scale * money.final }; });
+      const rows = appState.mr11Lines.map(l => { const money = lineMoney(p, l); return { l, money, value: lineActual(l) * scale * money.final }; });
       // Every line has its own selling price, so the lines always decide the value
       const priced = m2 > 0;
       const value = priced ? rows.reduce((a, x) => a + x.value, 0) : appState.ncaArea * appState.finalUnitRate;
@@ -436,7 +481,7 @@
       const live = liveMoney();
       const repeats = [...new Set(appState.mr11Lines.map(lineKey).filter((n, i, all) => all.indexOf(n) !== i))].map(k => { const [n, f, p] = k.split('|'); const l = appState.mr11Lines.find(x => lineKey(x) === k); return `Stream ${n} (${l.formwork}, ${l.product})`; });
       const projectTerms = formatTerms(projectTermsOf({ isLive: true }));
-      const lineValue = (l, money) => (Number(l.m2) || 0) * money.final;
+      const lineValue = (l, money) => lineActual(l) * money.final;
       const valueTotal = live.rows.reduce((a, x) => a + lineValue(x.l, x.money), 0);
       const termsNote = money => {
         const sum = termsTotalOf(money.terms);
@@ -514,9 +559,10 @@
     function syncProjectFromLines() {
       const lines = appState.mr11Lines;
       const uniq = list => [...new Set(list.map(v => String(v || '').trim()).filter(Boolean))];
-      const streams = uniq([...lines].sort((a, b) => (parseFloat(streamNumber(a.stream)) || 0) - (parseFloat(streamNumber(b.stream)) || 0)).map(l => l.stream));
+      // Streams come from Shell Plan's split (and the streams older lines were saved with)
+      const streams = uniq([...livePieceLines()].sort((a, b) => (parseFloat(streamNumber(a.stream)) || 0) - (parseFloat(streamNumber(b.stream)) || 0)).map(l => l.stream));
       const blocks = uniq(lines.flatMap(l => String(l.blocks || '').split(',')));
-      const main = lines.reduce((m, l) => (!m || (Number(l.m2) || 0) > (Number(m.m2) || 0) ? l : m), null);
+      const main = lines.reduce((m, l) => (!m || lineActual(l) > lineActual(m) ? l : m), null);
       let changed = false;
       const set = (id, value) => { const el = $(id); if (el && value && el.value !== value) { el.value = value; changed = true; } };
       set('bd-streams-input', streams.join(', '));
@@ -533,6 +579,8 @@
       if (!guard(['BD'], 'change MR11 lines')) { renderBdLines(); return; }
       mutate(appState.mr11Lines);
       logActivity(what);
+      // A line not split into streams yet counts at BD's estimate, so this can move the NCA
+      if (typeof logNcaFromLines === 'function') logNcaFromLines(`BD: ${what}`);
       syncProjectFromLines();
       recalculateCommercial();
       refreshAll();
@@ -668,7 +716,7 @@
       const editable = can('BD');
       const dis = editable ? '' : 'disabled';
       const ofType = type => appState.mr11Lines.filter(l => (l.product || appState.productType) === type);
-      const m2Of = type => ofType(type).reduce((a, l) => a + (Number(l.m2) || 0), 0);
+      const m2Of = type => ofType(type).reduce((a, l) => a + lineActual(l), 0);
       const money = v => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(3)}`;
       const num = (field, type, value, label, step) => `<label class="sf-tp-field"><span>${label}</span><input type="number" step="${step}" value="${value === null || value === undefined ? '' : esc(value)}" data-tp="${field}" data-type="${esc(type)}" ${dis} class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800"></label>`;
       box.innerHTML = !mix ? '<p class="text-xs text-slate-500">Add an MR11 line to set its product type\'s LME, aluminium and freight.</p>' : `

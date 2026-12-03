@@ -355,8 +355,8 @@
                 </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 text-xs sf-bd-fields">
               <div>
-                <label class="sf-bd-label">NCA (m², approved)</label>
-                <input type="number" id="bd-nca-area" value="850" readonly class="w-full px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg font-mono font-bold text-slate-900" title="Changes only through an approved NCA revision">
+                <label class="sf-bd-label">NCA (m², total of the lines)</label>
+                <input type="number" id="bd-nca-area" value="850" readonly class="w-full px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg font-mono font-bold text-slate-900" title="The total of the MR11 lines. Change a line's m² (BD's estimate) or its stream split (Shell Plan)">
               </div>
 
               <div>
@@ -462,13 +462,7 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4 sf-bd-card">
             <div class="border-b border-slate-100 pb-3">
 <div class="flex items-start justify-between gap-3"><div><h3 class="sf-bd-title" data-no="3">NCA versions</h3>
-                <p class="sf-bd-hint">A new NCA quantity counts as soon as it is saved. For 10 minutes after saving, a revision can be edited or deleted to fix a typo.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-              <input type="date" id="nca-date" aria-label="NCA date" value="2026-11-18" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-              <input type="number" id="nca-qty" placeholder="New qty (m²)" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="text" id="nca-reason" placeholder="Reason for change" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-              <button type="button" onclick="submitNcaRevision()" class="px-3 py-2 bg-emerald-700 hover:bg-emerald-800 text-white rounded-lg font-bold transition">Save Revision</button>
+                <p class="sf-bd-hint">The NCA is the total of the MR11 lines: Shell Plan's actual m² for each line split into streams, BD's estimate for the rest. Every change to that total is logged here.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
             </div>
             <div id="nca-history" class="overflow-x-auto"></div>
           </div>
@@ -1929,6 +1923,7 @@
   <script><!--@include scripts/mr11-ledger.js--></script>
   <script><!--@include scripts/mr11-tools.js--></script>
   <script><!--@include scripts/line-tracking.js--></script>
+  <script><!--@include scripts/stream-plan.js--></script>
   <script><!--@include scripts/payment-paste.js--></script>
   <script><!--@include scripts/step-guide.js--></script>
   <script><!--@include scripts/header-scope.js--></script>
