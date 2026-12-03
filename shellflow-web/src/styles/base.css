@@ -664,6 +664,9 @@
     .sf-edit-menu > div { position: absolute; z-index: 30; left: 0; top: calc(100% + 4px); min-width: 210px; padding: 4px; border: 1px solid var(--joint); border-radius: 8px; background: var(--face); box-shadow: var(--lift-2); color: var(--ink); }
     .sf-edit-menu > div button { display: block; width: 100%; padding: 7px 10px; border-radius: 6px; text-align: left; font-size: 12.5px; font-weight: 500; }
     .sf-edit-menu > div button:hover { background: var(--panel); }
+    /* The frozen Row cell holding an open menu sits above the rows below it (each sticky cell is its own layer) */
+    .mr11-table tbody td:has(> .sf-edit-menu[open]) { z-index: 6; }
+    .sf-edit-menu.sf-up > div { top: auto; bottom: calc(100% + 4px); }
     .sf-add-project { margin-left: 8px; }
     @keyframes sf-flash { from { background-color: #FED7AA; } to { background-color: transparent; } }
     .sf-flash > td, tr.sf-flash { animation: sf-flash 1.8s ease-out; }
