@@ -514,3 +514,33 @@ test('Lost projects: BD and administrators may mark and revive them, and bad rec
   assert.deepStrictEqual(state.data.sections.projects.data.lost, {});
   assert.strictEqual(state.data.sections.projects.data.projects.length, 2);
 });
+
+test('Streams: only Shell Plan, Design and administrators split MR11 lines, and bad splits are refused', async () => {
+  const sp = await signedInUser('shellplan.streams@example.com', ['SHELLPLAN']);
+  const bd = await signedInUser('bd.streams@example.com', ['BD']);
+  const versions = (await sp.call('GET', '/api/state/versions')).data.versions || {};
+  const base = versions.streams || 0;
+  const good = { streamPlan: { names: ['Stream 1', 'Stream 2'], split: { L1: [{ id: 'L1', stream: 'Stream 1', m2: 300 }, { id: 'L1-2', stream: 'Stream 2', m2: 200 }] } } };
+  assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { streams: { baseVersion: base, data: good } } })).data.denied, ['streams']);
+  assert.deepStrictEqual((await sp.call('PUT', '/api/state', { changes: { streams: { baseVersion: base, data: good } } })).data.saved, ['streams']);
+  const piece = good.streamPlan.split.L1[1];
+  for (const wrong of [{ m2: -1 }, { m2: '200' }, { stream: '' }, { id: 'L1' }, { id: 'bad id!' }]) {
+    const data = { streamPlan: { names: [], split: { L1: [good.streamPlan.split.L1[0], { ...piece, ...wrong }] } } };
+    const res = await sp.call('PUT', '/api/state', { changes: { streams: { baseVersion: base + 1, data } } });
+    assert.ok((res.data.invalid || []).some(x => x.section === 'streams'), JSON.stringify(wrong));
+  }
+  const state = await sp.call('GET', '/api/state');
+  assert.strictEqual(state.data.sections.streams.data.streamPlan.split.L1[1].m2, 200);
+});
+
+test('NCA: Shell Plan logs the actual NCA, and the first save of a never-saved NCA sets its history', async () => {
+  const sp = await signedInUser('shellplan.nca@example.com', ['SHELLPLAN']);
+  const finance = await signedInUser('finance.ncalog@example.com', ['FINANCE']);
+  const v1 = { version: 1, ref: 'NCA v1', date: '2026-11-18', qty: 850, reason: 'Original BD figure', status: 'APPROVED' };
+  const v2 = { version: 2, ref: 'NCA-REV-2', date: '2026-11-20', qty: 950, reason: 'Shell Plan: line 1 split', status: 'APPROVED', savedAt: Date.now(), by: 'Shell Plan', auto: true };
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'nca@P7': { baseVersion: 0, data: { ncaVersions: [v1, v2] } } } })).data.denied, ['nca@P7']);
+  assert.deepStrictEqual((await sp.call('PUT', '/api/state', { changes: { 'nca@P7': { baseVersion: 0, data: { ncaVersions: [v1, v2] } } } })).data.saved, ['nca@P7']);
+  // Within 10 minutes the same revision can take the next figure
+  const v2b = { ...v2, qty: 975 };
+  assert.deepStrictEqual((await sp.call('PUT', '/api/state', { changes: { 'nca@P7': { baseVersion: 1, data: { ncaVersions: [v1, v2b] } } } })).data.saved, ['nca@P7']);
+});

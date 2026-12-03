@@ -37,8 +37,6 @@
       ]
     };
     const streamNumber = s => String(s ?? '').replace(/[^0-9.]/g, '') || '1';
-    // A line is one stream with one formwork type and one product type
-    const lineKey = l => [streamNumber(l && l.stream), String((l && l.formwork) || '').trim().toLowerCase(), String((l && l.product) || '').trim().toLowerCase()].join('|');
     const fillOf = formwork => FORMWORK_FILL[formwork] || '';
     // A line's stream number is its own; a project row keeps the old rule
     window.rowStreamNo = (orig => r => (r && r._line ? streamNumber(r._line.stream) : orig(r)))(window.rowStreamNo);
@@ -50,8 +48,48 @@
       if (typeof orig === 'function') window[name] = r => orig(r) * shareOf(r);
     });
 
+    // ---- Streams: Shell Plan splits each BD line into streams ----
+    // BD's line m² is an estimate. Shell Plan gives each line its actual m² per stream, kept in
+    // appState.streamPlan.split[lineId] = [{ id, stream, m2 }] (its own saved section, which only
+    // Shell Plan and Design write). The first piece of a line keeps the line's id, so what departments
+    // entered for the line stays with it. A line Shell Plan has not split yet counts at BD's estimate:
+    // under the stream it was saved with (lines from before streams moved to Shell Plan), or none.
+    if (!appState.streamPlan || typeof appState.streamPlan !== 'object') appState.streamPlan = { names: [], split: {} };
+    if (!appState.streamPlan.split || typeof appState.streamPlan.split !== 'object') appState.streamPlan.split = {};
+    if (!Array.isArray(appState.streamPlan.names)) appState.streamPlan.names = [];
+    // Saved data may come back without parts of the plan, so read it through these
+    const splitOf = () => ((appState.streamPlan && appState.streamPlan.split) || {});
+    window.streamSplitOf = splitOf;
+    function linePieces(l) {
+      const own = splitOf()[l.id];
+      if (Array.isArray(own) && own.length) return own.map(pc => ({ id: String(pc.id), stream: String(pc.stream || ''), m2: Number(pc.m2) || 0, split: true }));
+      return [{ id: l.id, stream: String(l.stream || ''), m2: Number(l.m2) || 0, split: false }];
+    }
+    window.linePieces = linePieces;
+    // A line's actual m²: Shell Plan's split when there is one, else BD's estimate
+    function lineActual(l) { return linePieces(l).reduce((a, pc) => a + pc.m2, 0); }
+    window.lineActual = lineActual;
+    const isSplit = l => Array.isArray(splitOf()[l.id]) && splitOf()[l.id].length > 0;
+    window.lineIsSplit = isSplit;
+    // The live project's MR11 rows: one for each stream piece of each BD line. A piece carries its
+    // BD line's price, props, terms and its share of the line's forecast.
+    function livePieceLines() {
+      return appState.mr11Lines.flatMap((l, i) => {
+        const pieces = linePieces(l);
+        const actual = pieces.reduce((a, pc) => a + pc.m2, 0);
+        const forecast = lineForecast(l);
+        return pieces.map((pc, k) => {
+          const share = actual > 0 ? pc.m2 / actual : (k === 0 ? 1 : 0);
+          const piece = { ...l, id: pc.id, bdId: l.id, _bdIndex: i, stream: pc.stream, m2: pc.m2, _split: pc.split, _m2Forecast: true };
+          delete piece.months;
+          piece.forecast = forecast.map(f => ({ month: f.month, value: f.value * share }));
+          return piece;
+        });
+      });
+    }
+    window.livePieceLines = livePieceLines;
     function linesOf(p) {
-      const defs = p.isLive ? appState.mr11Lines : REF_LINES[p.projectNo];
+      const defs = p.isLive ? livePieceLines() : REF_LINES[p.projectNo];
       return Array.isArray(defs) && defs.length ? defs : [{ id: 'L1', stream: `Stream ${p.stream || 1}`, blocks: '', formwork: p.formworkSystem, product: p.product, m2: p.ncaQty }];
     }
     // Phase 1 order: stream, then lines with no fill before filled ones, then fill, then black text first
@@ -107,7 +145,11 @@
       });
       return out;
     }
-    function liveLinesTotal() { return appState.mr11Lines.reduce((a, l) => a + (Number(l.m2) || 0), 0); }
+    // The live project's NCA: each line's actual m² (see lineActual)
+    function liveLinesTotal() { return appState.mr11Lines.reduce((a, l) => a + lineActual(l), 0); }
+    window.liveLinesTotal = liveLinesTotal;
+    // BD's estimates, before Shell Plan's split
+    window.liveEstimateTotal = () => appState.mr11Lines.reduce((a, l) => a + (Number(l.m2) || 0), 0);
 
     // ---- Each line's own monthly forecast ----
     // A line keeps its forecast in l.forecast as [{ month: 'YYYY-MM', value: m² }]. The user picks
@@ -129,17 +171,43 @@
       return [...new Set([...all, ...extra.filter(k => /^\d{4}-\d{2}$/.test(k))])].sort();
     }
     function forecastCount() { return Math.min(12, Math.max(1, parseInt(($('bd-forecast-months') || {}).value, 10) || 3)); }
-    function lineForecast(l) {
+    // The forecast is entered in % of the line: l.forecast = [{ month, pct }]. Its m² are worked out
+    // from the line's actual m² (Shell Plan's split, else BD's estimate), so the forecast follows
+    // Shell Plan's figures without being typed again. Forecasts saved in m² before this ({ month,
+    // value }, or the older l.months) are read as shares of BD's estimate, so they keep their m².
+    // A line with no forecast of its own is spread evenly over the default months.
+    const hasPct = l => Array.isArray(l && l.forecast) && l.forecast.some(f => f && f.pct !== undefined);
+    function savedM2Forecast(l) {
       if (Array.isArray(l && l.forecast)) return l.forecast.map(f => ({ month: String(f.month), value: Number(f.value) || 0 }));
       const keys = monthChoices();
-      if (Array.isArray(l && l.months)) {
-        const count = forecastCount();
-        return l.months.slice(0, Math.max(count, 1)).map((v, k) => ({ month: keys[k], value: Number(v) || 0 })).slice(0, count);
-      }
       const count = forecastCount();
-      const m2 = Number(l && l.m2) || 0;
-      const share = Math.floor((m2 / count) * 100) / 100;
-      return Array.from({ length: count }, (_, k) => ({ month: keys[k], value: k === count - 1 ? round2(m2 - share * (count - 1)) : share }));
+      return l.months.slice(0, Math.max(count, 1)).map((v, k) => ({ month: keys[k], value: Number(v) || 0 })).slice(0, count);
+    }
+    function linePcts(l) {
+      if (hasPct(l)) return l.forecast.map(f => ({ month: String(f.month), pct: Number(f.pct) || 0 }));
+      if (Array.isArray(l && l.forecast) || Array.isArray(l && l.months)) {
+        const fc = savedM2Forecast(l);
+        const ref = (Number(l.m2) || 0) > 0 ? Number(l.m2) : fc.reduce((a, f) => a + f.value, 0);
+        return fc.map(f => ({ month: f.month, pct: ref > 0 ? (f.value / ref) * 100 : 0 }));
+      }
+      const keys = monthChoices();
+      const count = forecastCount();
+      const share = Math.floor((100 / count) * 100) / 100;
+      return Array.from({ length: count }, (_, k) => ({ month: keys[k], pct: k === count - 1 ? round2(100 - share * (count - 1)) : share }));
+    }
+    window.linePcts = linePcts;
+    function lineForecast(l) {
+      // A stream piece carries its m² already worked out (livePieceLines)
+      if (l && l._m2Forecast) return l.forecast.map(f => ({ month: String(f.month), value: Number(f.value) || 0 }));
+      const m2 = appState.mr11Lines.includes(l) ? lineActual(l) : Number(l && l.m2) || 0;
+      if (!hasPct(l) && !Array.isArray(l && l.forecast) && !Array.isArray(l && l.months)) {
+        // Even split: the last month takes what rounding leaves, so the months add up exactly
+        const count = forecastCount();
+        const keys = monthChoices();
+        const share = Math.floor((m2 / count) * 100) / 100;
+        return Array.from({ length: count }, (_, k) => ({ month: keys[k], value: k === count - 1 ? round2(m2 - share * (count - 1)) : share }));
+      }
+      return linePcts(l).map(p => ({ month: p.month, value: (p.pct / 100) * m2 }));
     }
     window.lineForecast = lineForecast;
     // The line's forecast on the fixed six-month window that the MR11 sheets and charts use
@@ -287,14 +355,14 @@
     // The project's figures: each line's product type weighted by its m² (recalculateCommercial reads this)
     window.liveTypeMix = function () {
       const lines = appState.mr11Lines;
-      const m2 = lines.reduce((a, l) => a + (Number(l.m2) || 0), 0);
+      const m2 = lines.reduce((a, l) => a + lineActual(l), 0);
       const types = liveProductTypes();
       if (!types.length) return null;
-      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * f(typeAddOns(l.product || appState.productType)), 0) / m2 : f(typeAddOns(types[0])));
+      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * f(typeAddOns(l.product || appState.productType)), 0) / m2 : f(typeAddOns(types[0])));
       const each = types.map(typeAddOns);
       const one = each.length === 1;
-      const props = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
-      const base = m2 > 0 ? lines.reduce((a, l) => a + (Number(l.m2) || 0) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
+      const props = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
+      const base = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
       return {
         base, props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
         lmeMode: one ? each[0].lmeMode : 'By product type', lmeBase: one ? (each[0].lmeBase ?? NaN) : NaN,
@@ -347,7 +415,7 @@
       const p = { isLive: true, _listBase: appState.basePrice, _listFinal: appState.finalUnitRate };
       const m2 = liveLinesTotal();
       const scale = m2 > 0 ? appState.ncaArea / m2 : 0;
-      const rows = appState.mr11Lines.map(l => { const money = lineMoney(p, l); return { l, money, value: (Number(l.m2) || 0) * scale * money.final }; });
+      const rows = appState.mr11Lines.map(l => { const money = lineMoney(p, l); return { l, money, value: lineActual(l) * scale * money.final }; });
       // Every line has its own selling price, so the lines always decide the value
       const priced = m2 > 0;
       const value = priced ? rows.reduce((a, x) => a + x.value, 0) : appState.ncaArea * appState.finalUnitRate;
@@ -425,18 +493,13 @@
       const refocus = box.contains(focused) && focused.dataset.lines !== 'remove' ? focused.dataset.lines : '';
       const editable = can('BD');
       const total = liveLinesTotal();
-      const nca = appState.ncaArea;
-      const ok = Math.abs(total - nca) < 0.01;
+      const estimate = liveEstimateTotal();
+      const splitCount = appState.mr11Lines.filter(isSplit).length;
       const opt = (values, current) => values.map(v => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(v)}</option>`).join('');
-      // Stream suggestions: the streams in use, then the next stream number for a new one
-      const used = [...new Set([...appState.mr11Lines.map(l => l.stream), ...appState.streams])].filter(Boolean);
-      const nextStream = `Stream ${Math.max(0, ...used.map(st => parseFloat(streamNumber(st)) || 0)) + 1}`;
-      const streams = [...used, nextStream];
       const dis = editable ? '' : 'disabled';
       const live = liveMoney();
-      const repeats = [...new Set(appState.mr11Lines.map(lineKey).filter((n, i, all) => all.indexOf(n) !== i))].map(k => { const [n, f, p] = k.split('|'); const l = appState.mr11Lines.find(x => lineKey(x) === k); return `Stream ${n} (${l.formwork}, ${l.product})`; });
       const projectTerms = formatTerms(projectTermsOf({ isLive: true }));
-      const lineValue = (l, money) => (Number(l.m2) || 0) * money.final;
+      const lineValue = (l, money) => lineActual(l) * money.final;
       const valueTotal = live.rows.reduce((a, x) => a + lineValue(x.l, x.money), 0);
       const termsNote = money => {
         const sum = termsTotalOf(money.terms);
@@ -446,31 +509,43 @@
       const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-500">Each line has its own selling price in USD. Blank payment terms use the project's, below.</p>
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${ok ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">${ok ? `Lines match the NCA (${fmtNum(nca)} m²)` : `Lines add up to ${fmtNum(total)} m², the NCA is ${fmtNum(nca)} m²`}</span>
+          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Its m² is BD's estimate until Shell Plan splits it into streams. Blank payment terms use the project's, below.</p>
+          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">NCA ${fmtNum(total)} m² · estimated ${fmtNum(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
+        ${editable ? `<div class="sf-lc-add" aria-label="Add lines">
+          <span class="sf-line-k">Add lines: pick the formwork type, then tick the product types (one line each)</span>
+          <div class="sf-lc-add-row">
+            <label class="sf-lc-f"><span class="sf-line-k">Building / block</span><input data-add="blocks" list="bd-lines-blocks" value="${esc(addDraft.blocks)}" class="${inp}"></label>
+            <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
+          </div>
+          <div class="sf-lc-add-types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
+          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add lines</button></div>
+        </div>` : ''}
         <div class="sf-lc-list">${live.rows.map(({ l, money }, i) => {
           const fc = lineForecast(l);
-          const lineM2 = Number(l.m2) || 0;
-          const mSum = fc.reduce((a, f) => a + f.value, 0);
-          const mOk = Math.abs(mSum - lineM2) < 0.05;
+          const pcts = linePcts(l);
+          const lineM2 = lineActual(l);
+          const pSum = pcts.reduce((a, f) => a + f.pct, 0);
+          const mOk = Math.abs(pSum - 100) < 0.05;
           const used = fc.map(f => f.month);
           const dupes = used.filter((m, k) => used.indexOf(m) !== k);
           const choices = monthChoices(used);
-          const pct = v => (lineM2 > 0 ? `${fmtNum((v / lineM2) * 100, 0)}%` : '–');
           return `<article data-line="${i}" class="sf-lc" aria-label="MR11 line ${i + 1}">
           <header class="sf-lc-h">
             <span class="sf-lc-no"><span class="sf-fill-dot" style="background:${fillOf(l.formwork) || 'transparent'}" title="MR11 fill colour"></span>Line ${i + 1}</span>
-            <span class="sf-lc-sum">${esc(l.stream)} · ${esc(l.formwork)} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
+            <span class="sf-lc-sum">${[l.label, l.blocks, l.formwork].filter(Boolean).map(esc).join(' · ')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
             ${editable && appState.mr11Lines.length > 1 ? `<button type="button" data-lines="remove" class="sf-btn sf-btn-sm" aria-label="Remove line ${i + 1}">Remove</button>` : ''}
           </header>
           <div class="sf-lc-grid sf-lc-scope">
-            ${field('Stream', `<input data-field="stream" list="bd-lines-streams" value="${esc(l.stream)}" class="${inp}" ${dis}>`)}
             ${field('Building / block', `<input data-field="blocks" list="bd-lines-blocks" value="${esc(l.blocks)}" class="${inp}" ${dis}>`)}
             ${field('Formwork type', `<select data-field="formwork" title="${esc(l.formwork)}" class="${inp}" ${dis}>${opt(Object.keys(FORMWORK_FILL), l.formwork)}</select>`)}
             ${field('Product type', `<select data-field="product" title="${esc(l.product)}" class="${inp}" style="color:${PRODUCT_FONT[l.product] || '#000000'}" ${dis}>${opt(Object.keys(PRODUCT_FONT), l.product)}</select>`)}
-            ${field('NCA m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) || 0}" class="${inp} text-right font-mono" ${dis}>`)}
+            ${field('Estimated m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) || 0}" class="${inp} text-right font-mono" ${dis}>`)}
+            ${field('Label (optional)', `<input data-field="label" maxlength="60" value="${esc(l.label || '')}" placeholder="e.g. Promo Q1" class="${inp}" ${dis}>`)}
           </div>
+          ${(() => { const pieces = linePieces(l); return `<p class="sf-lc-streams text-[11px] ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">Streams (Shell Plan)</span> ${isSplit(l)
+            ? `${pieces.map(pc => `${esc(pc.stream)}: ${fmtNum(pc.m2)} m²`).join(' · ')} · actual ${fmtNum(lineActual(l))} m²`
+            : `Not split yet: counts at the estimate${l.stream ? ` under ${esc(l.stream)}` : ''}`}</p>`; })()}
           <div class="sf-lc-grid sf-lc-money">
             ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before · ' : ''}final ${formatUSD(money.final)}`}</span>`); })()}
             ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
@@ -484,22 +559,20 @@
             <div class="sf-lc-fc-h">
               <span class="sf-line-k">Monthly forecast</span>
               <label class="sf-lc-count"><span>Months</span><select data-field="fcCount" aria-label="Number of forecast months for line ${i + 1}" ${dis}>${Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}" ${k + 1 === fc.length ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>
-              <span class="sf-line-n ${mOk ? '' : 'sf-lc-bad'}">${mOk ? `✓ Adds up to the line's ${fmtNum(lineM2)} m²` : `⚠ ${fmtNum(mSum)} of ${fmtNum(lineM2)} m²`}${Array.isArray(l.forecast) || Array.isArray(l.months) ? '' : ' · even split'}</span>
+              <span class="sf-line-n ${mOk ? '' : 'sf-lc-bad'}">${mOk ? `✓ 100% of the line's ${fmtNum(lineM2)} m²` : `⚠ ${fmtNum(pSum)}% of 100%`}${Array.isArray(l.forecast) || Array.isArray(l.months) ? '' : ' · even split'}</span>
             </div>
             <div class="sf-lc-slots">${fc.map((f, k) => `<div class="sf-lc-slot ${dupes.includes(f.month) ? 'sf-lc-dupe' : ''}" data-slot="${k}">
               <select data-field="fcMonth" data-m="${k}" aria-label="Month ${k + 1} of line ${i + 1}" ${dis}>${choices.map(c => `<option value="${c}" ${c === f.month ? 'selected' : ''} ${c !== f.month && used.includes(c) ? 'disabled' : ''}>${monthLabel(c)}</option>`).join('')}</select>
-              <input data-field="fcValue" data-m="${k}" type="number" min="0" step="0.01" value="${round2(f.value)}" aria-label="m² in ${monthLabel(f.month)} for line ${i + 1}" ${dis}>
-              <span class="sf-lc-pct" title="Share of the line's m²">${pct(f.value)}</span>
+              <label class="sf-lc-pctin"><input data-field="fcPct" data-m="${k}" type="number" min="0" max="100" step="0.01" value="${round2(pcts[k] ? pcts[k].pct : 0)}" aria-label="% of the line in ${monthLabel(f.month)}, line ${i + 1}" ${dis}><span>%</span></label>
+              <span class="sf-lc-pct" title="m² this month: the % of the line's actual m²">${fmtNum(f.value)} m²</span>
             </div>`).join('')}</div>
             ${dupes.length ? `<p class="sf-lc-bad text-[11px]">${[...new Set(dupes)].map(monthLabel).join(', ')} is picked more than once. Pick a different month.</p>` : ''}
           </div>
         </article>`; }).join('')}</div>
-        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${live.priced ? ` · average final price ${formatUSD(valueTotal / (total || 1))} / m²` : ''}</span><strong class="font-mono">${fmtNum(total)} m²</strong></div>
+        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${live.priced ? ` · average final price ${formatUSD(valueTotal / (total || 1))} / m²` : ''}</span><strong class="font-mono">NCA ${fmtNum(total)} m²</strong></div>
         <datalist id="bd-lines-blocks">${appState.blocks.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist>
-        <datalist id="bd-lines-streams">${streams.map(st => `<option value="${esc(st)}"></option>`).join('')}</datalist>
         <datalist id="bd-lines-terms">${TERM_PRESETS.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
-        ${repeats.length ? `<p class="px-3 py-2 rounded-lg bg-rose-50 text-rose-800 text-xs font-semibold">${esc(repeats.join(', '))} ${repeats.length === 1 ? 'has' : 'have'} more than one line. A stream has one line for each formwork and product type: combine them${editable ? ' with the button below' : ''}.</p>` : ''}
-        <div class="flex flex-wrap items-center gap-2">${editable && repeats.length ? '<button type="button" data-lines="combine" class="sf-btn sf-btn-sm sf-primary">Combine repeated lines</button>' : ''}${editable ? `<button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add a line</button>${!ok ? '<button type="button" data-lines="fit" class="sf-btn sf-btn-sm">Adjust the last line to match the NCA</button>' : ''}<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>` : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
+        <div class="flex flex-wrap items-center gap-2">${editable ? '<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>' : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
       if (keep) {
@@ -514,9 +587,10 @@
     function syncProjectFromLines() {
       const lines = appState.mr11Lines;
       const uniq = list => [...new Set(list.map(v => String(v || '').trim()).filter(Boolean))];
-      const streams = uniq([...lines].sort((a, b) => (parseFloat(streamNumber(a.stream)) || 0) - (parseFloat(streamNumber(b.stream)) || 0)).map(l => l.stream));
+      // Streams come from Shell Plan's split (and the streams older lines were saved with)
+      const streams = uniq([...livePieceLines()].sort((a, b) => (parseFloat(streamNumber(a.stream)) || 0) - (parseFloat(streamNumber(b.stream)) || 0)).map(l => l.stream));
       const blocks = uniq(lines.flatMap(l => String(l.blocks || '').split(',')));
-      const main = lines.reduce((m, l) => (!m || (Number(l.m2) || 0) > (Number(m.m2) || 0) ? l : m), null);
+      const main = lines.reduce((m, l) => (!m || lineActual(l) > lineActual(m) ? l : m), null);
       let changed = false;
       const set = (id, value) => { const el = $(id); if (el && value && el.value !== value) { el.value = value; changed = true; } };
       set('bd-streams-input', streams.join(', '));
@@ -524,6 +598,14 @@
       if (main) { set('bd-formwork-type', main.formwork); set('bd-product-type', main.product); }
       if (changed) propagateBDData();
     }
+    // What BD has picked in "Add lines" so far, kept across redraws
+    const addDraft = { blocks: '', formwork: '', products: [] };
+    document.addEventListener('change', e => {
+      const el = e.target;
+      if (!el.closest || !el.closest('#bd-lines') || !el.dataset.add) return;
+      if (el.dataset.add === 'product') addDraft.products = el.checked ? [...new Set([...addDraft.products, el.value])] : addDraft.products.filter(p => p !== el.value);
+      else addDraft[el.dataset.add] = el.value.trim();
+    });
     // The line field whose change is being applied, so the redraw after it is not held back
     let lineChangeSource = null;
     let pendingLineField = null;
@@ -533,6 +615,8 @@
       if (!guard(['BD'], 'change MR11 lines')) { renderBdLines(); return; }
       mutate(appState.mr11Lines);
       logActivity(what);
+      // A line not split into streams yet counts at BD's estimate, so this can move the NCA
+      if (typeof logNcaFromLines === 'function') logNcaFromLines(`BD: ${what}`);
       syncProjectFromLines();
       recalculateCommercial();
       refreshAll();
@@ -546,9 +630,10 @@
       const field = el.dataset.field;
       const before = appState.mr11Lines[i]?.[field];
       let value;
-      if (field === 'fcCount' || field === 'fcMonth' || field === 'fcValue') {
+      if (field === 'fcCount' || field === 'fcMonth' || field === 'fcPct') {
         const line = appState.mr11Lines[i];
-        const fc = lineForecast(line).map(f => ({ month: f.month, value: round2(f.value) }));
+        // Kept as % of the line (see linePcts)
+        const fc = linePcts(line).map(f => ({ month: f.month, pct: Math.round(f.pct * 10000) / 10000 }));
         const k = Number(el.dataset.m);
         let what;
         if (field === 'fcCount') {
@@ -561,7 +646,7 @@
             const last = fc.length ? fc[fc.length - 1].month : '';
             const after = free.filter(m => m > last);
             const pick = [...after, ...free.filter(m => m <= last)];
-            while (fc.length < n && pick.length) fc.push({ month: pick.shift(), value: 0 });
+            while (fc.length < n && pick.length) fc.push({ month: pick.shift(), pct: 0 });
           }
           what = `forecast set to ${plural(fc.length, 'month')}`;
         } else if (field === 'fcMonth') {
@@ -571,10 +656,10 @@
           what = `forecast month ${k + 1} changed from ${monthLabel(fc[k].month)} to ${monthLabel(month)}`;
           fc[k].month = month;
         } else {
-          const v = Math.max(0, Math.round((parseFloat(el.value) || 0) * 100) / 100);
-          if (fc[k].value === v) return;
-          what = `${monthLabel(fc[k].month)} forecast changed from ${fmtNum(fc[k].value)} to ${fmtNum(v)} m²`;
-          fc[k].value = v;
+          const v = Math.min(100, Math.max(0, Math.round((parseFloat(el.value) || 0) * 100) / 100));
+          if (round2(fc[k].pct) === v) return;
+          what = `${monthLabel(fc[k].month)} forecast changed from ${fmtNum(fc[k].pct)}% to ${fmtNum(v)}%`;
+          fc[k].pct = v;
         }
         changeBdLines(lines => { lines[i].forecast = fc; delete lines[i].months; }, `MR11 line ${i + 1}: ${what}`);
         return;
@@ -613,18 +698,13 @@
         if (text && !parsed.length) { notify('Write payment terms like "20% Advance / 80% CAD".', 'error'); el.value = ownTerms(appState.mr11Lines[i]) ? before : ''; return; }
         value = text ? formatTerms(parsed) : '';
         el.value = value;
-      } else if (field === 'stream' && !el.value.trim()) { el.value = before || ''; return; } else value = el.value.trim();
-      // One line per stream + formwork type + product type: the same stream can have more lines
-      // only when the formwork or product type differs
-      if (field === 'stream' || field === 'formwork' || field === 'product') {
-        const k = lineKey({ ...appState.mr11Lines[i], [field]: value });
-        const taken = appState.mr11Lines.findIndex((l, j) => j !== i && lineKey(l) === k);
-        if (taken >= 0) { notify(`Line ${taken + 1} already has this stream with the same formwork and product type. Change the formwork or product type to make it a separate line.`, 'error'); el.value = before || ''; return; }
-      }
+      } else value = el.value.trim();
+      // The same building, formwork and product type can have more than one line (for example at a
+      // different selling price): give them a label to tell them apart
       if (String(before ?? '') === String(value ?? '')) return;
-      const name = { m2: 'NCA m²', price: 'selling price', terms: 'payment terms' }[field] || field;
+      const name = { m2: 'estimated m²', price: 'selling price', terms: 'payment terms' }[field] || field;
       const shown = v => (v === null || v === undefined || v === '' ? "the project's" : `"${v}"`);
-      changeBdLines(lines => { if (field === 'm2' && (Array.isArray(lines[i].forecast) || Array.isArray(lines[i].months))) { const fc = lineForecast(lines[i]); const old = fc.reduce((a, f) => a + f.value, 0); lines[i].forecast = fc.map(f => ({ month: f.month, value: round2(old > 0 ? f.value * value / old : value / fc.length) })); delete lines[i].months; } lines[i][field] = value; }, `MR11 line ${i + 1}: ${name} changed from ${shown(before)} to ${shown(value)}`);
+      changeBdLines(lines => { if (field === 'm2' && !hasPct(lines[i]) && (Array.isArray(lines[i].forecast) || Array.isArray(lines[i].months))) { lines[i].forecast = linePcts(lines[i]).map(f => ({ month: f.month, pct: Math.round(f.pct * 10000) / 10000 })); delete lines[i].months; } lines[i][field] = value; }, `MR11 line ${i + 1}: ${name} changed from ${shown(before)} to ${shown(value)}`);
     });
     document.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('#bd-lines [data-lines]');
@@ -632,30 +712,26 @@
       if (!b) return;
       const act = b.dataset.lines;
       if (act === 'add') {
-        const last = appState.mr11Lines[appState.mr11Lines.length - 1] || {};
-        const id = `L${Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0)) + 1}`;
-        // A new line starts on the next stream number, since each stream has one line
-        const next = `Stream ${Math.max(0, ...appState.mr11Lines.map(l => parseFloat(streamNumber(l.stream)) || 0)) + 1}`;
-        changeBdLines(lines => lines.push({ id, stream: next, blocks: '', formwork: last.formwork || appState.formworkType, product: last.product || appState.productType, m2: 0, ...(lineSelling(last).missing ? { price: null, needsPrice: true } : { price: round2(lineSelling(last).price) }), terms: ownTerms(last) ? last.terms : '', props: false }), `Added MR11 line ${appState.mr11Lines.length + 1}`);
+        // One line for each ticked product type, on the chosen building and formwork type. Every
+        // product type is offered under every formwork type. A new line needs its own selling price.
+        const products = Object.keys(PRODUCT_FONT).filter(p => addDraft.products.includes(p));
+        if (!products.length) { notify('Tick at least one product type to add lines for.', 'error'); return; }
+        const formwork = addDraft.formwork || appState.formworkType;
+        const blocks = addDraft.blocks;
+        // An id no line and no stream piece has used (removed lines' ids are not reused)
+        const taken = new Set([...appState.mr11Lines.map(l => l.id), ...Object.values(splitOf()).flat().map(pc => pc && pc.id)]);
+        let n = Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0));
+        const ids = products.map(() => { do n++; while (taken.has(`L${n}`)); return `L${n}`; });
+        const first = appState.mr11Lines.length + 1;
+        changeBdLines(lines => products.forEach((product, k) => lines.push({ id: ids[k], blocks, formwork, product, m2: 0, price: null, needsPrice: true, terms: '', props: false })),
+          `Added MR11 line${products.length === 1 ? ` ${first}` : `s ${first}–${first + products.length - 1}`} (${[blocks, formwork].filter(Boolean).join(', ')}: ${products.join(', ')})`);
+        addDraft.products = [];
       } else if (act === 'remove') {
         const i = Number(b.closest('[data-line]').dataset.line);
         changeBdLines(lines => lines.splice(i, 1), `Removed MR11 line ${i + 1}`);
-      } else if (act === 'combine') {
-        changeBdLines(lines => {
-          const kept = [];
-          lines.forEach(l => {
-            const same = kept.find(k => lineKey(k) === lineKey(l));
-            if (!same) { kept.push(l); return; }
-            same.m2 = Math.round(((Number(same.m2) || 0) + (Number(l.m2) || 0)) * 100) / 100;
-            if (same.forecast || l.forecast || same.months || l.months) { const by = {}; [...lineForecast(same), ...lineForecast(l)].forEach(f => { by[f.month] = round2((by[f.month] || 0) + f.value); }); same.forecast = Object.keys(by).sort().map(month => ({ month, value: by[month] })); delete same.months; }
-            same.blocks = [...new Set([same.blocks, l.blocks].flatMap(b => String(b || '').split(',')).map(b => b.trim()).filter(Boolean))].join(', ');
-          });
-          lines.splice(0, lines.length, ...kept);
-        }, 'Combined MR11 lines with the same stream, formwork and product type');
       } else if (act === 'spread') {
         changeBdLines(lines => lines.forEach(l => { delete l.months; delete l.forecast; }), 'Spread every MR11 line evenly over the default months');
-      } else if (act === 'fit') {
-        changeBdLines(lines => { const last = lines[lines.length - 1]; last.m2 = Math.max(0, Number((appState.ncaArea - (liveLinesTotal() - (Number(last.m2) || 0))).toFixed(2))); delete last.months; delete last.forecast; }, 'Adjusted the last MR11 line to match the NCA');
+
       }
     });
 
@@ -668,7 +744,7 @@
       const editable = can('BD');
       const dis = editable ? '' : 'disabled';
       const ofType = type => appState.mr11Lines.filter(l => (l.product || appState.productType) === type);
-      const m2Of = type => ofType(type).reduce((a, l) => a + (Number(l.m2) || 0), 0);
+      const m2Of = type => ofType(type).reduce((a, l) => a + lineActual(l), 0);
       const money = v => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(3)}`;
       const num = (field, type, value, label, step) => `<label class="sf-tp-field"><span>${label}</span><input type="number" step="${step}" value="${value === null || value === undefined ? '' : esc(value)}" data-tp="${field}" data-type="${esc(type)}" ${dis} class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800"></label>`;
       box.innerHTML = !mix ? '<p class="text-xs text-slate-500">Add an MR11 line to set its product type\'s LME, aluminium and freight.</p>' : `

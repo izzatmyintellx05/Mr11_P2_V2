@@ -673,118 +673,51 @@
     // =========================================================================
     // NCA VERSIONING & CHANGE GATE
     // =========================================================================
-    // A revision counts as soon as BD saves it (no approval). For 10 minutes after saving it can
-    // be edited or deleted to fix a typo; after that it is locked and a change needs a new revision.
-    // Revisions rejected under the old approval process never count and stay locked.
+    // The NCA is the sum of the MR11 lines: each line's actual m² from Shell Plan's stream split, or
+    // BD's estimate until Shell Plan has split it (mr11-lines.js). There is no separate NCA to type in.
+    // Every change to that total is logged here as a revision, by whoever made it. Changes by the same
+    // person within 10 minutes update their newest revision instead of adding one per keystroke.
+    // Revisions rejected under the old approval process never count.
     const NCA_EDIT_MS = 10 * 60 * 1000;
     const ncaCounts = v => v.status !== 'REJECTED';
     function latestNca() { return [...appState.ncaVersions].reverse().find(ncaCounts); }
     function ncaEditable(v) { return ncaCounts(v) && Number.isFinite(v.savedAt) && Date.now() - v.savedAt < NCA_EDIT_MS; }
-    // After a revision changes, everything that follows the NCA is worked out again
+    // After the NCA changes, everything that follows it is worked out again
     function ncaChanged() {
       recalculateCommercial();
       renderForecastInputs();
       refreshAll();
     }
-    function submitNcaRevision() {
-      if (!guard(['BD'], 'save NCA revisions')) return;
-      const qty = parseFloat($('nca-qty').value);
-      const reason = $('nca-reason').value.trim();
-      if (!(qty > 0)) { notify('Enter the new NCA quantity as a number above 0.', 'error'); return; }
-      if (!reason) { notify('A reason is required for every NCA revision.', 'error'); return; }
-      const version = Math.max(0, ...appState.ncaVersions.map(v => v.version)) + 1;
-      appState.ncaVersions.push({ version, ref: `NCA-REV-${version}`, date: $('nca-date').value || DEMO_TODAY, qty, reason, status: 'APPROVED', decidedAt: DEMO_TODAY, savedAt: Date.now(), by: ROLES[appState.role] });
-      $('nca-qty').value = ''; $('nca-reason').value = '';
-      logActivity(`Saved NCA v${version}: ${fmtNum(qty)} m² (${reason})`);
-      notify(`NCA v${version} saved and in force. Design, Planning, Production & Dispatch are alerted for 14 days. You can edit or delete it for 10 minutes.`, 'success');
-      ncaChanged();
+    // Log the lines' total as the NCA when it has moved. reason says what changed it
+    function logNcaFromLines(reason) {
+      if (typeof window.liveLinesTotal !== 'function') return;
+      const qty = Math.round(window.liveLinesTotal() * 100) / 100;
+      if (!(qty > 0)) return;
+      const last = latestNca();
+      if (last && Math.abs(last.qty - qty) < 0.005) return;
+      const by = ROLES[appState.role];
+      const newest = appState.ncaVersions[appState.ncaVersions.length - 1];
+      if (newest && newest === last && newest.auto && newest.by === by && ncaEditable(newest)) {
+        Object.assign(newest, { qty, date: DEMO_TODAY, reason });
+      } else {
+        const version = Math.max(0, ...appState.ncaVersions.map(v => v.version)) + 1;
+        appState.ncaVersions.push({ version, ref: `NCA-REV-${version}`, date: DEMO_TODAY, qty, reason, status: 'APPROVED', decidedAt: DEMO_TODAY, savedAt: Date.now(), by, auto: true });
+      }
+      logActivity(`NCA now ${fmtNum(qty)} m² (${reason})`);
     }
-    let ncaEditing = null;
-    function editNcaRevision(version) {
-      const v = appState.ncaVersions.find(x => x.version === version);
-      if (!v || !guard(['BD'], 'edit NCA revisions')) return;
-      if (!ncaEditable(v)) { notify('That revision is locked: it can only be changed for 10 minutes after saving. Save a new revision instead.', 'error'); renderNca(); return; }
-      ncaEditing = version;
-      renderNca();
-      $('nca-edit-qty')?.focus();
-    }
-    function cancelNcaEdit() { ncaEditing = null; renderNca(); }
-    function saveNcaEdit(version) {
-      const v = appState.ncaVersions.find(x => x.version === version);
-      if (!v || !guard(['BD'], 'edit NCA revisions')) return;
-      if (!ncaEditable(v)) { ncaEditing = null; notify('The 10 minutes to edit this revision have passed. Save a new revision instead.', 'error'); renderNca(); return; }
-      const qty = parseFloat($('nca-edit-qty').value);
-      const reason = $('nca-edit-reason').value.trim();
-      const date = $('nca-edit-date').value;
-      if (!(qty > 0)) { notify('Enter the NCA quantity as a number above 0.', 'error'); return; }
-      if (!reason) { notify('A reason is required for every NCA revision.', 'error'); return; }
-      if (!date) { notify('Enter the revision date.', 'error'); return; }
-      const changes = [['date', v.date, date], ['qty', `${fmtNum(v.qty)} m²`, `${fmtNum(qty)} m²`], ['reason', v.reason, reason]].filter(([, a, b]) => String(a ?? '') !== String(b));
-      ncaEditing = null;
-      if (!changes.length) { renderNca(); return; }
-      Object.assign(v, { date, qty, reason });
-      logActivity(`Edited NCA v${version}: ${changes.map(([f, a, b]) => `${f} "${a ?? ''}" to "${b}"`).join(', ')}`);
-      notify(`NCA v${version} updated.`, 'success');
-      ncaChanged();
-    }
-    function deleteNcaRevision(version) {
-      const v = appState.ncaVersions.find(x => x.version === version);
-      if (!v || !guard(['BD'], 'delete NCA revisions')) return;
-      if (!ncaEditable(v)) { notify('That revision is locked: it can only be deleted for 10 minutes after saving.', 'error'); renderNca(); return; }
-      if (v !== appState.ncaVersions[appState.ncaVersions.length - 1] || !appState.ncaVersions.slice(0, -1).some(ncaCounts)) { notify('Only the newest revision can be deleted, and the project must keep an NCA.', 'error'); return; }
-      askModal({
-        title: `Delete NCA v${version}`, desc: `NCA v${version} (${fmtNum(v.qty)} m²) is removed and the NCA goes back to the version before it. The activity log keeps a record.`,
-        label: 'Why delete it? (for example: typo)', confirm: 'Delete Revision', min: 3,
-        onOk: why => {
-          // The 10 minutes may have run out while the dialog was open
-          if (!ncaEditable(v) || v !== appState.ncaVersions[appState.ncaVersions.length - 1]) { notify('That revision is locked now, so it was not deleted.', 'error'); renderNca(); return; }
-          appState.ncaVersions.pop();
-          ncaEditing = null;
-          logActivity(`Deleted NCA v${version}: ${fmtNum(v.qty)} m² (${why})`);
-          notify(`NCA v${version} deleted. The NCA is back to v${latestNca().version}.`, 'success');
-          ncaChanged();
-        }
-      });
-    }
-    // In the edit row: Enter saves, Escape cancels
-    document.addEventListener('keydown', e => {
-      if (ncaEditing === null || !String(e.target.id || '').startsWith('nca-edit-')) return;
-      if (e.key === 'Enter') { e.preventDefault(); saveNcaEdit(ncaEditing); } else if (e.key === 'Escape') cancelNcaEdit();
-    });
-    let ncaLockTimer = null;
+    window.logNcaFromLines = logNcaFromLines;
     function renderNca() {
-      // A redraw (autosave, someone else's change) keeps what is being typed in an open edit
-      const draft = ncaEditing !== null && $('nca-edit-qty') ? Object.fromEntries(['date', 'qty', 'reason'].map(k => [k, $(`nca-edit-${k}`).value])) : null;
-      const focusId = document.activeElement?.id?.startsWith('nca-edit-') ? document.activeElement.id : '';
       let prev = null;
-      const bd = can('BD');
-      const last = appState.ncaVersions[appState.ncaVersions.length - 1];
-      const field = (id, type, value, label, cls = '') => `<input id="${id}" type="${type}" value="${esc(value ?? '')}" aria-label="${label}" ${type === 'number' ? 'min="0" step="0.01"' : ''} class="w-full min-w-[90px] px-2 py-1 border border-slate-300 rounded ${cls}">`;
       const rows = appState.ncaVersions.map(v => {
         const counts = ncaCounts(v);
         const delta = prev === null || !counts ? '—' : `${v.qty - prev >= 0 ? '+' : ''}${fmtNum(v.qty - prev)} m²`;
         if (counts) prev = v.qty;
-        if (ncaEditing === v.version && bd && ncaEditable(v)) {
-          const d = draft || v;
-          return [`v${v.version}`, field('nca-edit-date', 'date', d.date, 'Date'), field('nca-edit-qty', 'number', d.qty, 'Qty in m²', 'font-mono'), delta, field('nca-edit-reason', 'text', d.reason, 'Reason'),
-            `<div class="flex gap-1"><button type="button" onclick="saveNcaEdit(${v.version})" class="sf-btn sf-btn-sm sf-primary">Save</button><button type="button" onclick="cancelNcaEdit()" class="sf-btn sf-btn-sm">Cancel</button></div>`];
-        }
-        const open = ncaEditable(v);
-        const canDelete = open && v === last && appState.ncaVersions.slice(0, -1).some(ncaCounts);
-        const lockedTip = counts ? 'Locked: revisions can be changed for 10 minutes after saving. Save a new revision instead.' : 'Rejected before approvals were removed; it never counted.';
-        const btn = (label, on, call, tip) => `<button type="button" ${on ? `onclick="${call}"` : 'disabled aria-disabled="true"'} title="${esc(tip)}" class="sf-btn sf-btn-sm${on ? '' : ' opacity-40 cursor-not-allowed'}">${label}</button>`;
-        const left = open ? Math.ceil((NCA_EDIT_MS - (Date.now() - v.savedAt)) / 60000) : 0;
-        const actions = bd ? `<div class="flex gap-1">${btn('Edit', open, `editNcaRevision(${v.version})`, open ? `Fix a typo. Open for ${left} more minute${left === 1 ? '' : 's'}.` : lockedTip)}${btn('Delete', canDelete, `deleteNcaRevision(${v.version})`, canDelete ? `Delete this revision. Open for ${left} more minute${left === 1 ? '' : 's'}.` : open ? 'Only the newest revision can be deleted.' : lockedTip)}</div>` : '';
         const reason = counts ? esc(v.reason) : `<span class="line-through text-slate-400">${esc(v.reason)}</span> <span class="text-[11px] text-rose-700">rejected${v.rejectReason ? `: ${esc(v.rejectReason)}` : ''}</span>`;
-        return [`v${v.version}`, esc(v.date), `<span class="font-mono font-bold${counts ? '' : ' line-through text-slate-400'}">${fmtNum(v.qty)}</span>`, delta, reason, actions];
+        return [`v${v.version}`, esc(v.date), `<span class="font-mono font-bold${counts ? '' : ' line-through text-slate-400'}">${fmtNum(v.qty)}</span>`, delta, reason, esc(v.by || '')];
       });
-      $('nca-history').innerHTML = table(['Version', 'Date', 'Qty (m²)', 'Change', 'Reason', bd ? 'Actions' : ''], rows);
-      $('bd-nca-pill').textContent = `NCA v${latestNca().version} Active`;
-      if (focusId && $(focusId)) $(focusId).focus();
-      // Grey the buttons out when the next revision's 10 minutes run out
-      clearTimeout(ncaLockTimer);
-      const next = Math.min(...appState.ncaVersions.filter(ncaEditable).map(v => NCA_EDIT_MS - (Date.now() - v.savedAt)));
-      if (Number.isFinite(next)) ncaLockTimer = setTimeout(() => { if (ncaEditing !== null && !ncaEditable(appState.ncaVersions.find(x => x.version === ncaEditing) || {})) ncaEditing = null; renderNca(); }, Math.min(next + 250, 60000));
+      $('nca-history').innerHTML = table(['Version', 'Date', 'Qty (m²)', 'Change', 'Reason', 'By'], [...rows].reverse());
+      const cur = latestNca();
+      $('bd-nca-pill').textContent = cur ? `NCA v${cur.version} · ${fmtNum(cur.qty)} m²` : 'No NCA yet';
     }
 
     // =========================================================================
@@ -896,7 +829,10 @@
     // STEP 1 & 2: DYNAMIC COMMERCIAL PRICING & PLANT CAPACITY CHECK
     // =========================================================================
     function recalculateCommercial() {
-      const area = appState.simOrderArea ?? latestNca().qty;
+      // The NCA is the total of the MR11 lines (Shell Plan's actuals, else BD's estimates); a project
+      // with no lines yet keeps its last logged NCA
+      const linesM2 = typeof window.liveLinesTotal === 'function' && (appState.mr11Lines || []).length ? window.liveLinesTotal() : 0;
+      const area = appState.simOrderArea ?? (linesM2 > 0 ? Math.round(linesM2 * 100) / 100 : (latestNca()?.qty || 0));
       $('bd-nca-area').value = area;
       // Selling prices are per MR11 line, in USD (mr11-lines.js). The hidden project price is the one
       // saved before that (in its old currency, converted at the sample rate), and lines saved with no

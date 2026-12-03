@@ -191,6 +191,31 @@
         if (ep.innerHTML !== html) ep.innerHTML = html;
       }
     }
+    // Edit menus: open upwards when there is no room below inside the table, only one open at a time,
+    // and close on a click elsewhere or Esc
+    document.addEventListener('toggle', e => {
+      const menu = e.target;
+      if (!menu.classList || !menu.classList.contains('sf-edit-menu') || !menu.open) return;
+      document.querySelectorAll('.sf-edit-menu[open]').forEach(m => { if (m !== menu) m.open = false; });
+      menu.classList.remove('sf-up');
+      const list = menu.querySelector(':scope > div');
+      if (!list) return;
+      const box = menu.closest('#mr11-table-wrap');
+      const area = box ? box.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+      const top = Math.max(area.top, 0), bottom = Math.min(area.bottom, window.innerHeight);
+      const r = list.getBoundingClientRect();
+      // Downwards if it fits, else upwards if that fits, else downwards with the table scrolled to show it all
+      if (r.bottom <= bottom - 6) return;
+      if (menu.getBoundingClientRect().top - r.height - 4 >= top + 6) { menu.classList.add('sf-up'); return; }
+      list.scrollIntoView({ block: 'nearest' });
+    }, true);
+    document.addEventListener('click', e => {
+      document.querySelectorAll('.sf-edit-menu[open]').forEach(m => { if (!m.contains(e.target) || e.target.closest('.sf-edit-menu > div button')) m.open = false; });
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape') return;
+      document.querySelectorAll('.sf-edit-menu[open]').forEach(m => { m.open = false; m.querySelector('summary')?.focus(); });
+    });
     window.openProjectEntry = function () {
       if (!guard(['BD'], 'add a project')) return;
       switchTab(1);

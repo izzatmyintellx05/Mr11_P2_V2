@@ -80,9 +80,7 @@
           check('The project has an NCA', () => latestNca(), 'No NCA version saved yet'),
           check('Selling price calculated', () => appState.finalUnitRate > 0 && Number.isFinite(appState.totalContractValue), 'Selling price not worked out yet'),
           check('Monthly forecast matches the NCA', () => Math.abs(forecastInputs().reduce((a, b) => a + b, 0) - appState.ncaArea) < 0.01,
-            () => gap(forecastInputs().reduce((a, b) => a + b, 0), appState.ncaArea, 'Monthly forecast is')),
-          check('MR11 lines add up to the NCA', () => Math.abs(liveLinesTotal() - appState.ncaArea) < 0.01,
-            () => gap(liveLinesTotal(), appState.ncaArea, 'MR11 lines are'))
+            () => gap(forecastInputs().reduce((a, b) => a + b, 0), appState.ncaArea, 'Monthly forecast is'))
         ];
         case 2: return [
           check('Payment terms add up to 100%', () => Math.abs(termsList().reduce((a, t) => a + t.pct, 0) - 100) < 0.01,
@@ -94,6 +92,8 @@
         ];
         case 3: return [
           check('Shell plan approved', () => val('sp-act-date'), 'Shell plan not approved yet'),
+          check('Every MR11 line split into streams', () => appState.mr11Lines.every(lineIsSplit),
+            () => `${count(appState.mr11Lines.filter(l => !lineIsSplit(l)).length, 'line', 'lines')} not split into streams yet`),
           check('Design complete', () => designIsComplete(), 'Design not complete yet'),
           check('Design final m² entered', () => (parseFloat(val('des-final-m2')) || 0) > 0, 'Design final m² not entered'),
           check('Accessories inside their SLA', () => !appState.items.some(i => !itemDone(i) && slaOf(i).over),

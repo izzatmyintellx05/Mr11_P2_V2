@@ -45,13 +45,15 @@
     notes: ['notes'],
     comments: ['comments'],
     lines: ['mr11Lines', 'typePricing'],
+    // Shell Plan's split of each MR11 line into streams (the actual NCA m²)
+    streams: ['streamPlan'],
     lineFinance: ['lineFinance'], lineDesign: ['lineDesign'], lineProduction: ['lineProduction'], lineDispatch: ['lineDispatch'], lineSite: ['lineSite']
   };
   const WRITERS = {
     form_bd: ['BD'], form_design: ['SHELLPLAN', 'DESIGN'], form_gate: ['PLANNING', 'PRODUCTION', 'DISPATCH'], finance: ['FINANCE'], bankLines: null,
-    nca: ['BD'], shell: ['SHELLPLAN', 'DESIGN'], items: ['DESIGN', 'PRODUCTION'], panels: ['PLANNING', 'PRODUCTION', 'DISPATCH'], yard: ['PRODUCTION', 'DISPATCH'],
+    nca: ['BD', 'SHELLPLAN', 'DESIGN'], shell: ['SHELLPLAN', 'DESIGN'], items: ['DESIGN', 'PRODUCTION'], panels: ['PLANNING', 'PRODUCTION', 'DISPATCH'], yard: ['PRODUCTION', 'DISPATCH'],
     logistics: ['DISPATCH'], site: null, incidents: ['DISPATCH', 'FINANCE'], releases: [], rules: [], referenceRows: ['FINANCE', 'DISPATCH'],
-    approvals: null, reminders: null, reports: null, activity: null, updates: null, notes: null, comments: null, lines: ['BD'],
+    approvals: null, reminders: null, reports: null, activity: null, updates: null, notes: null, comments: null, lines: ['BD'], streams: ['SHELLPLAN', 'DESIGN'],
     lineFinance: ['FINANCE'], lineDesign: ['SHELLPLAN', 'DESIGN'], lineProduction: ['PLANNING', 'PRODUCTION'], lineDispatch: ['DISPATCH'], lineSite: ['DISPATCH'],
     projects: ['BD'], summary: null
   };
@@ -64,7 +66,7 @@
   // ----- Projects -----
   // Each project keeps its own copy of the project sections, saved as name@projectId; the first
   // project (P1) keeps the plain names. Which project this browser works on is its own choice.
-  const SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary']);
+  const SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary']);
   let PROJECT = 'P1';
   try { PROJECT = localStorage.getItem('mr11.project') || 'P1'; } catch {}
   window.MR11_ACTIVE_PROJECT = PROJECT;
@@ -112,7 +114,9 @@
     const set = (id, v) => { const el = $id(id); if (el) el.value = v; };
     set('bd-project-name', name); set('bd-short-name', ''); set('bd-project-no', ''); set('bd-po-no', ''); set('bd-identified-date', ''); set('bd-location', '');
     appState.ncaVersions = [{ version: 1, ref: 'NCA v1', date: DEMO_TODAY, qty: nca, reason: 'Contract NCA when the project was added', status: 'APPROVED', decidedAt: DEMO_TODAY }];
-    appState.mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: appState.formworkType, product: appState.productType, m2: nca, props: false, price: null, needsPrice: true }];
+    // BD's first line, at the NCA as an estimate; Shell Plan splits it into streams later
+    appState.mr11Lines = [{ id: 'L1', blocks: '', formwork: appState.formworkType, product: appState.productType, m2: nca, props: false, price: null, needsPrice: true }];
+    appState.streamPlan = { names: [], split: {} };
     appState.typePricing = {};
     ['lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
     Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, incidents: [], approvals: [] });

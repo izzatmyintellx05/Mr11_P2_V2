@@ -24,7 +24,7 @@
       const takenNumbers = () => new Set(otherRows().map(r => String(r.projectNo || '')).filter(isCode).map(no => no.slice(0, 2) + no.slice(3, 5)));
 
       function lowestStream() {
-        const n = (appState.mr11Lines || []).map(l => parseInt(String(l.stream).replace(/\D/g, ''), 10)).filter(x => x > 0);
+        const n = (window.livePieceLines ? livePieceLines() : appState.mr11Lines || []).map(l => parseInt(String(l.stream).replace(/\D/g, ''), 10)).filter(x => x > 0);
         return n.length ? Math.min(...n) : 1;
       }
       function makeProjectNo(current) {
@@ -117,7 +117,7 @@
         const code = field('bd-project-no')?.value || '';
         if (hint && isCode(code)) {
           const c = Number(code[2]);
-          const lines = [...new Set((appState.mr11Lines || []).map(l => streamDigit(l.stream)))].sort().map(d => code.slice(0, 5) + d);
+          const lines = [...new Set((window.livePieceLines ? livePieceLines() : appState.mr11Lines || []).filter(l => l.stream).map(l => streamDigit(l.stream)))].sort().map(d => code.slice(0, 5) + d);
           hint.textContent = `20${code.slice(0, 2)} · ${c === 9 ? 'other country' : COUNTRY_NAMES[c]} (${c}) · project ${code.slice(3, 5)} · ends in 0. Streams: ${lines.join(', ') || 'none yet'}.`;
         }
         return out;
