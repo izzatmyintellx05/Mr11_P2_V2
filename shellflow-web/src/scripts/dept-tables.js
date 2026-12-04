@@ -160,7 +160,7 @@
       const TABLES = {
         planning: { key: 'lineProduction', page: 5, roles: ['PLANNING'], title: 'Planning', cols: planningCols, own: true, more: 'More: panel register, series ledger' },
         lineProduction: { key: 'lineProduction', page: 4, roles: ['PRODUCTION'], title: 'Production', cols: productionCols, more: 'More: panels and yard photos' },
-        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, more: 'More: readiness gate, lorries, shipping form, ETD log', cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
+        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, more: 'More: readiness gate, shipping form, ETD log', cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
       };
 
       // ---- The sheet ----

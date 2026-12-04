@@ -7,7 +7,7 @@
     //              buildings broken down into levels, drawings
     //   Planning:  Planning-only projects (Master Schedule only), release to Production, ongoing and
     //              past projects, PO checks, comparison documents
-    //   Dispatch:  daily packaging output
+    //   Dispatch:  daily packaging output (m² and pieces; the pieces are saved as packs)
     //   Site:      Site Status, when each item is needed on site
     //   Everyone:  Ongoing / Past switch on MR11 and the department tables; the shell plan breakdown
     // Data lives in appState and is saved by the page's usual sections (see hosted.js SECTION_KEYS).
@@ -71,7 +71,7 @@
           + card('mf-plan-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.')
           + card('mf-plan-attach', 'Comparison documents', 'Planning attaches comparisons here.'));
         // Dispatch
-        put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of packs.'), 'afterbegin');
+        put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'), 'afterbegin');
         // Site
         put('step-panel-8', card('mf-site-status', 'Site Status', 'When each item is needed on site, for every project: customer, project, country, PIC and the date needed.')
           + card('mf-site-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.'), 'afterbegin');
@@ -416,11 +416,11 @@
         const days = week.filter(d => byDay[d]).length;
         const best = Object.entries(byDay).sort((a, b) => b[1].m2 - a[1].m2)[0];
         const stat = (l, v, s = '') => `<div class="mf-stat"><span>${l}</span><strong>${v}</strong>${s ? `<em>${s}</em>` : ''}</div>`;
-        const stats = `<div class="mf-stats">${stat('Packed today', `${fmtNum((byDay[t] || {}).m2 || 0, 0)} m²`, `${fmtNum((byDay[t] || {}).packs || 0, 0)} packs`)}${stat('Last 7 days', `${fmtNum(weekM2, 0)} m²`)}${stat('Daily average (days packed)', `${fmtNum(days ? weekM2 / days : 0, 0)} m²`)}${stat('Best day', best ? `${fmtNum(best[1].m2, 0)} m²` : '—', best ? fmtD(best[0]) : '')}</div>`;
+        const stats = `<div class="mf-stats">${stat('Packed today', `${fmtNum((byDay[t] || {}).m2 || 0, 0)} m²`, `${fmtNum((byDay[t] || {}).packs || 0, 0)} pcs`)}${stat('Last 7 days', `${fmtNum(weekM2, 0)} m²`)}${stat('Daily average (days packed)', `${fmtNum(days ? weekM2 / days : 0, 0)} m²`)}${stat('Best day', best ? `${fmtNum(best[1].m2, 0)} m²` : '—', best ? fmtD(best[0]) : '')}</div>`;
         const rows = [...appState.packLog].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30).map(p => `<tr><td>${esc(fmtD(p.date))}</td><td class="mf-num">${fmtNum(p.m2)}</td><td class="mf-num">${p.packs === null || p.packs === undefined ? '—' : fmtNum(p.packs, 0)}</td><td>${esc(p.note || '')}</td><td>${esc(p.by || '')}</td><td class="mf-right">${edit ? btn(`data-mf="pack-del" data-id="${esc(p.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
         const form = !edit ? readOnlyNote('Dispatch') : `<form class="mf-form" data-mf-form="pack-add"><label>Date<input name="date" type="date" value="${t}" required class="${inp}"></label><label>Packed m² *<input name="m2" type="number" min="0" step="0.01" required class="${inp}"></label>
-          <label>Packs<input name="packs" type="number" min="0" step="1" class="${inp}"></label><label>Note<input name="note" maxlength="300" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add output', 'mf-primary')}</div></form>`;
-        b.innerHTML = stats + tbl(['Date', 'Packed m²', 'Packs', 'Note', 'By', ''], rows) + form;
+          <label>Pieces (pcs)<input name="packs" type="number" min="0" step="1" class="${inp}"></label><label>Note<input name="note" maxlength="300" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add output', 'mf-primary')}</div></form>`;
+        b.innerHTML = stats + tbl(['Date', 'Packed m²', 'Pieces (pcs)', 'Note', 'By', ''], rows) + form;
       }
 
       // =====================================================================

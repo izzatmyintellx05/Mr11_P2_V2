@@ -1226,6 +1226,8 @@
     .mf-seg button[aria-pressed="true"] { background: var(--steel); color: var(--steel-ink); }
     .mf-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .mf-viewbar:empty { display: none; }
+    .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
+    .sf-dl-open svg { width: 15px; height: 15px; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
     .mf-stat { padding: 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
     .mf-stat span { font-size: 11px; color: var(--ink-3); font-weight: 600; }
@@ -2308,7 +2310,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 class="text-base font-bold text-slate-900">Five-point dispatch-readiness gate &amp; 4-way m² check</h2>
-            <p class="text-xs text-slate-500">Lorries can be booked once all five checks are green.</p>
+            <p class="text-xs text-slate-500">Lorries can go out once all five checks are green.</p>
           </div>
           <div class="flex items-center gap-2">
             <span id="gate6-overall-badge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"></span>
@@ -2419,17 +2421,22 @@
           </div>
         </div>
 
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-900">Lorries</h3>
+        <!-- Local and outstation lorries (2 Dec 2026 meetings, 4 Dec follow-up): a log of the lorries
+             that went out, in place of booking lorries ahead. dispatch-logs.js moves it under the
+             Local projects sheet. -->
+        <div id="lorry-log" class="space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Local and outstation lorries</h3>
+            <p class="text-xs text-slate-500">Each lorry that went out, local or outstation. It counts as shipped at once and Site confirms when it arrives.</p>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
             <select id="lorry-row" aria-label="MR11 row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
-            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Lorry date" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="text" id="lorry-ref" placeholder="Plate / reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="lorry-dest" placeholder="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="number" id="lorry-m2" placeholder="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <button onclick="bookLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Book Lorry</button>
+            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Date the lorry went out" class="px-2.5 py-2 border border-slate-300 rounded-lg">
+            <select id="lorry-kind" aria-label="Local or outstation" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Local</option><option>Outstation</option></select>
+            <input type="text" id="lorry-ref" maxlength="80" placeholder="Plate / reference" aria-label="Plate or reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
+            <input type="text" id="lorry-dest" maxlength="200" placeholder="Destination" aria-label="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
+            <input type="number" id="lorry-m2" min="0" step="0.01" placeholder="Load m²" aria-label="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
+            <button type="button" onclick="logLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add lorry</button>
           </div>
           <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
@@ -3135,6 +3142,13 @@
     <section id="step-panel-20" class="step-panel space-y-5 hidden">
       <div id="lp-root" class="space-y-5"></div>
     </section>
+
+    <!-- ========================================================================= -->
+    <!-- CONTAINERS: every container across projects, linked to its shipment's freight booking (dispatch-logs.js) -->
+    <!-- ========================================================================= -->
+    <section id="step-panel-21" class="step-panel space-y-5 hidden">
+      <div id="ct-root" class="space-y-5"></div>
+    </section>
   </main>
 
   <div id="sf-cmdk" class="sf-cmdk" role="dialog" aria-modal="true" aria-label="Search MR11 System" onclick="if (event.target === this) closeCommand()">
@@ -3268,7 +3282,9 @@
       freightRef: 'MAERSK-88120',
       etdLog: [{ date: '2026-11-16', reason: 'Initial lorry allocation', who: 'Logistics PIC', baseline: true }],
       releases: [],
-      lorries: [{ id: 'LORRY-01', date: '2026-11-16', ref: 'WXY 4412', dest: 'Skyline site', cap: 450, row: 'LIVE', m2: 450, status: 'Departed' }],
+      lorries: [{ id: 'LORRY-01', date: '2026-11-16', kind: 'Local', ref: 'WXY 4412', dest: 'Skyline site', cap: 450, row: 'LIVE', m2: 450, status: 'Departed' }],
+      // The Containers page, across every project (dispatch-logs.js)
+      containers: [],
       lorrySeq: 1,
       siteRegister: [{ lorry: 'LORRY-01', m2: 450, where: 'Stream 1 / Block A', note: 'All pallets intact, zero transit damage', evidence: 'IMG_SITE_LORRY01.jpg', date: '2026-11-16', source: 'Mobile' }],
       siteProgressM2: 450,
@@ -3880,12 +3896,14 @@
         return;
       }
       appState.activeTab = stepNum;
-      for (let i = 1; i <= 20; i++) {
+      for (let i = 1; i <= 21; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
-        if (!panel || !btn) continue;
+        if (!panel) continue;
         const on = i === stepNum;
         panel.classList.toggle('hidden', !on);
+        // Containers (21) has no menu button: it opens from the Dispatch page
+        if (!btn) continue;
         btn.classList.toggle('step-btn-active', on);
         btn.classList.toggle('step-btn-inactive', !on);
         if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
@@ -4504,13 +4522,13 @@
       const badge = $('gate6-overall-badge');
       if (gate.green) {
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
-        badge.textContent = `${passedCount} / 5 GREEN — LORRY BOOKING OPEN`;
+        badge.textContent = `${passedCount} / 5 GREEN — DISPATCH OPEN`;
       } else if (gate.released) {
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900';
         badge.textContent = `${passedCount} / 5 GREEN — ADMIN RELEASE ACTIVE`;
       } else {
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800';
-        badge.textContent = `HARD STOP: ${passedCount} / 5 GREEN — BOOKING BLOCKED`;
+        badge.textContent = `HARD STOP: ${passedCount} / 5 GREEN — DISPATCH BLOCKED`;
       }
       $('gate-matrix').innerHTML = table(['MR11 Row', ...GATE_DEFS.map(d => d.name.slice(3)), 'Result', 'Production Release', 'Stock Waiting (m²)', '<span class="sr-only">Actions</span>'], allMr11Rows().map(r => {
         const g = gateFor(r.key);
@@ -4539,7 +4557,7 @@
       const g = gateFor(key);
       if (g.green) { notify(`${rowLabel(key)} is already green, so no release is needed.`, 'info'); return; }
       askModal({
-        title: 'Admin Release', desc: `${rowLabel(key)} is not green (${g.failed.join(', ')}). Releasing lets a lorry be booked. Your name and reason are logged.`, label: 'Written reason', confirm: 'Release Row', min: 10,
+        title: 'Admin Release', desc: `${rowLabel(key)} is not green (${g.failed.join(', ')}). Releasing lets its lorries go out. Your name and reason are logged.`, label: 'Written reason', confirm: 'Release Row', min: 10,
         onOk: reason => {
           appState.releases.unshift({ row: key, reason, who: ROLES[appState.role], when: nowStamp(), active: true });
           logActivity(`Released ${rowLabel(key)} at the gate: ${reason}`);
@@ -4571,16 +4589,23 @@
       notify(`Refused: ${rowLabel(key)} is not green. Failing: ${g.failed.join(', ')}.`, 'error');
       return true;
     }
-    function bookLorry() {
-      if (!guard(['DISPATCH'], 'book lorries')) return;
+    // The lorry log (2 Dec 2026 meetings: Dispatch does not book lorries ahead any more). Each entry
+    // is a local or outstation lorry that went out: it counts as shipped at once and waits for Site.
+    function logLorry() {
+      if (!guard(['DISPATCH'], 'log lorries')) return;
       const key = $('lorry-row').value, m2 = parseFloat($('lorry-m2').value);
+      const date = $('lorry-date').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('Pick the date the lorry went out.', 'error'); return; }
       if (!(m2 > 0)) { notify('Enter the load in m² as a number above 0.', 'error'); return; }
       if (refuseIfNotGreen(key)) return;
+      const kind = $('lorry-kind').value === 'Outstation' ? 'Outstation' : 'Local';
       const id = `LORRY-${String(++appState.lorrySeq).padStart(2, '0')}`;
-      appState.lorries.push({ id, date: $('lorry-date').value, ref: $('lorry-ref').value.trim(), dest: $('lorry-dest').value.trim() || rowLabel(key), cap: appState.rules.lorryCapacityM2, row: key, m2, status: 'Planned' });
-      logActivity(`Booked ${id} for ${rowLabel(key)}: ${m2} m²`);
-      notify(`${id} booked for ${rowLabel(key)}`, 'success');
-      refreshAll();
+      const l = { id, date, kind, ref: $('lorry-ref').value.trim().slice(0, 80), dest: ($('lorry-dest').value.trim() || rowLabel(key)).slice(0, 200), cap: appState.rules.lorryCapacityM2, row: key, m2, status: 'Departed', by: ((appState.me && appState.me.name) || ROLES[appState.role] || '').slice(0, 120) };
+      appState.lorries.push(l);
+      ['lorry-ref', 'lorry-dest', 'lorry-m2'].forEach(f => { $(f).value = ''; });
+      logActivity(`Logged ${id} (${kind}) for ${rowLabel(key)}: ${m2} m²`);
+      lorryWentOut(l);
+      if (l.row === 'LIVE') runFourWayRecon(); else refreshAll();
     }
     function planLorriesForGreenStock() {
       if (!guard(['DISPATCH'], 'plan lorries')) return;
@@ -4603,20 +4628,24 @@
       notify(`Planned ${made} lorries from the next working day${skipped.length ? `. Skipped, not green: ${skipped.join(', ')}` : ''}.`, made ? 'success' : 'info');
       refreshAll();
     }
+    // What a lorry going out changes: the shipped m² and a departure alert in the platform
+    function lorryWentOut(l) {
+      if (l.row === 'LIVE') {
+        $('recon-ship-input').value = (parseFloat($('recon-ship-input').value) || 0) + l.m2;
+        appState.confirmOver = false;
+      } else {
+        const r = referenceMR11Projects.find(x => x.key === l.row);
+        if (r) r.shippedM2 += l.m2;
+      }
+      addUpdate('DISPATCHED', rowLabel(l.row), `${fmtNum(l.m2)} m² on ${l.id}`, 'Document Link', l.ref || l.id, 'Web');
+      notify(`${l.id} went out: Shipped updated and a departure alert shows in the platform.`, 'success');
+    }
+    // Lorries booked before the lorry log can still be closed: gone out or cancelled
     function setLorryStatus(id, status) {
       if (!guard(['DISPATCH'], 'update lorries')) { refreshAll(); return; }
       const l = appState.lorries.find(x => x.id === id);
       l.status = status;
-      if (status === 'Departed') {
-        if (l.row === 'LIVE') {
-          $('recon-ship-input').value = (parseFloat($('recon-ship-input').value) || 0) + l.m2;
-          appState.confirmOver = false;
-        } else {
-          referenceMR11Projects.find(r => r.key === l.row).shippedM2 += l.m2;
-        }
-        addUpdate('DISPATCHED', rowLabel(l.row), `${fmtNum(l.m2)} m² on ${l.id}`, 'Document Link', l.ref || l.id, 'Web');
-        notify(`${l.id} departed: Shipped updated and a departure alert shows in the platform.`, 'success');
-      }
+      if (status === 'Departed') lorryWentOut(l);
       logActivity(`${l.id} moved to ${status}`);
       if (status === 'Departed' && l.row === 'LIVE') runFourWayRecon(); else refreshAll();
     }
@@ -4648,14 +4677,15 @@
       $('log-area-m2').textContent = `${fmtNum(rows.reduce((a, r) => a + stockWaiting(r), 0))} m²`;
       $('log-lorry-count').textContent = Math.ceil(forecastNext8Weeks() / cap);
       $('log-lorry-planned').textContent = appState.lorries.filter(activeLorry).length;
-      const STATUSES = ['Planned', 'Loaded', 'Departed', 'Cancelled'];
-      $('lorry-table').innerHTML = table(['Lorry', 'Date', 'Plate / Ref', 'MR11 Row', 'Destination', 'Load (m²)', 'Status'], appState.lorries.map(l => {
+      // Newest first. A lorry booked before the lorry log, not yet gone out, can still be closed
+      const CLOSE = ['Departed', 'Cancelled'];
+      const list = [...appState.lorries].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+      $('lorry-table').innerHTML = table(['Lorry', 'Date', 'Local / Outstation', 'Plate / Ref', 'MR11 Row', 'Destination', 'Load (m²)', 'Status'], list.map(l => {
         const over = l.m2 > l.cap;
-        const select = l.status === 'Departed' || l.status === 'Cancelled'
-          ? pill(l.status, l.status === 'Departed' ? 'emerald' : 'slate')
-          : `<select onchange="setLorryStatus('${l.id}', this.value)" aria-label="Lorry status" class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-semibold">${STATUSES.map(s => `<option ${s === l.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
-        return [`<span class="font-mono font-bold">${esc(l.id)}</span>`, esc(l.date), esc(l.ref) || '—', esc(rowLabel(l.row)), esc(l.dest),
-          `<span class="font-mono ${over ? 'text-rose-600 font-bold' : ''}">${fmtNum(l.m2)} / ${fmtNum(l.cap, 0)}</span>`, select];
+        const status = l.status === 'Departed' ? pill('Gone out', 'emerald') : l.status === 'Cancelled' ? pill('Cancelled', 'slate')
+          : `<select onchange="if (this.value) setLorryStatus('${l.id}', this.value)" aria-label="Close booked lorry ${esc(l.id)}" class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-semibold"><option value="">Booked (${esc(l.status)})</option>${CLOSE.map(s => `<option value="${s}">${s === 'Departed' ? 'Gone out' : s}</option>`).join('')}</select>`;
+        return [`<span class="font-mono font-bold">${esc(l.id)}</span>`, esc(l.date), esc(l.kind || '—'), esc(l.ref) || '—', esc(rowLabel(l.row)), esc(l.dest),
+          `<span class="font-mono ${over ? 'text-rose-600 font-bold' : ''}">${fmtNum(l.m2)} / ${fmtNum(l.cap, 0)}</span>`, status];
       }));
       const byMonth = forecastByMonthAllRows();
       $('lorry-forecast').innerHTML = table(['Month', 'Forecast m²', 'Lorries Needed', 'Lorries Planned', 'Gap'], MONTH_KEYS.map((key, i) => {
@@ -6294,7 +6324,7 @@
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
     const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
-    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], SITE: [8], CEO: [15] };
+    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17, 21], SITE: [8], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {
       const admin = isAdmin();
@@ -6501,6 +6531,7 @@
       12: { name: 'Reports', purpose: 'The weekly report, saved reports and A4 printing', icon: 'file-bar-chart' },
       19: { name: 'Project Timeline', purpose: 'Every MR11 project month by month, with what needs attention', icon: 'chart-gantt' },
       20: { name: 'Lost Projects', purpose: 'Projects marked lost or cancelled: kept out of the live views, with the stage each was lost at', icon: 'archive-x' },
+      21: { name: 'Containers', purpose: 'Every container across projects, each linked to the freight booking of its shipment', icon: 'container' },
       13: { name: 'Mobile App', purpose: 'Critical and urgent inputs from site and the factory floor', icon: 'smartphone' },
       14: { name: 'Rules', purpose: 'Capacities, tolerances, clocks and gate checks (administrators)', icon: 'sliders-horizontal' },
       15: { name: 'CEO Executive Hub', purpose: 'Progress, cash and risk across every project', icon: 'line-chart' },
@@ -6508,7 +6539,7 @@
       17: { name: 'Department Workbooks', purpose: "Each department's Excel workbook, read and written here", icon: 'table' }
     };
     const STEP_TABS = [1, 2, 3, 4, 6, 7, 8, 9];
-    const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 12, 19, 20, 13, 14, 15, 16, 17];
+    const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 12, 19, 20, 21, 13, 14, 15, 16, 17];
     const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
     const fmtDate = v => { if (!isDate(v)) return v || ''; const [y, m, d] = v.split('-'); return `${Number(d)} ${MONTH_SHORT[Number(m) - 1]} ${y}`; };
@@ -6593,7 +6624,7 @@
         }
         case 7: return [
           check('Freight reference saved', () => appState.freightRef, 'No freight reference saved'),
-          check('A lorry is booked', () => appState.lorries.some(l => l.row === 'LIVE' && l.status !== 'Cancelled'), 'No lorry booked yet'),
+          check('A lorry has gone out', () => appState.lorries.some(l => l.row === 'LIVE' && l.status !== 'Cancelled'), 'No lorry logged yet'),
           check('No lorry is late', () => !appState.lorries.some(l => activeLorry(l) && l.date < DEMO_TODAY),
             () => `${count(appState.lorries.filter(l => activeLorry(l) && l.date < DEMO_TODAY).length, 'lorry is', 'lorries are')} late`),
           check('No lorry is overloaded', () => !appState.lorries.some(l => l.m2 > l.cap && l.status !== 'Cancelled'),
@@ -7088,7 +7119,7 @@
     }
 
     // ---------------- Page links: every page has its own address ----------------
-    const PAGE_SLUGS = { 1: 'business-development', 2: 'finance', 3: 'design', 5: 'planning', 4: 'production', 7: 'dispatch', 8: 'site', 9: 'mr11', 18: 'my-work', 10: 'alerts', 11: 'approvals', 12: 'reports', 19: 'timeline', 20: 'lost-projects', 13: 'mobile', 14: 'rules', 15: 'ceo', 16: 'permissions', 17: 'workbooks' };
+    const PAGE_SLUGS = { 1: 'business-development', 2: 'finance', 3: 'design', 5: 'planning', 4: 'production', 7: 'dispatch', 8: 'site', 9: 'mr11', 18: 'my-work', 10: 'alerts', 11: 'approvals', 12: 'reports', 19: 'timeline', 20: 'lost-projects', 21: 'containers', 13: 'mobile', 14: 'rules', 15: 'ceo', 16: 'permissions', 17: 'workbooks' };
     function pageFromHash() {
       const slug = location.hash.replace(/^#/, '');
       const hit = Object.entries(PAGE_SLUGS).find(([, s]) => s === slug);
@@ -9283,7 +9314,7 @@
         const name = (PAGES[t] && PAGES[t].name) || '';
         const html = t === 9
           ? `<span class="sf-crumb-page">MR11 Master Schedule</span>`
-          : `<button type="button" class="sf-btn sf-btn-sm" data-back-mr11>← Back to MR11</button><span class="sf-crumb-sep" aria-hidden="true">/</span><span class="sf-crumb-page">${esc(name)}</span>${DEPT_PAGES.includes(t) ? `<span class="sf-crumb-hint">Editing ${esc(appState.projectName || 'the project')}</span>` : ''}`;
+          : `<button type="button" class="sf-btn sf-btn-sm" data-back-mr11>← Back to MR11</button><span class="sf-crumb-sep" aria-hidden="true">/</span>${t === 21 ? '<button type="button" class="sf-btn sf-btn-sm" data-edit-page="7">Dispatch</button><span class="sf-crumb-sep" aria-hidden="true">/</span>' : ''}<span class="sf-crumb-page">${esc(name)}</span>${DEPT_PAGES.includes(t) ? `<span class="sf-crumb-hint">Editing ${esc(appState.projectName || 'the project')}</span>` : ''}`;
         if (crumbs.innerHTML !== html) crumbs.innerHTML = html;
       }
       document.addEventListener('click', e => {
@@ -9814,7 +9845,7 @@
       const TABLES = {
         planning: { key: 'lineProduction', page: 5, roles: ['PLANNING'], title: 'Planning', cols: planningCols, own: true, more: 'More: panel register, series ledger' },
         lineProduction: { key: 'lineProduction', page: 4, roles: ['PRODUCTION'], title: 'Production', cols: productionCols, more: 'More: panels and yard photos' },
-        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, more: 'More: readiness gate, lorries, shipping form, ETD log', cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
+        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, more: 'More: readiness gate, shipping form, ETD log', cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
       };
 
       // ---- The sheet ----
@@ -10281,7 +10312,7 @@
     //              buildings broken down into levels, drawings
     //   Planning:  Planning-only projects (Master Schedule only), release to Production, ongoing and
     //              past projects, PO checks, comparison documents
-    //   Dispatch:  daily packaging output
+    //   Dispatch:  daily packaging output (m² and pieces; the pieces are saved as packs)
     //   Site:      Site Status, when each item is needed on site
     //   Everyone:  Ongoing / Past switch on MR11 and the department tables; the shell plan breakdown
     // Data lives in appState and is saved by the page's usual sections (see hosted.js SECTION_KEYS).
@@ -10345,7 +10376,7 @@
           + card('mf-plan-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.')
           + card('mf-plan-attach', 'Comparison documents', 'Planning attaches comparisons here.'));
         // Dispatch
-        put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of packs.'), 'afterbegin');
+        put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'), 'afterbegin');
         // Site
         put('step-panel-8', card('mf-site-status', 'Site Status', 'When each item is needed on site, for every project: customer, project, country, PIC and the date needed.')
           + card('mf-site-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.'), 'afterbegin');
@@ -10690,11 +10721,11 @@
         const days = week.filter(d => byDay[d]).length;
         const best = Object.entries(byDay).sort((a, b) => b[1].m2 - a[1].m2)[0];
         const stat = (l, v, s = '') => `<div class="mf-stat"><span>${l}</span><strong>${v}</strong>${s ? `<em>${s}</em>` : ''}</div>`;
-        const stats = `<div class="mf-stats">${stat('Packed today', `${fmtNum((byDay[t] || {}).m2 || 0, 0)} m²`, `${fmtNum((byDay[t] || {}).packs || 0, 0)} packs`)}${stat('Last 7 days', `${fmtNum(weekM2, 0)} m²`)}${stat('Daily average (days packed)', `${fmtNum(days ? weekM2 / days : 0, 0)} m²`)}${stat('Best day', best ? `${fmtNum(best[1].m2, 0)} m²` : '—', best ? fmtD(best[0]) : '')}</div>`;
+        const stats = `<div class="mf-stats">${stat('Packed today', `${fmtNum((byDay[t] || {}).m2 || 0, 0)} m²`, `${fmtNum((byDay[t] || {}).packs || 0, 0)} pcs`)}${stat('Last 7 days', `${fmtNum(weekM2, 0)} m²`)}${stat('Daily average (days packed)', `${fmtNum(days ? weekM2 / days : 0, 0)} m²`)}${stat('Best day', best ? `${fmtNum(best[1].m2, 0)} m²` : '—', best ? fmtD(best[0]) : '')}</div>`;
         const rows = [...appState.packLog].sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30).map(p => `<tr><td>${esc(fmtD(p.date))}</td><td class="mf-num">${fmtNum(p.m2)}</td><td class="mf-num">${p.packs === null || p.packs === undefined ? '—' : fmtNum(p.packs, 0)}</td><td>${esc(p.note || '')}</td><td>${esc(p.by || '')}</td><td class="mf-right">${edit ? btn(`data-mf="pack-del" data-id="${esc(p.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
         const form = !edit ? readOnlyNote('Dispatch') : `<form class="mf-form" data-mf-form="pack-add"><label>Date<input name="date" type="date" value="${t}" required class="${inp}"></label><label>Packed m² *<input name="m2" type="number" min="0" step="0.01" required class="${inp}"></label>
-          <label>Packs<input name="packs" type="number" min="0" step="1" class="${inp}"></label><label>Note<input name="note" maxlength="300" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add output', 'mf-primary')}</div></form>`;
-        b.innerHTML = stats + tbl(['Date', 'Packed m²', 'Packs', 'Note', 'By', ''], rows) + form;
+          <label>Pieces (pcs)<input name="packs" type="number" min="0" step="1" class="${inp}"></label><label>Note<input name="note" maxlength="300" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add output', 'mf-primary')}</div></form>`;
+        b.innerHTML = stats + tbl(['Date', 'Packed m²', 'Pieces (pcs)', 'Note', 'By', ''], rows) + form;
       }
 
       // =====================================================================
@@ -10885,6 +10916,174 @@
       });
 
       mount();
+    })();
+</script>
+  <script>    // =========================================================================
+    // Dispatch follow-up (4 Dec 2026, from Dispatch's comments and the team):
+    //   Local and outstation lorries: a log of the lorries that went out, kept on the Dispatch page
+    //     under the Local projects sheet. It replaces booking lorries ahead (app.js logLorry).
+    //   Containers: a page of its own, across every project, each container linked to its
+    //     shipment's freight booking reference. Dispatch keeps it until MFE says which team does.
+    //     It opens from the Containers button on the Dispatch page (no menu entry).
+    // The fields are the ones the site already had (sizes, vessel, POD, ETD, m²) until Dispatch
+    // sends its own format. Containers are saved in the "containers" section (hosted.js SECTION_KEYS).
+    // =========================================================================
+    (function () {
+      const $d = id => document.getElementById(id);
+      const activeId = () => window.MR11_ACTIVE_PROJECT || 'P1';
+      const idOf = r => (!r ? '' : r.isLive ? activeId() : String(r.key || ''));
+      const byName = () => (appState.me && appState.me.name) || ROLES[appState.role] || '';
+      const uid = p => `${p}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+      const myRoles = () => (Array.isArray(appState.roles) && appState.roles.length ? appState.roles : [appState.role]);
+      const may = (...roles) => myRoles().includes('ADMIN') || roles.some(r => myRoles().includes(r));
+      const n0 = v => Number(v) || 0;
+      const fmtD = v => (typeof fmtDate === 'function' ? fmtDate(v) : v);
+      const SIZES = ['20ft', '40ft'];
+      if (!Array.isArray(appState.containers)) appState.containers = [];
+
+      const tbl = (heads, rows) => `<div class="overflow-x-auto"><table class="mf-table"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${heads.length}" class="mf-empty">No container yet.</td></tr>`}</tbody></table></div>`;
+      const btn = (attrs, text, kind = '') => `<button ${/\btype=/.test(attrs) ? '' : 'type="button" '}${attrs} class="mf-btn ${kind}">${text}</button>`;
+      const tag = (text, tone) => `<span class="mf-pill mf-${tone}">${esc(text)}</span>`;
+      const stat = (l, v, s = '') => `<div class="mf-stat"><span>${l}</span><strong>${v}</strong>${s ? `<em>${s}</em>` : ''}</div>`;
+      const projects = () => allMr11Rows().map(r => ({ id: idOf(r), name: String(r.customerProject || '').trim(), live: !!r.isLive })).filter(p => p.id);
+      const projectName = c => (projects().find(p => p.id === c.project) || {}).name || c.name || c.project;
+      // The freight booking Dispatch saved for the open project (readiness check 5)
+      const liveBooking = () => String(appState.freightRef || '').trim();
+
+      // ---- Dispatch page: the lorry log under the Local sheet, a pointer to Containers under Overseas ----
+      function mount() {
+        const sheet = $d('lt-lineDispatch'), log = $d('lorry-log');
+        if (!sheet || !log || $d('dl-lorries')) return;
+        const card = document.createElement('div');
+        card.id = 'dl-lorries';
+        card.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
+        card.appendChild(log);
+        const over = document.createElement('div');
+        over.id = 'dl-overseas';
+        over.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
+        sheet.after(card, over);
+        const date = $d('lorry-date');
+        if (date) date.value = DEMO_TODAY;
+      }
+      const dispatchMode = () => {
+        const on = document.querySelector('#lt-lineDispatch [data-dt-mode][aria-pressed="true"]');
+        if (on) return on.dataset.dtMode;
+        try { return localStorage.getItem('sf.dispatchMode') === 'Overseas' ? 'Overseas' : 'Local'; } catch { return 'Local'; }
+      };
+      // The Containers button beside Ongoing / Past / All (meeting-features.js draws that bar first)
+      function placeContainersButton() {
+        const bar = document.querySelector('#step-panel-7 [data-mf-viewbar]');
+        if (!bar || bar.querySelector('[data-dl-open]')) return;
+        bar.insertAdjacentHTML('beforeend', '<button type="button" class="sf-btn sf-btn-sm sf-dl-open" data-dl-open><i data-lucide="container"></i><span>Containers</span></button>');
+        if (typeof refreshIcons === 'function') refreshIcons();
+      }
+      function renderDispatch() {
+        placeContainersButton();
+        const card = $d('dl-lorries'), over = $d('dl-overseas');
+        if (!card || !over) return;
+        const overseas = dispatchMode() === 'Overseas';
+        card.hidden = overseas;
+        over.hidden = !overseas;
+        if (!overseas) return;
+        const ref = liveBooking();
+        const mine = appState.containers.filter(c => c.project === activeId());
+        const onRef = ref ? mine.filter(c => c.booking === ref) : [];
+        over.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
+            <div><h3 class="text-sm font-bold text-slate-900">Containers</h3>
+            <p class="text-xs text-slate-500">Overseas shipments go by container. The Containers page lists every container, linked to its freight booking.</p></div>
+            <button type="button" class="sf-btn sf-btn-sm" data-dl-open>Open Containers</button></div>
+          <p class="text-xs text-slate-700">${esc(appState.projectName || '')}: ${plural(mine.length, 'container')}${ref ? `, ${onRef.length} on freight booking <span class="font-mono font-bold">${esc(ref)}</span>` : '. No freight booking saved yet (readiness check 5).'}</p>`;
+      }
+
+      // ---- The Containers page ----
+      function renderContainers() {
+        const root = $d('ct-root');
+        if (!root) return;
+        const edit = may('DISPATCH');
+        const list = [...appState.containers].sort((a, b) => String(a.booking).localeCompare(String(b.booking)) || String(a.etd || '').localeCompare(String(b.etd || '')) || String(a.container || '').localeCompare(String(b.container || '')));
+        const count = s => list.filter(c => c.size === s).length;
+        const bookings = [...new Set(list.map(c => c.booking))];
+        const ref = liveBooking();
+        // Each booking's link to the shipment: the open project's own freight booking, or not
+        const linkOf = c => {
+          if (c.project !== activeId()) return '';
+          if (!ref) return tag('No freight booking saved on Dispatch', 'warn');
+          return c.booking === ref ? tag('Matches Dispatch', 'ok') : tag(`Dispatch has ${ref}`, 'warn');
+        };
+        const rows = list.map(c => `<tr><td class="mf-mono"><strong>${esc(c.booking)}</strong><br>${linkOf(c)}</td><td>${esc(projectName(c))}${c.project === activeId() ? ' <span class="mf-muted">(open)</span>' : ''}</td>
+          <td class="mf-mono">${esc(c.container || '—')}</td><td>${esc(c.size)}</td><td class="mf-num">${c.m2 === null || c.m2 === undefined ? '—' : fmtNum(c.m2)}</td>
+          <td>${esc(c.vessel || '')}</td><td>${esc(c.pod || '')}</td><td>${c.etd ? esc(fmtD(c.etd)) : '—'}</td><td>${esc(c.note || '')}</td><td>${esc(c.by || '')}</td>
+          <td class="mf-right">${edit ? btn(`data-dl="ct-del" data-id="${esc(c.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
+        const ps = projects();
+        const known = [...new Set([ref, ...bookings].filter(Boolean))];
+        const form = !edit ? '<p class="mf-note">Read only: Dispatch keeps this.</p>' : `<form class="mf-form" data-dl-form="ct-add">
+          <label>Project *<select name="project" required class="mf-in">${ps.map(p => `<option value="${esc(p.id)}" ${p.live ? 'selected' : ''}>${esc(p.name)}${p.live ? ' (open)' : ''}</option>`).join('')}</select></label>
+          <label>Freight booking ref *<input name="booking" required maxlength="80" list="ct-bookings" value="${esc(ref)}" class="mf-in mf-mono"></label>
+          <label>Container no.<input name="container" maxlength="40" class="mf-in mf-mono"></label>
+          <label>Size *<select name="size" required class="mf-in">${SIZES.map(s => `<option>${s}</option>`).join('')}</select></label>
+          <label>m²<input name="m2" type="number" min="0" step="0.01" class="mf-in"></label>
+          <label>Feeder / mother vessel<input name="vessel" maxlength="120" class="mf-in"></label>
+          <label>POD<input name="pod" maxlength="120" class="mf-in"></label>
+          <label>ETD<input name="etd" type="date" class="mf-in"></label>
+          <label>Note<input name="note" maxlength="300" class="mf-in"></label>
+          <div class="mf-form-go">${btn('type="submit"', 'Add container', 'mf-primary')}</div>
+          <datalist id="ct-bookings">${known.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist></form>`;
+        root.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3 mf-card">
+            <div class="flex flex-wrap items-start justify-between gap-2"><div><h2 class="text-sm font-bold text-slate-900">Containers</h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">Every container across projects, each linked to its shipment's freight booking reference. Updated by its own team, apart from the Dispatch page.</p></div><span class="mf-new">New</span></div>
+            <div class="mf-stats">${stat('Containers', fmtNum(list.length, 0))}${stat('40ft', fmtNum(count('40ft'), 0))}${stat('20ft', fmtNum(count('20ft'), 0))}${stat('Freight bookings', fmtNum(bookings.length, 0))}${stat('m² loaded', fmtNum(list.reduce((a, c) => a + n0(c.m2), 0), 0))}</div>
+            ${tbl(['Freight booking', 'Project', 'Container no.', 'Size', 'm²', 'Vessel', 'POD', 'ETD', 'Note', 'By', ''], rows)}
+            ${form}</div>`;
+      }
+
+      // ---- Drawing ----
+      function draw() {
+        if (!appState.ready) return;
+        try {
+          if (appState.activeTab === 7) renderDispatch();
+          if (appState.activeTab === 21) renderContainers();
+        } catch (err) { console.error('[dispatch-logs]', err); }
+      }
+      const typingInside = () => { const a = document.activeElement; return a && a.closest && a.closest('[data-dl-form]') && a.value; };
+      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!typingInside()) draw(); return out; })(window.refreshAll);
+      window.switchTab = (orig => function () { const out = orig.apply(this, arguments); draw(); return out; })(window.switchTab);
+
+      // ---- What the buttons and forms do ----
+      const change = (what, fn) => { fn(); logActivity(what); refreshAll(); };
+      document.addEventListener('click', e => {
+        // The Local / Overseas switch on the Dispatch sheet (dept-tables.js redraws the sheet first)
+        if (e.target.closest && e.target.closest('[data-dt-mode]')) { renderDispatch(); return; }
+        if (e.target.closest && e.target.closest('[data-dl-open]')) { switchTab(21); return; }
+        const el = e.target.closest && e.target.closest('[data-dl]');
+        if (!el) return;
+        if (el.dataset.dl === 'ct-del') {
+          if (!guard(['DISPATCH'], 'remove containers')) return;
+          const c = appState.containers.find(x => x.id === el.dataset.id);
+          if (!c || !window.confirm(`Remove container ${c.container || c.size} on ${c.booking}?`)) return;
+          change(`Containers: removed ${c.container || c.size} from ${c.booking}`, () => { appState.containers = appState.containers.filter(x => x.id !== c.id); });
+        }
+      });
+      document.addEventListener('submit', e => {
+        const form = e.target.closest && e.target.closest('[data-dl-form]');
+        if (!form) return;
+        e.preventDefault();
+        const f = form.elements;
+        const val = k => (f[k] ? String(f[k].value || '').trim() : '');
+        if (form.dataset.dlForm !== 'ct-add' || !guard(['DISPATCH'], 'add containers')) return;
+        const p = projects().find(x => x.id === val('project'));
+        if (!p) { notify('Pick the project.', 'error'); return; }
+        if (!val('booking')) { notify('Enter the freight booking reference.', 'error'); return; }
+        const size = SIZES.includes(val('size')) ? val('size') : '40ft';
+        const m2 = val('m2') === '' ? null : Math.max(0, Math.round((parseFloat(val('m2')) || 0) * 100) / 100);
+        const etd = /^\d{4}-\d{2}-\d{2}$/.test(val('etd')) ? val('etd') : '';
+        const c = { id: uid('ct'), project: p.id.slice(0, 90), name: p.name.slice(0, 160), booking: val('booking').slice(0, 80), container: val('container').slice(0, 40), size, m2,
+          vessel: val('vessel').slice(0, 120), pod: val('pod').slice(0, 120), etd, note: val('note').slice(0, 300), by: byName().slice(0, 120) };
+        form.reset();
+        change(`Containers: added ${c.container || c.size} to ${c.booking} for ${c.name}`, () => { appState.containers = [...appState.containers, c]; });
+      });
+
+      mount();
+      draw();
     })();
 </script>
 
