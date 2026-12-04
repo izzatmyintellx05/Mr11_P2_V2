@@ -180,6 +180,7 @@
             <button type="button" onclick="switchTab(12)" id="tab-btn-12" class="sf-tool step-btn-inactive"><i data-lucide="file-bar-chart"></i><span>Reports</span></button>
             <button type="button" onclick="switchTab(19)" id="tab-btn-19" class="sf-tool sf-new step-btn-inactive"><i data-lucide="chart-gantt"></i><span>Timeline</span></button>
             <button type="button" onclick="switchTab(20)" id="tab-btn-20" class="sf-tool sf-new step-btn-inactive"><i data-lucide="archive-x"></i><span>Lost Projects</span></button>
+            <button type="button" onclick="switchTab(21)" id="tab-btn-21" class="sf-tool sf-new step-btn-inactive"><i data-lucide="container"></i><span>Containers</span></button>
             <button type="button" onclick="switchTab(13)" id="tab-btn-13" class="sf-tool step-btn-inactive"><i data-lucide="smartphone"></i><span>Mobile App</span></button>
             <button type="button" onclick="switchTab(14)" id="tab-btn-14" class="sf-tool step-btn-inactive"><i data-lucide="sliders-horizontal"></i><span>Rules (Admin)</span></button>
             <button type="button" onclick="switchTab(15)" id="tab-btn-15" class="sf-tool step-btn-inactive"><i data-lucide="line-chart"></i><span>CEO Executive Hub</span></button>
@@ -1088,7 +1089,7 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <h2 class="text-base font-bold text-slate-900">Five-point dispatch-readiness gate &amp; 4-way m² check</h2>
-            <p class="text-xs text-slate-500">Lorries can be booked once all five checks are green.</p>
+            <p class="text-xs text-slate-500">Lorries can go out once all five checks are green.</p>
           </div>
           <div class="flex items-center gap-2">
             <span id="gate6-overall-badge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"></span>
@@ -1199,17 +1200,22 @@
           </div>
         </div>
 
-        <div class="space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-sm font-bold text-slate-900">Lorries</h3>
+        <!-- Local and outstation lorries (2 Dec 2026 meetings, 4 Dec follow-up): a log of the lorries
+             that went out, in place of booking lorries ahead. dispatch-logs.js moves it under the
+             Local projects sheet. -->
+        <div id="lorry-log" class="space-y-3">
+          <div>
+            <h3 class="text-sm font-bold text-slate-900">Local and outstation lorries</h3>
+            <p class="text-xs text-slate-500">Each lorry that went out, local or outstation. It counts as shipped at once and Site confirms when it arrives.</p>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
+          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
             <select id="lorry-row" aria-label="MR11 row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
-            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Lorry date" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="text" id="lorry-ref" placeholder="Plate / reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="lorry-dest" placeholder="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="number" id="lorry-m2" placeholder="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <button onclick="bookLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Book Lorry</button>
+            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Date the lorry went out" class="px-2.5 py-2 border border-slate-300 rounded-lg">
+            <select id="lorry-kind" aria-label="Local or outstation" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Local</option><option>Outstation</option></select>
+            <input type="text" id="lorry-ref" maxlength="80" placeholder="Plate / reference" aria-label="Plate or reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
+            <input type="text" id="lorry-dest" maxlength="200" placeholder="Destination" aria-label="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
+            <input type="number" id="lorry-m2" min="0" step="0.01" placeholder="Load m²" aria-label="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
+            <button type="button" onclick="logLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add lorry</button>
           </div>
           <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
@@ -1915,6 +1921,13 @@
     <section id="step-panel-20" class="step-panel space-y-5 hidden">
       <div id="lp-root" class="space-y-5"></div>
     </section>
+
+    <!-- ========================================================================= -->
+    <!-- CONTAINERS: every container across projects, linked to its shipment's freight booking (dispatch-logs.js) -->
+    <!-- ========================================================================= -->
+    <section id="step-panel-21" class="step-panel space-y-5 hidden">
+      <div id="ct-root" class="space-y-5"></div>
+    </section>
   </main>
 
   <div id="sf-cmdk" class="sf-cmdk" role="dialog" aria-modal="true" aria-label="Search MR11 System" onclick="if (event.target === this) closeCommand()">
@@ -1947,6 +1960,7 @@
   <script><!--@include scripts/perf.js--></script>
   <script><!--@include scripts/lost-projects.js--></script>
   <script><!--@include scripts/meeting-features.js--></script>
+  <script><!--@include scripts/dispatch-logs.js--></script>
 
 <!--@if hosted--><script src="/hosted.js"></script>
 <!--@endif--></body></html>

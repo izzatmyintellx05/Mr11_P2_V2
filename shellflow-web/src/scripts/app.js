@@ -119,7 +119,9 @@
       freightRef: 'MAERSK-88120',
       etdLog: [{ date: '2026-11-16', reason: 'Initial lorry allocation', who: 'Logistics PIC', baseline: true }],
       releases: [],
-      lorries: [{ id: 'LORRY-01', date: '2026-11-16', ref: 'WXY 4412', dest: 'Skyline site', cap: 450, row: 'LIVE', m2: 450, status: 'Departed' }],
+      lorries: [{ id: 'LORRY-01', date: '2026-11-16', kind: 'Local', ref: 'WXY 4412', dest: 'Skyline site', cap: 450, row: 'LIVE', m2: 450, status: 'Departed' }],
+      // The Containers page, across every project (dispatch-logs.js)
+      containers: [],
       lorrySeq: 1,
       siteRegister: [{ lorry: 'LORRY-01', m2: 450, where: 'Stream 1 / Block A', note: 'All pallets intact, zero transit damage', evidence: 'IMG_SITE_LORRY01.jpg', date: '2026-11-16', source: 'Mobile' }],
       siteProgressM2: 450,
@@ -731,7 +733,7 @@
         return;
       }
       appState.activeTab = stepNum;
-      for (let i = 1; i <= 20; i++) {
+      for (let i = 1; i <= 21; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
         if (!panel || !btn) continue;
@@ -1355,13 +1357,13 @@
       const badge = $('gate6-overall-badge');
       if (gate.green) {
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
-        badge.textContent = `${passedCount} / 5 GREEN — LORRY BOOKING OPEN`;
+        badge.textContent = `${passedCount} / 5 GREEN — DISPATCH OPEN`;
       } else if (gate.released) {
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900';
         badge.textContent = `${passedCount} / 5 GREEN — ADMIN RELEASE ACTIVE`;
       } else {
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800';
-        badge.textContent = `HARD STOP: ${passedCount} / 5 GREEN — BOOKING BLOCKED`;
+        badge.textContent = `HARD STOP: ${passedCount} / 5 GREEN — DISPATCH BLOCKED`;
       }
       $('gate-matrix').innerHTML = table(['MR11 Row', ...GATE_DEFS.map(d => d.name.slice(3)), 'Result', 'Production Release', 'Stock Waiting (m²)', '<span class="sr-only">Actions</span>'], allMr11Rows().map(r => {
         const g = gateFor(r.key);
@@ -1390,7 +1392,7 @@
       const g = gateFor(key);
       if (g.green) { notify(`${rowLabel(key)} is already green, so no release is needed.`, 'info'); return; }
       askModal({
-        title: 'Admin Release', desc: `${rowLabel(key)} is not green (${g.failed.join(', ')}). Releasing lets a lorry be booked. Your name and reason are logged.`, label: 'Written reason', confirm: 'Release Row', min: 10,
+        title: 'Admin Release', desc: `${rowLabel(key)} is not green (${g.failed.join(', ')}). Releasing lets its lorries go out. Your name and reason are logged.`, label: 'Written reason', confirm: 'Release Row', min: 10,
         onOk: reason => {
           appState.releases.unshift({ row: key, reason, who: ROLES[appState.role], when: nowStamp(), active: true });
           logActivity(`Released ${rowLabel(key)} at the gate: ${reason}`);
@@ -1422,16 +1424,23 @@
       notify(`Refused: ${rowLabel(key)} is not green. Failing: ${g.failed.join(', ')}.`, 'error');
       return true;
     }
-    function bookLorry() {
-      if (!guard(['DISPATCH'], 'book lorries')) return;
+    // The lorry log (2 Dec 2026 meetings: Dispatch does not book lorries ahead any more). Each entry
+    // is a local or outstation lorry that went out: it counts as shipped at once and waits for Site.
+    function logLorry() {
+      if (!guard(['DISPATCH'], 'log lorries')) return;
       const key = $('lorry-row').value, m2 = parseFloat($('lorry-m2').value);
+      const date = $('lorry-date').value;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('Pick the date the lorry went out.', 'error'); return; }
       if (!(m2 > 0)) { notify('Enter the load in m² as a number above 0.', 'error'); return; }
       if (refuseIfNotGreen(key)) return;
+      const kind = $('lorry-kind').value === 'Outstation' ? 'Outstation' : 'Local';
       const id = `LORRY-${String(++appState.lorrySeq).padStart(2, '0')}`;
-      appState.lorries.push({ id, date: $('lorry-date').value, ref: $('lorry-ref').value.trim(), dest: $('lorry-dest').value.trim() || rowLabel(key), cap: appState.rules.lorryCapacityM2, row: key, m2, status: 'Planned' });
-      logActivity(`Booked ${id} for ${rowLabel(key)}: ${m2} m²`);
-      notify(`${id} booked for ${rowLabel(key)}`, 'success');
-      refreshAll();
+      const l = { id, date, kind, ref: $('lorry-ref').value.trim().slice(0, 80), dest: ($('lorry-dest').value.trim() || rowLabel(key)).slice(0, 200), cap: appState.rules.lorryCapacityM2, row: key, m2, status: 'Departed', by: ((appState.me && appState.me.name) || ROLES[appState.role] || '').slice(0, 120) };
+      appState.lorries.push(l);
+      ['lorry-ref', 'lorry-dest', 'lorry-m2'].forEach(f => { $(f).value = ''; });
+      logActivity(`Logged ${id} (${kind}) for ${rowLabel(key)}: ${m2} m²`);
+      lorryWentOut(l);
+      if (l.row === 'LIVE') runFourWayRecon(); else refreshAll();
     }
     function planLorriesForGreenStock() {
       if (!guard(['DISPATCH'], 'plan lorries')) return;
@@ -1454,20 +1463,24 @@
       notify(`Planned ${made} lorries from the next working day${skipped.length ? `. Skipped, not green: ${skipped.join(', ')}` : ''}.`, made ? 'success' : 'info');
       refreshAll();
     }
+    // What a lorry going out changes: the shipped m² and a departure alert in the platform
+    function lorryWentOut(l) {
+      if (l.row === 'LIVE') {
+        $('recon-ship-input').value = (parseFloat($('recon-ship-input').value) || 0) + l.m2;
+        appState.confirmOver = false;
+      } else {
+        const r = referenceMR11Projects.find(x => x.key === l.row);
+        if (r) r.shippedM2 += l.m2;
+      }
+      addUpdate('DISPATCHED', rowLabel(l.row), `${fmtNum(l.m2)} m² on ${l.id}`, 'Document Link', l.ref || l.id, 'Web');
+      notify(`${l.id} went out: Shipped updated and a departure alert shows in the platform.`, 'success');
+    }
+    // Lorries booked before the lorry log can still be closed: gone out or cancelled
     function setLorryStatus(id, status) {
       if (!guard(['DISPATCH'], 'update lorries')) { refreshAll(); return; }
       const l = appState.lorries.find(x => x.id === id);
       l.status = status;
-      if (status === 'Departed') {
-        if (l.row === 'LIVE') {
-          $('recon-ship-input').value = (parseFloat($('recon-ship-input').value) || 0) + l.m2;
-          appState.confirmOver = false;
-        } else {
-          referenceMR11Projects.find(r => r.key === l.row).shippedM2 += l.m2;
-        }
-        addUpdate('DISPATCHED', rowLabel(l.row), `${fmtNum(l.m2)} m² on ${l.id}`, 'Document Link', l.ref || l.id, 'Web');
-        notify(`${l.id} departed: Shipped updated and a departure alert shows in the platform.`, 'success');
-      }
+      if (status === 'Departed') lorryWentOut(l);
       logActivity(`${l.id} moved to ${status}`);
       if (status === 'Departed' && l.row === 'LIVE') runFourWayRecon(); else refreshAll();
     }
@@ -1499,14 +1512,15 @@
       $('log-area-m2').textContent = `${fmtNum(rows.reduce((a, r) => a + stockWaiting(r), 0))} m²`;
       $('log-lorry-count').textContent = Math.ceil(forecastNext8Weeks() / cap);
       $('log-lorry-planned').textContent = appState.lorries.filter(activeLorry).length;
-      const STATUSES = ['Planned', 'Loaded', 'Departed', 'Cancelled'];
-      $('lorry-table').innerHTML = table(['Lorry', 'Date', 'Plate / Ref', 'MR11 Row', 'Destination', 'Load (m²)', 'Status'], appState.lorries.map(l => {
+      // Newest first. A lorry booked before the lorry log, not yet gone out, can still be closed
+      const CLOSE = ['Departed', 'Cancelled'];
+      const list = [...appState.lorries].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
+      $('lorry-table').innerHTML = table(['Lorry', 'Date', 'Local / Outstation', 'Plate / Ref', 'MR11 Row', 'Destination', 'Load (m²)', 'Status'], list.map(l => {
         const over = l.m2 > l.cap;
-        const select = l.status === 'Departed' || l.status === 'Cancelled'
-          ? pill(l.status, l.status === 'Departed' ? 'emerald' : 'slate')
-          : `<select onchange="setLorryStatus('${l.id}', this.value)" aria-label="Lorry status" class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-semibold">${STATUSES.map(s => `<option ${s === l.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`;
-        return [`<span class="font-mono font-bold">${esc(l.id)}</span>`, esc(l.date), esc(l.ref) || '—', esc(rowLabel(l.row)), esc(l.dest),
-          `<span class="font-mono ${over ? 'text-rose-600 font-bold' : ''}">${fmtNum(l.m2)} / ${fmtNum(l.cap, 0)}</span>`, select];
+        const status = l.status === 'Departed' ? pill('Gone out', 'emerald') : l.status === 'Cancelled' ? pill('Cancelled', 'slate')
+          : `<select onchange="if (this.value) setLorryStatus('${l.id}', this.value)" aria-label="Close booked lorry ${esc(l.id)}" class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-semibold"><option value="">Booked (${esc(l.status)})</option>${CLOSE.map(s => `<option value="${s}">${s === 'Departed' ? 'Gone out' : s}</option>`).join('')}</select>`;
+        return [`<span class="font-mono font-bold">${esc(l.id)}</span>`, esc(l.date), esc(l.kind || '—'), esc(l.ref) || '—', esc(rowLabel(l.row)), esc(l.dest),
+          `<span class="font-mono ${over ? 'text-rose-600 font-bold' : ''}">${fmtNum(l.m2)} / ${fmtNum(l.cap, 0)}</span>`, status];
       }));
       const byMonth = forecastByMonthAllRows();
       $('lorry-forecast').innerHTML = table(['Month', 'Forecast m²', 'Lorries Needed', 'Lorries Planned', 'Gap'], MONTH_KEYS.map((key, i) => {
@@ -3144,7 +3158,7 @@
     // =========================================================================
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
-    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
+    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20, 21];
     const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], SITE: [8], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {

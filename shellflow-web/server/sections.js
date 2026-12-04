@@ -32,6 +32,9 @@ const SECTION_WRITERS = {
   site: ANYONE,
   // Site Status across every project: when each item is needed on site (Site and Dispatch keep it)
   siteStatus: ['SITE', 'DISPATCH'],
+  // The Containers page, across every project, linked to each shipment's freight booking.
+  // Dispatch keeps it until MFE says which team updates it
+  containers: ['DISPATCH'],
   // Planning's own records across projects: Planning-only projects (Master Schedule only), which
   // projects are released to Production, which are past, and which Finance POs Planning has checked
   planning: ['PLANNING'],
@@ -258,6 +261,19 @@ const VALIDATORS = {
       if (!ok) fail('A Planning project is not valid');
     });
   },
+  containers(d) {
+    const items = list(d, 'containers');
+    if (items.length > 3000) fail('There are too many containers');
+    items.forEach(c => {
+      const ok = c && SAFE_KEY.test(String(c.id || '')) && isText(c.project, 90) && isText(c.name, 160)
+        && typeof c.booking === 'string' && c.booking.trim() && c.booking.length <= 80
+        && isText(c.container, 40) && ['20ft', '40ft'].includes(c.size)
+        && (c.m2 === null || c.m2 === undefined || (isNum(c.m2) && c.m2 >= 0 && c.m2 <= 1000000))
+        && isText(c.vessel, 120) && isText(c.pod, 120) && (c.etd === undefined || c.etd === '' || DATE.test(String(c.etd)))
+        && isText(c.note, 300) && isText(c.by, 120);
+      if (!ok) fail('A container is not valid');
+    });
+  },
   siteStatus(d) {
     const items = list(d, 'siteItems');
     if (items.length > 2000) fail('There are too many site items');
@@ -302,6 +318,9 @@ const VALIDATORS = {
     list(d, 'lorries').forEach(l => {
       if (!/^LORRY-\d{1,6}$/.test(l.id) || !SAFE_KEY.test(l.row) || !DATE.test(l.date) || !isNum(l.m2) || !isNum(l.cap)) fail('A lorry is not valid');
       if (!['Planned', 'Loaded', 'Departed', 'Cancelled'].includes(l.status) || !isText(l.ref, 80) || !isText(l.dest, 200)) fail('A lorry is not valid');
+      // The lorry log: a local or an outstation lorry (older booked lorries have no kind)
+      if (l.kind !== undefined && !['Local', 'Outstation'].includes(l.kind)) fail('A lorry is not valid');
+      if (!isText(l.note, 300) || !isText(l.by, 120)) fail('A lorry is not valid');
     });
     list(d, 'etdLog').forEach(e => { if (!isText(e.date, 20) || !isText(e.reason, 500) || !isText(e.who, 120)) fail('An ETD entry is not valid'); });
     if (d.sailedM2 !== undefined && !isNum(d.sailedM2)) fail('Sailed m² must be a number');

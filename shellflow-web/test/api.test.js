@@ -603,3 +603,21 @@ test('meeting requests: POs, Planning records, Site Status and packaging follow 
   const badSupply = await bd.call('PUT', '/api/state', { changes: { 'lines@P8': { baseVersion: 1, data: { ...lines, mr11Lines: [{ ...lines.mr11Lines[0], supply: { props: 'yes' } }] } } } });
   assert.ok((badSupply.data.invalid || []).length);
 });
+
+test('Dispatch follow-up: the lorry log takes local or outstation lorries, and only Dispatch keeps the containers', async () => {
+  const dispatch = await signedInUser('dispatch.ct@example.com', ['DISPATCH']);
+  const bd = await signedInUser('bd.ct@example.com', ['BD']);
+  const lorry = { id: 'LORRY-07', date: '2026-12-04', kind: 'Outstation', ref: 'JHB 1234', dest: 'Penang site', cap: 450, row: 'LIVE', m2: 300, status: 'Departed', by: 'D' };
+  assert.deepStrictEqual((await dispatch.call('PUT', '/api/state', { changes: { 'logistics@P9': { baseVersion: 0, data: { lorries: [lorry] } } } })).data.saved, ['logistics@P9']);
+  const badKind = await dispatch.call('PUT', '/api/state', { changes: { 'logistics@P9': { baseVersion: 1, data: { lorries: [{ ...lorry, kind: 'Overseas' }] } } } });
+  assert.ok((badKind.data.invalid || []).length);
+  const ct = { id: 'ct-1', project: 'P9', name: 'Harbour Tower', booking: 'MAERSK-1', container: 'MSKU1234567', size: '40ft', m2: 220, vessel: 'V1', pod: 'Chennai', etd: '2026-12-10', note: '', by: 'D' };
+  assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { containers: { baseVersion: 0, data: { containers: [ct] } } } })).data.denied, ['containers']);
+  assert.deepStrictEqual((await dispatch.call('PUT', '/api/state', { changes: { containers: { baseVersion: 0, data: { containers: [ct] } } } })).data.saved, ['containers']);
+  for (const bad of [{ size: '10ft' }, { booking: '' }, { m2: -1 }, { etd: 'soon' }, { container: 'x'.repeat(41) }]) {
+    const res = await dispatch.call('PUT', '/api/state', { changes: { containers: { baseVersion: 1, data: { containers: [{ ...ct, ...bad }] } } } });
+    assert.ok((res.data.invalid || []).length, JSON.stringify(bad));
+  }
+  const state = await dispatch.call('GET', '/api/state');
+  assert.strictEqual(state.data.sections.containers.data.containers[0].booking, 'MAERSK-1');
+});
