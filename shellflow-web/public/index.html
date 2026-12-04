@@ -1226,6 +1226,8 @@
     .mf-seg button[aria-pressed="true"] { background: var(--steel); color: var(--steel-ink); }
     .mf-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .mf-viewbar:empty { display: none; }
+    .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
+    .sf-dl-open svg { width: 15px; height: 15px; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
     .mf-stat { padding: 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
     .mf-stat span { font-size: 11px; color: var(--ink-3); font-weight: 600; }
@@ -1400,7 +1402,6 @@
             <button type="button" onclick="switchTab(12)" id="tab-btn-12" class="sf-tool step-btn-inactive"><i data-lucide="file-bar-chart"></i><span>Reports</span></button>
             <button type="button" onclick="switchTab(19)" id="tab-btn-19" class="sf-tool sf-new step-btn-inactive"><i data-lucide="chart-gantt"></i><span>Timeline</span></button>
             <button type="button" onclick="switchTab(20)" id="tab-btn-20" class="sf-tool sf-new step-btn-inactive"><i data-lucide="archive-x"></i><span>Lost Projects</span></button>
-            <button type="button" onclick="switchTab(21)" id="tab-btn-21" class="sf-tool sf-new step-btn-inactive"><i data-lucide="container"></i><span>Containers</span></button>
             <button type="button" onclick="switchTab(13)" id="tab-btn-13" class="sf-tool step-btn-inactive"><i data-lucide="smartphone"></i><span>Mobile App</span></button>
             <button type="button" onclick="switchTab(14)" id="tab-btn-14" class="sf-tool step-btn-inactive"><i data-lucide="sliders-horizontal"></i><span>Rules (Admin)</span></button>
             <button type="button" onclick="switchTab(15)" id="tab-btn-15" class="sf-tool step-btn-inactive"><i data-lucide="line-chart"></i><span>CEO Executive Hub</span></button>
@@ -3898,9 +3899,11 @@
       for (let i = 1; i <= 21; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
-        if (!panel || !btn) continue;
+        if (!panel) continue;
         const on = i === stepNum;
         panel.classList.toggle('hidden', !on);
+        // Containers (21) has no menu button: it opens from the Dispatch page
+        if (!btn) continue;
         btn.classList.toggle('step-btn-active', on);
         btn.classList.toggle('step-btn-inactive', !on);
         if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
@@ -6320,8 +6323,8 @@
     // =========================================================================
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
-    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20, 21];
-    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], SITE: [8], CEO: [15] };
+    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
+    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17, 21], SITE: [8], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {
       const admin = isAdmin();
@@ -9311,7 +9314,7 @@
         const name = (PAGES[t] && PAGES[t].name) || '';
         const html = t === 9
           ? `<span class="sf-crumb-page">MR11 Master Schedule</span>`
-          : `<button type="button" class="sf-btn sf-btn-sm" data-back-mr11>← Back to MR11</button><span class="sf-crumb-sep" aria-hidden="true">/</span><span class="sf-crumb-page">${esc(name)}</span>${DEPT_PAGES.includes(t) ? `<span class="sf-crumb-hint">Editing ${esc(appState.projectName || 'the project')}</span>` : ''}`;
+          : `<button type="button" class="sf-btn sf-btn-sm" data-back-mr11>← Back to MR11</button><span class="sf-crumb-sep" aria-hidden="true">/</span>${t === 21 ? '<button type="button" class="sf-btn sf-btn-sm" data-edit-page="7">Dispatch</button><span class="sf-crumb-sep" aria-hidden="true">/</span>' : ''}<span class="sf-crumb-page">${esc(name)}</span>${DEPT_PAGES.includes(t) ? `<span class="sf-crumb-hint">Editing ${esc(appState.projectName || 'the project')}</span>` : ''}`;
         if (crumbs.innerHTML !== html) crumbs.innerHTML = html;
       }
       document.addEventListener('click', e => {
@@ -10921,6 +10924,7 @@
     //     under the Local projects sheet. It replaces booking lorries ahead (app.js logLorry).
     //   Containers: a page of its own, across every project, each container linked to its
     //     shipment's freight booking reference. Dispatch keeps it until MFE says which team does.
+    //     It opens from the Containers button on the Dispatch page (no menu entry).
     // The fields are the ones the site already had (sizes, vessel, POD, ETD, m²) until Dispatch
     // sends its own format. Containers are saved in the "containers" section (hosted.js SECTION_KEYS).
     // =========================================================================
@@ -10966,7 +10970,15 @@
         if (on) return on.dataset.dtMode;
         try { return localStorage.getItem('sf.dispatchMode') === 'Overseas' ? 'Overseas' : 'Local'; } catch { return 'Local'; }
       };
+      // The Containers button beside Ongoing / Past / All (meeting-features.js draws that bar first)
+      function placeContainersButton() {
+        const bar = document.querySelector('#step-panel-7 [data-mf-viewbar]');
+        if (!bar || bar.querySelector('[data-dl-open]')) return;
+        bar.insertAdjacentHTML('beforeend', '<button type="button" class="sf-btn sf-btn-sm sf-dl-open" data-dl-open><i data-lucide="container"></i><span>Containers</span></button>');
+        if (typeof refreshIcons === 'function') refreshIcons();
+      }
       function renderDispatch() {
+        placeContainersButton();
         const card = $d('dl-lorries'), over = $d('dl-overseas');
         if (!card || !over) return;
         const overseas = dispatchMode() === 'Overseas';
@@ -10979,7 +10991,7 @@
         over.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
             <div><h3 class="text-sm font-bold text-slate-900">Containers</h3>
             <p class="text-xs text-slate-500">Overseas shipments go by container. The Containers page lists every container, linked to its freight booking.</p></div>
-            <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(21)">Open Containers</button></div>
+            <button type="button" class="sf-btn sf-btn-sm" data-dl-open>Open Containers</button></div>
           <p class="text-xs text-slate-700">${esc(appState.projectName || '')}: ${plural(mine.length, 'container')}${ref ? `, ${onRef.length} on freight booking <span class="font-mono font-bold">${esc(ref)}</span>` : '. No freight booking saved yet (readiness check 5).'}</p>`;
       }
 
@@ -11041,6 +11053,7 @@
       document.addEventListener('click', e => {
         // The Local / Overseas switch on the Dispatch sheet (dept-tables.js redraws the sheet first)
         if (e.target.closest && e.target.closest('[data-dt-mode]')) { renderDispatch(); return; }
+        if (e.target.closest && e.target.closest('[data-dl-open]')) { switchTab(21); return; }
         const el = e.target.closest && e.target.closest('[data-dl]');
         if (!el) return;
         if (el.dataset.dl === 'ct-del') {

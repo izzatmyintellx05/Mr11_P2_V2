@@ -15,7 +15,7 @@
         const name = (PAGES[t] && PAGES[t].name) || '';
         const html = t === 9
           ? `<span class="sf-crumb-page">MR11 Master Schedule</span>`
-          : `<button type="button" class="sf-btn sf-btn-sm" data-back-mr11>← Back to MR11</button><span class="sf-crumb-sep" aria-hidden="true">/</span><span class="sf-crumb-page">${esc(name)}</span>${DEPT_PAGES.includes(t) ? `<span class="sf-crumb-hint">Editing ${esc(appState.projectName || 'the project')}</span>` : ''}`;
+          : `<button type="button" class="sf-btn sf-btn-sm" data-back-mr11>← Back to MR11</button><span class="sf-crumb-sep" aria-hidden="true">/</span>${t === 21 ? '<button type="button" class="sf-btn sf-btn-sm" data-edit-page="7">Dispatch</button><span class="sf-crumb-sep" aria-hidden="true">/</span>' : ''}<span class="sf-crumb-page">${esc(name)}</span>${DEPT_PAGES.includes(t) ? `<span class="sf-crumb-hint">Editing ${esc(appState.projectName || 'the project')}</span>` : ''}`;
         if (crumbs.innerHTML !== html) crumbs.innerHTML = html;
       }
       document.addEventListener('click', e => {

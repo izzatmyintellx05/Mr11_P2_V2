@@ -4,6 +4,7 @@
     //     under the Local projects sheet. It replaces booking lorries ahead (app.js logLorry).
     //   Containers: a page of its own, across every project, each container linked to its
     //     shipment's freight booking reference. Dispatch keeps it until MFE says which team does.
+    //     It opens from the Containers button on the Dispatch page (no menu entry).
     // The fields are the ones the site already had (sizes, vessel, POD, ETD, m²) until Dispatch
     // sends its own format. Containers are saved in the "containers" section (hosted.js SECTION_KEYS).
     // =========================================================================
@@ -49,7 +50,15 @@
         if (on) return on.dataset.dtMode;
         try { return localStorage.getItem('sf.dispatchMode') === 'Overseas' ? 'Overseas' : 'Local'; } catch { return 'Local'; }
       };
+      // The Containers button beside Ongoing / Past / All (meeting-features.js draws that bar first)
+      function placeContainersButton() {
+        const bar = document.querySelector('#step-panel-7 [data-mf-viewbar]');
+        if (!bar || bar.querySelector('[data-dl-open]')) return;
+        bar.insertAdjacentHTML('beforeend', '<button type="button" class="sf-btn sf-btn-sm sf-dl-open" data-dl-open><i data-lucide="container"></i><span>Containers</span></button>');
+        if (typeof refreshIcons === 'function') refreshIcons();
+      }
       function renderDispatch() {
+        placeContainersButton();
         const card = $d('dl-lorries'), over = $d('dl-overseas');
         if (!card || !over) return;
         const overseas = dispatchMode() === 'Overseas';
@@ -62,7 +71,7 @@
         over.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
             <div><h3 class="text-sm font-bold text-slate-900">Containers</h3>
             <p class="text-xs text-slate-500">Overseas shipments go by container. The Containers page lists every container, linked to its freight booking.</p></div>
-            <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(21)">Open Containers</button></div>
+            <button type="button" class="sf-btn sf-btn-sm" data-dl-open>Open Containers</button></div>
           <p class="text-xs text-slate-700">${esc(appState.projectName || '')}: ${plural(mine.length, 'container')}${ref ? `, ${onRef.length} on freight booking <span class="font-mono font-bold">${esc(ref)}</span>` : '. No freight booking saved yet (readiness check 5).'}</p>`;
       }
 
@@ -124,6 +133,7 @@
       document.addEventListener('click', e => {
         // The Local / Overseas switch on the Dispatch sheet (dept-tables.js redraws the sheet first)
         if (e.target.closest && e.target.closest('[data-dt-mode]')) { renderDispatch(); return; }
+        if (e.target.closest && e.target.closest('[data-dl-open]')) { switchTab(21); return; }
         const el = e.target.closest && e.target.closest('[data-dl]');
         if (!el) return;
         if (el.dataset.dl === 'ct-del') {

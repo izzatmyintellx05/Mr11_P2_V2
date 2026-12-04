@@ -736,9 +736,11 @@
       for (let i = 1; i <= 21; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
-        if (!panel || !btn) continue;
+        if (!panel) continue;
         const on = i === stepNum;
         panel.classList.toggle('hidden', !on);
+        // Containers (21) has no menu button: it opens from the Dispatch page
+        if (!btn) continue;
         btn.classList.toggle('step-btn-active', on);
         btn.classList.toggle('step-btn-inactive', !on);
         if (on) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
@@ -3158,8 +3160,8 @@
     // =========================================================================
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
-    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20, 21];
-    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17], SITE: [8], CEO: [15] };
+    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
+    const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17, 21], SITE: [8], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {
       const admin = isAdmin();

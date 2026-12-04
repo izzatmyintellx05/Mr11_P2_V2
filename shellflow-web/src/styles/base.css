@@ -1150,6 +1150,8 @@
     .mf-seg button[aria-pressed="true"] { background: var(--steel); color: var(--steel-ink); }
     .mf-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .mf-viewbar:empty { display: none; }
+    .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
+    .sf-dl-open svg { width: 15px; height: 15px; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
     .mf-stat { padding: 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
     .mf-stat span { font-size: 11px; color: var(--ink-3); font-weight: 600; }
