@@ -64,7 +64,8 @@
       // type: show (worked out), number, date, text, select; first: only on a project's first line
       // everyLine: show the short name on every line, not only a project's first (Production asked for
       // this; Planning shows it the same way)
-      // shortEdit: Planning can click the short name to change it right there (short-names.js)
+      // shortEdit: Planning changes the short name right in the sheet, like any other cell. It is one
+      // name for the whole project, so short-names.js saves it (not this sheet's own save)
       function identity(key, remarks, everyLine = false, shortEdit = false) {
         const other = key === 'lineProduction' ? null : 'lineProduction';
         return [
@@ -175,7 +176,7 @@
           const v = c.value(r);
           if (c.shortEdit && can('PLANNING')) {
             const pid = r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : r.key;
-            return `<td class="sf-dt-txt ${cls}"><button type="button" class="sf-dt-sn" data-sn-edit="${esc(pid)}" data-name="${esc(r.customerProject.trim())}" title="Change the short name of ${esc(r.customerProject.trim())}">${v ? esc(v) : '<span class="sf-dt-sn-empty">Set short name</span>'}</button></td>`;
+            return `<td class="${cls} sf-dt-snc"><input type="text" maxlength="5" value="${esc(v)}" placeholder="Not set" data-dt="${t.id}" data-f="shortName" data-sn="${esc(pid)}" data-name="${esc(r.customerProject.trim())}" aria-label="Project Shortname, ${esc(r.customerProject.trim())}" class="sf-dt-in sf-dt-sn"></td>`;
           }
           return c.text ? `<td class="sf-dt-txt ${cls}" title="${esc(v)}">${esc(v)}</td>` : `<td class="sf-dt-num ${cls}">${num(v)}</td>`;
         }
@@ -236,8 +237,7 @@
       }
       // Line tracking draws this sheet in place of the one-project tracker on these two pages
       window.renderAllProjectTable = (t, box) => (TABLES[t.key] ? render({ id: t.key, ...TABLES[t.key] }, box) : false);
-      // Not while Planning is typing a short name in the sheet (short-names.js)
-      const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id] && !box.querySelector('[data-sn-input]:focus')) render({ id, ...TABLES[id] }, box); };
+      const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id]) render({ id, ...TABLES[id] }, box); };
 
       // ---- The dispatch-readiness gate is part of Dispatch now, not a step of its own ----
       const gate = $('step-panel-6'), dispatchPanel = $('step-panel-7');
@@ -287,6 +287,8 @@
       document.addEventListener('change', async e => {
         const el = e.target;
         if (!el.dataset || !el.dataset.dt) return;
+        // The short name is saved by short-names.js
+        if (el.dataset.sn !== undefined) return;
         const t = TABLES[el.dataset.dt];
         if (!t || !guard(t.roles, 'change these figures')) { refreshAll(); return; }
         const key = t.key;
