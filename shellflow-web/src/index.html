@@ -1031,8 +1031,11 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
             <div>
               <h3 class="text-sm font-bold text-slate-900">Panel Register</h3>
-              <p class="text-xs text-slate-500">Designed → Processed → Produced → Dispatched → Delivered.</p>
+              <p class="text-xs text-slate-500">Designed → Processed → Produced.</p>
             </div>
+            <!-- Parked (Aiteswar, 8 Dec 2026): adding panels by batch or by paste is not needed for now.
+                 Remove the "hidden" class on this div to bring both back; addPanelBatch() and importPanels() are kept in app.js. -->
+            <div id="pb-parked" class="hidden space-y-4">
             <div class="grid grid-cols-3 sm:grid-cols-7 gap-2 text-xs">
               <input type="text" id="pb-prefix" value="W-" aria-label="Code prefix" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
               <input type="number" id="pb-from" placeholder="From" aria-label="From number" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
@@ -1045,6 +1048,7 @@
             <div class="flex gap-2 text-xs">
               <textarea id="pb-paste" rows="2" placeholder="Paste from Planning: code, type, m², series, tower/block (one per line)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"></textarea>
               <button onclick="importPanels()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg font-semibold">Import</button>
+            </div>
             </div>
             <div id="panel-rollup" class="overflow-x-auto"></div>
             <div id="production-series" class="overflow-x-auto"></div>
