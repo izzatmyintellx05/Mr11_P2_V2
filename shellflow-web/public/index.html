@@ -2432,14 +2432,14 @@
             <h3 class="text-sm font-bold text-slate-900">Local and outstation lorries</h3>
             <p class="text-xs text-slate-500">Each lorry that went out, local or outstation. It counts as shipped at once and Site confirms when it arrives.</p>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
-            <select id="lorry-row" aria-label="MR11 row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
-            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Date the lorry went out" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <select id="lorry-kind" aria-label="Local or outstation" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Local</option><option>Outstation</option></select>
-            <input type="text" id="lorry-ref" maxlength="80" placeholder="Plate / reference" aria-label="Plate or reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="lorry-dest" maxlength="200" placeholder="Destination" aria-label="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="number" id="lorry-m2" min="0" step="0.01" placeholder="Load m²" aria-label="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <button type="button" onclick="logLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add lorry</button>
+          <div class="mf-form">
+            <label>MR11 row *<select id="lorry-row" class="mf-in"></select></label>
+            <label>Date went out *<input type="date" id="lorry-date" value="2026-11-19" class="mf-in"></label>
+            <label>Local / Outstation *<select id="lorry-kind" class="mf-in"><option>Local</option><option>Outstation</option></select></label>
+            <label>Plate / reference<input type="text" id="lorry-ref" maxlength="80" class="mf-in mf-mono"></label>
+            <label>Destination<input type="text" id="lorry-dest" maxlength="200" class="mf-in"></label>
+            <label>Load (m²) *<input type="number" id="lorry-m2" min="0" step="0.01" class="mf-in"></label>
+            <div class="mf-form-go"><button type="button" onclick="logLorry()" class="mf-btn mf-primary">Add lorry</button></div>
           </div>
           <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
