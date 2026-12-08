@@ -678,13 +678,13 @@
        Calm forms: every field on the steps has the same height, corner, label and
        spacing; fields inside tables stay compact.
        ===================================================================== */
-    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *) {
+    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *):not(.sf-lc-slot *):not(.sf-lc-count *) {
       min-height: 40px; padding: 8px 12px; border: 1px solid var(--joint); border-radius: 8px; background: var(--face); color: var(--ink); font-size: 14px; line-height: 1.4; box-shadow: 0 1px 1px rgba(28, 29, 26, 0.03);
     }
     main .step-panel textarea:not(td *) { min-height: 96px; resize: vertical; }
     main .step-panel :is(input, select, textarea):disabled { background: var(--panel); color: var(--ink-3); cursor: not-allowed; }
     main .step-panel :is(input, select, textarea)::placeholder { color: #9A9B95; }
-    main .step-panel label.block, main .step-panel .sf-collapsible label:not(:has(input[type="checkbox"])):not(:has(input[type="radio"])):not(.sf-step-label) {
+    main .step-panel label.block, main .step-panel .sf-collapsible label:not(:has(input[type="checkbox"])):not(:has(input[type="radio"])):not(.sf-step-label):not(.sf-lc-count):not(.mf-form *):not(.sf-lc-slot *) {
       font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; letter-spacing: 0;
     }
     main .step-panel .sf-collapsible .grid { row-gap: 16px; }
@@ -1067,7 +1067,7 @@
 .sf-lc-count { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 11px; font-weight: 600; color: var(--ink-3, #64748b); }
 .sf-lc-count select { height: 30px; padding: 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; background: #fff; }
 .sf-lc-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
-.sf-lc-slot { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(64px, auto); gap: 6px; align-items: center; }
+.sf-lc-slot { display: grid; grid-template-columns: max-content minmax(56px, 1fr) auto; gap: 6px; align-items: center; }
 /* A forecast month is a % of the line; its m² shows beside it */
 .sf-lc-pctin { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--ink-2, #475569); }
 .sf-lc-pctin input { width: 100%; }
@@ -1135,6 +1135,9 @@
     .mf-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; align-items: end; margin-top: 10px; padding: 10px; background: var(--panel); border: 1px solid var(--joint); border-radius: var(--radius); }
     .mf-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--ink-2); }
     .mf-form-go { display: flex; align-items: end; }
+    .mf-form .mf-in:not([type="file"]) { min-height: 40px; }
+    .mf-form .mf-in[type="file"] { min-height: 40px; padding-block: 7px; }
+    .mf-form-go .mf-btn { min-height: 40px; padding: 0 14px; font-size: 12.5px; }
     .mf-pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
     .mf-ok { background: var(--verd-tint); color: var(--verd-deep); }
     .mf-warn { background: var(--ochre-tint); color: #92400E; }
