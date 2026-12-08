@@ -996,6 +996,12 @@
     .sf-dt-in.sf-dt-day { min-width: 58px; padding: 0 6px; }
     .sf-dt-row.sf-dt-first td { border-top: 1px solid var(--joint); }
     .sf-dt-row.sf-dt-first td.sf-dt-stick { font-weight: 700; color: var(--ink); }
+    /* Planning can click a short name in its sheet to change it */
+    .sf-dt-sn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; text-decoration: underline dotted; text-decoration-color: var(--ink-3); text-underline-offset: 3px; }
+    .sf-dt-sn:hover, .sf-dt-sn:focus-visible { color: var(--accent); text-decoration-style: solid; text-decoration-color: currentColor; }
+    .sf-dt-sn-empty { font-weight: 400; font-style: italic; color: var(--ink-3); }
+    .sf-dt .sf-dt-sn-in { min-width: 0; width: 96px; height: 28px; font-weight: 700; text-transform: uppercase; background: var(--face); outline: 2px solid var(--accent); outline-offset: -2px; }
+    .sf-dt .sf-dt-sn-in::placeholder { text-transform: none; font-weight: 400; }
     .sf-dt .sf-dt-stick { min-width: 110px; }
 
     /* The project filter bar under the header is not shown; every page covers all projects */
@@ -9711,10 +9717,11 @@
       // type: show (worked out), number, date, text, select; first: only on a project's first line
       // everyLine: show the short name on every line, not only a project's first (Production asked for
       // this; Planning shows it the same way)
-      function identity(key, remarks, everyLine = false) {
+      // shortEdit: Planning can click the short name to change it right there (short-names.js)
+      function identity(key, remarks, everyLine = false, shortEdit = false) {
         const other = key === 'lineProduction' ? null : 'lineProduction';
         return [
-          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, value: r => r.shortName || '' },
+          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, shortEdit, value: r => r.shortName || '' },
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
           { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
@@ -9780,7 +9787,7 @@
         const pm = `pm${view.month.replace('-', '')}`;
         return [
           { label: 'Project No.', type: 'show', text: true, value: r => (window.mr11LineNo ? mr11LineNo(r) : r.projectNo) || '' },
-          ...identity('lineProduction', 'planRemarks', true),
+          ...identity('lineProduction', 'planRemarks', true, true),
           { f: 'designQty', label: 'Design Quantity Ordered', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
           { f: 'processedM2', label: 'Cumulative Processed (Project)', type: 'number', def: r => processedOf(r), sum: true },
           { f: pm, label: 'Current Processed (Month)', type: 'number', sum: true },
@@ -9819,6 +9826,10 @@
         if (c.type === 'show') {
           if (c.first && !first) return `<td class="${cls}"></td>`;
           const v = c.value(r);
+          if (c.shortEdit && can('PLANNING')) {
+            const pid = r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : r.key;
+            return `<td class="sf-dt-txt ${cls}"><button type="button" class="sf-dt-sn" data-sn-edit="${esc(pid)}" data-name="${esc(r.customerProject.trim())}" title="Change the short name of ${esc(r.customerProject.trim())}">${v ? esc(v) : '<span class="sf-dt-sn-empty">Set short name</span>'}</button></td>`;
+          }
           return c.text ? `<td class="sf-dt-txt ${cls}" title="${esc(v)}">${esc(v)}</td>` : `<td class="sf-dt-num ${cls}">${num(v)}</td>`;
         }
         const own = ownOf(r, t.key, c.f);
@@ -9878,7 +9889,8 @@
       }
       // Line tracking draws this sheet in place of the one-project tracker on these two pages
       window.renderAllProjectTable = (t, box) => (TABLES[t.key] ? render({ id: t.key, ...TABLES[t.key] }, box) : false);
-      const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id]) render({ id, ...TABLES[id] }, box); };
+      // Not while Planning is typing a short name in the sheet (short-names.js)
+      const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id] && !box.querySelector('[data-sn-input]:focus')) render({ id, ...TABLES[id] }, box); };
 
       // ---- The dispatch-readiness gate is part of Dispatch now, not a step of its own ----
       const gate = $('step-panel-6'), dispatchPanel = $('step-panel-7');
@@ -11164,8 +11176,46 @@
         const ok = window.setProjectShortName(el.dataset.mfShort, el.value, el.dataset.name);
         if (!ok) el.value = /^PL-/.test(el.dataset.mfShort) ? String(((appState.planningProjects || []).find(p => p.id === el.dataset.mfShort) || {}).shortName || '') : current(el.dataset.mfShort);
       });
+      // The Planning table: click a short name to change it in place. Enter or leaving the field
+      // saves it, Escape puts it back.
+      document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-sn-edit]');
+        if (!b || !can('PLANNING')) return;
+        const id = b.dataset.snEdit;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 5;
+        input.value = current(id);
+        input.placeholder = 'Not set';
+        input.className = 'sf-dt-in sf-dt-sn-in';
+        input.dataset.snInput = id;
+        input.dataset.name = b.dataset.name || '';
+        input.setAttribute('aria-label', `Short name of ${b.dataset.name || id}`);
+        b.replaceWith(input);
+        input.focus();
+        input.select();
+      });
+      function finish(el, save) {
+        if (!el.isConnected || el.dataset.snInput === undefined) return;
+        const id = el.dataset.snInput;
+        delete el.dataset.snInput;
+        if (save) window.setProjectShortName(id, el.value, el.dataset.name);
+        // Draw the sheet again: the new name, or the old one back
+        refreshAll();
+      }
+      document.addEventListener('keydown', e => {
+        const el = e.target;
+        if (!el.dataset || el.dataset.snInput === undefined) return;
+        if (e.key === 'Enter') { e.preventDefault(); finish(el, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(el, false); }
+      });
+      document.addEventListener('focusout', e => {
+        const el = e.target;
+        if (el.dataset && el.dataset.snInput !== undefined) finish(el, true);
+      });
       document.addEventListener('input', e => {
         const el = e.target;
+        if (el.dataset && el.dataset.snInput !== undefined) { const v = clean(el.value); if (v !== el.value) el.value = v; return; }
         if (!el.dataset || el.dataset.mfShort === undefined) return;
         const v = clean(el.value);
         if (v !== el.value) el.value = v;

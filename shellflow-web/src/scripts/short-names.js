@@ -100,8 +100,46 @@
         const ok = window.setProjectShortName(el.dataset.mfShort, el.value, el.dataset.name);
         if (!ok) el.value = /^PL-/.test(el.dataset.mfShort) ? String(((appState.planningProjects || []).find(p => p.id === el.dataset.mfShort) || {}).shortName || '') : current(el.dataset.mfShort);
       });
+      // The Planning table: click a short name to change it in place. Enter or leaving the field
+      // saves it, Escape puts it back.
+      document.addEventListener('click', e => {
+        const b = e.target.closest && e.target.closest('[data-sn-edit]');
+        if (!b || !can('PLANNING')) return;
+        const id = b.dataset.snEdit;
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.maxLength = 5;
+        input.value = current(id);
+        input.placeholder = 'Not set';
+        input.className = 'sf-dt-in sf-dt-sn-in';
+        input.dataset.snInput = id;
+        input.dataset.name = b.dataset.name || '';
+        input.setAttribute('aria-label', `Short name of ${b.dataset.name || id}`);
+        b.replaceWith(input);
+        input.focus();
+        input.select();
+      });
+      function finish(el, save) {
+        if (!el.isConnected || el.dataset.snInput === undefined) return;
+        const id = el.dataset.snInput;
+        delete el.dataset.snInput;
+        if (save) window.setProjectShortName(id, el.value, el.dataset.name);
+        // Draw the sheet again: the new name, or the old one back
+        refreshAll();
+      }
+      document.addEventListener('keydown', e => {
+        const el = e.target;
+        if (!el.dataset || el.dataset.snInput === undefined) return;
+        if (e.key === 'Enter') { e.preventDefault(); finish(el, true); }
+        else if (e.key === 'Escape') { e.preventDefault(); finish(el, false); }
+      });
+      document.addEventListener('focusout', e => {
+        const el = e.target;
+        if (el.dataset && el.dataset.snInput !== undefined) finish(el, true);
+      });
       document.addEventListener('input', e => {
         const el = e.target;
+        if (el.dataset && el.dataset.snInput !== undefined) { const v = clean(el.value); if (v !== el.value) el.value = v; return; }
         if (!el.dataset || el.dataset.mfShort === undefined) return;
         const v = clean(el.value);
         if (v !== el.value) el.value = v;

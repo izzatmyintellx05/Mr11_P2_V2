@@ -64,10 +64,11 @@
       // type: show (worked out), number, date, text, select; first: only on a project's first line
       // everyLine: show the short name on every line, not only a project's first (Production asked for
       // this; Planning shows it the same way)
-      function identity(key, remarks, everyLine = false) {
+      // shortEdit: Planning can click the short name to change it right there (short-names.js)
+      function identity(key, remarks, everyLine = false, shortEdit = false) {
         const other = key === 'lineProduction' ? null : 'lineProduction';
         return [
-          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, value: r => r.shortName || '' },
+          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, shortEdit, value: r => r.shortName || '' },
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
           { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
@@ -133,7 +134,7 @@
         const pm = `pm${view.month.replace('-', '')}`;
         return [
           { label: 'Project No.', type: 'show', text: true, value: r => (window.mr11LineNo ? mr11LineNo(r) : r.projectNo) || '' },
-          ...identity('lineProduction', 'planRemarks', true),
+          ...identity('lineProduction', 'planRemarks', true, true),
           { f: 'designQty', label: 'Design Quantity Ordered', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
           { f: 'processedM2', label: 'Cumulative Processed (Project)', type: 'number', def: r => processedOf(r), sum: true },
           { f: pm, label: 'Current Processed (Month)', type: 'number', sum: true },
@@ -172,6 +173,10 @@
         if (c.type === 'show') {
           if (c.first && !first) return `<td class="${cls}"></td>`;
           const v = c.value(r);
+          if (c.shortEdit && can('PLANNING')) {
+            const pid = r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : r.key;
+            return `<td class="sf-dt-txt ${cls}"><button type="button" class="sf-dt-sn" data-sn-edit="${esc(pid)}" data-name="${esc(r.customerProject.trim())}" title="Change the short name of ${esc(r.customerProject.trim())}">${v ? esc(v) : '<span class="sf-dt-sn-empty">Set short name</span>'}</button></td>`;
+          }
           return c.text ? `<td class="sf-dt-txt ${cls}" title="${esc(v)}">${esc(v)}</td>` : `<td class="sf-dt-num ${cls}">${num(v)}</td>`;
         }
         const own = ownOf(r, t.key, c.f);
@@ -231,7 +236,8 @@
       }
       // Line tracking draws this sheet in place of the one-project tracker on these two pages
       window.renderAllProjectTable = (t, box) => (TABLES[t.key] ? render({ id: t.key, ...TABLES[t.key] }, box) : false);
-      const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id]) render({ id, ...TABLES[id] }, box); };
+      // Not while Planning is typing a short name in the sheet (short-names.js)
+      const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id] && !box.querySelector('[data-sn-input]:focus')) render({ id, ...TABLES[id] }, box); };
 
       // ---- The dispatch-readiness gate is part of Dispatch now, not a step of its own ----
       const gate = $('step-panel-6'), dispatchPanel = $('step-panel-7');
