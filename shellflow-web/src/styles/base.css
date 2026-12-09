@@ -1182,3 +1182,6 @@
     .sf-vc-note { display: block; font-size: 10px; color: #b45309; }
     .sf-vc-err { color: #be123c; font-weight: 600; }
     .sf-vc-link { font-weight: 700; text-decoration: underline; color: inherit; }
+    /* The Viacron upload button: the same black as the form buttons (.mf-primary), so it stands out */
+    .sf-btn.sf-btn-sm.sf-btn-steel { background: var(--steel); border-color: var(--steel); color: var(--steel-ink); font-weight: 700; }
+    .sf-btn.sf-btn-sm.sf-btn-steel:hover { background: var(--steel-raised); border-color: var(--steel-raised); }

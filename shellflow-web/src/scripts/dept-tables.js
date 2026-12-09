@@ -312,7 +312,7 @@
         shown: r => typeof window.mfReleased !== 'function' || window.mfReleased(r),
         setDay: (r, f, value) => save(r.isLive ? 'LIVE' : r.key, 'lineProduction', lineIdOf(r), figurePatch(r, 'lineProduction', f, value), true),
         // The upload button sits in the Production sheet's header
-        button: () => (can('PRODUCTION') ? '<button type="button" class="sf-btn sf-btn-sm" data-viacron-upload>Upload Viacron file</button>' : '')
+        button: () => (can('PRODUCTION') ? '<button type="button" class="sf-btn sf-btn-sm sf-btn-steel" data-viacron-upload>Upload Viacron file</button>' : '')
       };
       document.addEventListener('change', async e => {
         const el = e.target;
