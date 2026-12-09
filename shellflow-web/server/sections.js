@@ -38,6 +38,8 @@ const SECTION_WRITERS = {
   // Planning's own records across projects: Planning-only projects (Master Schedule only), which
   // projects are released to Production, which are past, and which Finance POs Planning has checked
   planning: ['PLANNING'],
+  // Each project's short name, across every project. Planning sets it; BD may still change it
+  shortNames: ['BD', 'PLANNING'],
   // Each department's documents for a project (the files themselves are kept apart, see /api/files);
   // who may add or remove each entry is checked in checkRoleRules
   attachments: ANYONE,
@@ -263,6 +265,14 @@ const VALIDATORS = {
         && (p.months === undefined || (Array.isArray(p.months) && p.months.length <= 12 && p.months.every(m => m && /^\d{4}-(0[1-9]|1[0-2])$/.test(String(m.month)) && isNum(m.m2) && m.m2 >= 0 && m.m2 <= 10000000)));
       if (!ok) fail('A Planning project is not valid');
     });
+  },
+  shortNames(d) {
+    const m = d.shortNames;
+    if (m === undefined) return;
+    if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).length > 2000
+      || !Object.entries(m).every(([k, v]) => k.length <= 90 && /^[A-Za-z0-9:~-]+$/.test(k) && typeof v === 'string' && /^[A-Z0-9]{0,5}$/.test(v))) fail('Short names must be up to 5 letters or numbers');
+    const used = Object.values(m).filter(Boolean);
+    if (new Set(used).size !== used.length) fail('Two projects cannot have the same short name');
   },
   containers(d) {
     const items = list(d, 'containers');

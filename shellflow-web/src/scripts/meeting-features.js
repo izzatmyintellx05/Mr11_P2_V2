@@ -78,6 +78,9 @@
         [9, 4, 5, 7].forEach(t => put(`step-panel-${t}`, `<div class="mf-viewbar" data-mf-viewbar></div>`, 'afterbegin'));
       }
 
+      // Attachment cards that were not requested, kept in the code but not shown (see mount)
+      var PARKED_ATTACH = { PLANNING: true };
+
       // =====================================================================
       // Ongoing and past projects, and Planning's release to Production
       // =====================================================================
@@ -119,11 +122,15 @@
         const edit = may('PLANNING');
         const rows = (typeof mr11RowsKeepLive === 'function' ? mr11RowsKeepLive() : allMr11Rows()).filter(r => r.isLive || r._otherProject);
         const own = appState.planningProjects.map(p => ({ key: p.id, customerProject: p.name, shortName: p.shortName, status: 'Planning only', _planning: true }));
-        b.innerHTML = tbl(['Project', 'Status', 'Production', 'Ongoing / past', ''], [...rows, ...own].map(r => {
+        b.innerHTML = tbl(['Project', 'Short name', 'Status', 'Production', 'Ongoing / past', ''], [...rows, ...own].map(r => {
           const id = idOf(r);
           const rel = r._planning ? null : released(r);
           const past = isPast(r);
-          return `<tr><td><strong>${esc(r.customerProject)}</strong>${r.shortName ? ` <span class="mf-muted">${esc(r.shortName)}</span>` : ''}${r.isLive ? ' <span class="mf-muted">(open)</span>' : ''}</td>
+          // Planning sets the short name here (BD may still change it on the BD page)
+          const short = edit ? `<input data-mf-short="${esc(id)}" data-name="${esc(r.customerProject)}" value="${esc(r.shortName || '')}" maxlength="5" placeholder="Not set" aria-label="Short name of ${esc(r.customerProject)}" class="${inp} mf-mono" style="width:90px">`
+            : (r.shortName ? esc(r.shortName) : '<span class="mf-muted">Not set</span>');
+          return `<tr><td><strong>${esc(r.customerProject)}</strong>${r.isLive ? ' <span class="mf-muted">(open)</span>' : ''}</td>
+            <td>${short}</td>
             <td>${esc(r.status || '')}</td>
             <td>${rel === null ? '<span class="mf-muted">Not in Production</span>' : rel ? pill('Released', 'ok') : pill('Waiting for Planning', 'warn')}</td>
             <td>${past ? pill('Past', 'muted') : pill('Ongoing', 'info')}</td>
@@ -172,7 +179,7 @@
         const form = !edit ? readOnlyNote('Planning') : `<form class="mf-form" data-mf-form="plan-add">
             <label>Project name *<input name="name" required maxlength="160" class="${inp}"></label>
             <label>Customer<input name="customer" maxlength="160" class="${inp}"></label>
-            <label>Short name<input name="shortName" maxlength="20" class="${inp}"></label>
+            <label>Short name<input name="shortName" maxlength="5" pattern="[A-Za-z0-9]{1,5}" title="Up to 5 letters or numbers" class="${inp} mf-mono"></label>
             <label>Country<input name="country" maxlength="60" class="${inp}"></label>
             <label>PIC<input name="pic" maxlength="120" class="${inp}"></label>
             <label>Formwork type<select name="formwork" class="${inp}">${fw.map(f => `<option>${esc(f)}</option>`).join('')}</select></label>
@@ -562,7 +569,7 @@
         } catch (err) { console.error('[meeting-features]', err); }
       }
       // A form inside a card should not lose what someone is typing when another change redraws it
-      const typingInside = () => { const a = document.activeElement; return a && a.closest && a.closest('.mf-form') && a.value; };
+      const typingInside = () => { const a = document.activeElement; return a && a.closest && (a.closest('.mf-form') || (a.dataset && a.dataset.mfShort !== undefined)) && a.value; };
       window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!typingInside()) draw(); return out; })(window.refreshAll);
       window.switchTab = (orig => function () { const out = orig.apply(this, arguments); draw(); return out; })(window.switchTab);
 
@@ -715,8 +722,12 @@
             if (!guard(['PLANNING'], 'create Planning projects')) return;
             const next = appState.planningProjects.reduce((a, p) => Math.max(a, Number(String(p.id).replace('PL-', '')) || 0), 0) + 1;
             const months = MONTH_KEYS.filter(k => f[`m_${k}`]).map(k => ({ month: k, m2: num(f[`m_${k}`].value) || 0 })).filter(m => m.m2 > 0);
+            const short = val('shortName').toUpperCase();
+            if (!/^[A-Z0-9]{0,5}$/.test(short)) { notify('A short name is up to 5 letters or numbers.', 'error'); return; }
+            const usedBy = window.sfShortNameTaken ? sfShortNameTaken(short, null) : null;
+            if (usedBy) { notify(`Short name ${short} is already used by ${usedBy}.`, 'error'); return; }
             return change(`Planning created the project ${val('name')}`, () => {
-              appState.planningProjects = [...appState.planningProjects, { id: `PL-${next}`, name: val('name').slice(0, 160), customer: val('customer').slice(0, 160), shortName: val('shortName').slice(0, 20), country: val('country').slice(0, 60), pic: val('pic').slice(0, 120), formwork: val('formwork').slice(0, 80), product: val('product').slice(0, 80), m2: num(val('m2')) || 0, months, remarks: '' }];
+              appState.planningProjects = [...appState.planningProjects, { id: `PL-${next}`, name: val('name').slice(0, 160), customer: val('customer').slice(0, 160), shortName: short, country: val('country').slice(0, 60), pic: val('pic').slice(0, 120), formwork: val('formwork').slice(0, 80), product: val('product').slice(0, 80), m2: num(val('m2')) || 0, months, remarks: '' }];
             });
           }
         }

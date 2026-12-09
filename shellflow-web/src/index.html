@@ -1029,10 +1029,16 @@
     <!-- ========================================================================= -->
     <section id="step-panel-5" class="step-panel space-y-6 hidden">
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Panel Register</h3>
-              <p class="text-xs text-slate-500">Designed → Processed → Produced → Dispatched → Delivered.</p>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Panel Register</h3>
+                <p class="text-xs text-slate-500">Designed → Processed → Produced.</p>
+              </div>
+              <span class="mf-new">New</span>
             </div>
+            <!-- Parked (Aiteswar, 8 Dec 2026): adding panels by batch or by paste is not needed for now.
+                 Remove the "hidden" class on this div to bring both back; addPanelBatch() and importPanels() are kept in app.js. -->
+            <div id="pb-parked" class="hidden space-y-4">
             <div class="grid grid-cols-3 sm:grid-cols-7 gap-2 text-xs">
               <input type="text" id="pb-prefix" value="W-" aria-label="Code prefix" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
               <input type="number" id="pb-from" placeholder="From" aria-label="From number" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
@@ -1045,6 +1051,7 @@
             <div class="flex gap-2 text-xs">
               <textarea id="pb-paste" rows="2" placeholder="Paste from Planning: code, type, m², series, tower/block (one per line)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"></textarea>
               <button onclick="importPanels()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg font-semibold">Import</button>
+            </div>
             </div>
             <div id="panel-rollup" class="overflow-x-auto"></div>
             <div id="production-series" class="overflow-x-auto"></div>
@@ -1207,14 +1214,14 @@
             <h3 class="text-sm font-bold text-slate-900">Local and outstation lorries</h3>
             <p class="text-xs text-slate-500">Each lorry that went out, local or outstation. It counts as shipped at once and Site confirms when it arrives.</p>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
-            <select id="lorry-row" aria-label="MR11 row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
-            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Date the lorry went out" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <select id="lorry-kind" aria-label="Local or outstation" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Local</option><option>Outstation</option></select>
-            <input type="text" id="lorry-ref" maxlength="80" placeholder="Plate / reference" aria-label="Plate or reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="lorry-dest" maxlength="200" placeholder="Destination" aria-label="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="number" id="lorry-m2" min="0" step="0.01" placeholder="Load m²" aria-label="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <button type="button" onclick="logLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add lorry</button>
+          <div class="mf-form">
+            <label>MR11 row *<select id="lorry-row" class="mf-in"></select></label>
+            <label>Date went out *<input type="date" id="lorry-date" value="2026-11-19" class="mf-in"></label>
+            <label>Local / Outstation *<select id="lorry-kind" class="mf-in"><option>Local</option><option>Outstation</option></select></label>
+            <label>Plate / reference<input type="text" id="lorry-ref" maxlength="80" class="mf-in mf-mono"></label>
+            <label>Destination<input type="text" id="lorry-dest" maxlength="200" class="mf-in"></label>
+            <label>Load (m²) *<input type="number" id="lorry-m2" min="0" step="0.01" class="mf-in"></label>
+            <div class="mf-form-go"><button type="button" onclick="logLorry()" class="mf-btn mf-primary">Add lorry</button></div>
           </div>
           <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
@@ -1960,6 +1967,7 @@
   <script><!--@include scripts/lost-projects.js--></script>
   <script><!--@include scripts/meeting-features.js--></script>
   <script><!--@include scripts/dispatch-logs.js--></script>
+  <script><!--@include scripts/short-names.js--></script>
 
 <!--@if hosted--><script src="/hosted.js"></script>
 <!--@endif--></body></html>

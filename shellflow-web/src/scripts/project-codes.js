@@ -4,8 +4,8 @@
     //   26 = year, 1 = country (0 Malaysia, 1 India, ...), 11 = the 11th project that year, 0 = stream
     // The project itself ends in 0. Streams are chosen on the MR11 lines, and each line ends
     // in its own stream (261111 for Stream 1, 261112 for Stream 2, ...).
-    // The short name is up to 5 letters and numbers taken from the project name (Skyline Tower
-    // Phase 2 = ST2). Both are unique across every project.
+    // The project number is unique across every project. The short name (up to 5 letters and
+    // numbers) is no longer made here: Planning sets it, see short-names.js.
     // =========================================================================
     (function () {
       const COUNTRY_DIGITS = [
@@ -19,7 +19,6 @@
 
       // Every other project (and sample row) the site knows about
       const otherRows = () => (typeof allMr11Rows === 'function' ? allMr11Rows() : []).filter(r => !r.isLive && !r.deleted);
-      const takenShort = () => new Set(otherRows().map(r => String(r.shortName || '').trim().toUpperCase()).filter(Boolean));
       // Year + project number (digits 1-2 and 4-5) is what makes a project unique; the country digit is a label
       const takenNumbers = () => new Set(otherRows().map(r => String(r.projectNo || '')).filter(isCode).map(no => no.slice(0, 2) + no.slice(3, 5)));
 
@@ -40,49 +39,20 @@
         return `${year}${countryDigit(appState.countryName)}${String(Math.min(nn, 99)).padStart(2, '0')}0`;
       }
 
-      const SKIP = new Set(['the', 'of', 'and', 'phase', 'project', 'sdn', 'bhd', 'pvt', 'ltd', 'at', 'in', 'for', 'by']);
-      function makeShortName(name) {
-        const words = String(name || '').split(/[^A-Za-z0-9]+/).filter(Boolean);
-        const letters = words.filter(w => /^[A-Za-z]/.test(w) && !SKIP.has(w.toLowerCase()));
-        const numbers = words.filter(w => /^\d+$/.test(w)).join('');
-        let base = letters.map(w => w[0]).join('');
-        if (base.length < 2 && letters[0]) base = letters[0].slice(0, 3);
-        base = (base + numbers).toUpperCase().slice(0, 5) || 'PRJ';
-        return uniqueShort(base);
-      }
-      function uniqueShort(base) {
-        const used = takenShort();
-        if (!used.has(base)) return base;
-        for (let i = 2; i < 1000; i++) {
-          const tail = String(i);
-          const next = base.slice(0, 5 - tail.length) + tail;
-          if (!used.has(next)) return next;
-        }
-        return base;
-      }
-
       const field = id => document.getElementById(id);
-      let lastAutoShort = null;
-      // Fill in both on the BD page: the number always follows the rules; the short name is
-      // made from the project name until BD types their own
+      // Fill in the project number on the BD page: it always follows the rules
       function fillCodes() {
         if (!appState.ready || !(can('BD'))) return false;
-        const no = field('bd-project-no'), short = field('bd-short-name');
-        if (!no || !short) return false;
-        let changed = false;
+        const no = field('bd-project-no');
+        if (!no) return false;
         const nextNo = makeProjectNo(no.value.trim());
-        if (no.value !== nextNo) { no.value = nextNo; changed = true; }
-        const cur = short.value.trim().toUpperCase();
-        const auto = makeShortName(field('bd-project-name')?.value);
-        if (!cur || cur === lastAutoShort || takenShort().has(cur)) {
-          if (cur && takenShort().has(cur) && cur !== lastAutoShort) notify(`Short name ${cur} is already used by another project, so it was changed to ${auto}.`, 'error');
-          if (short.value !== auto) { short.value = auto; changed = true; }
-          lastAutoShort = auto;
-        }
-        return changed;
+        if (no.value === nextNo) return false;
+        no.value = nextNo;
+        return true;
       }
 
       // The fields themselves: Project No. is made for you; the short name takes 5 letters or numbers
+      // (its label, saving and duplicate check are in short-names.js)
       const no = field('bd-project-no'), short = field('bd-short-name');
       if (no) {
         no.readOnly = true;
@@ -94,20 +64,9 @@
       if (short) {
         short.maxLength = 5;
         short.setAttribute('pattern', '[A-Za-z0-9]{1,5}');
-        const label = short.closest('div')?.querySelector('label');
-        if (label) label.textContent = 'Short name (up to 5 letters or numbers)';
         short.addEventListener('input', () => {
           const clean = short.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
           if (clean !== short.value) short.value = clean;
-        });
-        short.addEventListener('change', () => {
-          const v = short.value.trim().toUpperCase();
-          if (v && takenShort().has(v)) {
-            const free = uniqueShort(v);
-            notify(`Short name ${v} is already used by another project. ${free} is free.`, 'error');
-            short.value = free;
-            propagateBDData();
-          }
         });
       }
 

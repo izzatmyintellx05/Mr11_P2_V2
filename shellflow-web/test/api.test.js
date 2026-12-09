@@ -639,3 +639,20 @@ test('Finance update: POs link to shipments in any mix, and a PO document names 
   const bad = await finance.call('PUT', '/api/state', { changes: { 'attachments@P7': { baseVersion: 1, data: { attachFiles: [{ ...file, po: 'bad key!' }] } } } });
   assert.ok((bad.data.invalid || []).length);
 });
+
+test('Short names: Planning sets them and BD may change them, up to 5 letters or numbers and never twice', async () => {
+  const planning = await signedInUser('planning.sn@example.com', ['PLANNING']);
+  const bd = await signedInUser('bd.sn@example.com', ['BD']);
+  const production = await signedInUser('production.sn@example.com', ['PRODUCTION']);
+  const put = (who, version, shortNames) => who.call('PUT', '/api/state', { changes: { shortNames: { baseVersion: version, data: { shortNames } } } });
+  assert.deepStrictEqual((await production.call('PUT', '/api/state', { changes: { shortNames: { baseVersion: 0, data: { shortNames: { P1: 'ST2' } } } } })).data.denied, ['shortNames']);
+  assert.deepStrictEqual((await put(planning, 0, { P1: 'ST2' })).data.saved, ['shortNames']);
+  assert.deepStrictEqual((await put(bd, 1, { P1: 'STP2' })).data.saved, ['shortNames']);
+  for (const bad of [{ P1: 'TOOLONG' }, { P1: 'st2' }, { P1: 'A B' }, { P1: 'AB', P2: 'AB' }, { 'bad key!': 'AB' }]) {
+    assert.ok(((await put(planning, 2, bad)).data.invalid || []).length, JSON.stringify(bad));
+  }
+  // Blank is allowed (not set yet), also for more than one project
+  assert.deepStrictEqual((await put(planning, 2, { P1: 'STP2', P2: '', P3: '' })).data.saved, ['shortNames']);
+  const state = await bd.call('GET', '/api/state');
+  assert.strictEqual(state.data.sections.shortNames.data.shortNames.P1, 'STP2');
+});

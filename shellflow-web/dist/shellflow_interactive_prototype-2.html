@@ -753,13 +753,13 @@
        Calm forms: every field on the steps has the same height, corner, label and
        spacing; fields inside tables stay compact.
        ===================================================================== */
-    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *) {
+    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *):not(.sf-lc-slot *):not(.sf-lc-count *) {
       min-height: 40px; padding: 8px 12px; border: 1px solid var(--joint); border-radius: 8px; background: var(--face); color: var(--ink); font-size: 14px; line-height: 1.4; box-shadow: 0 1px 1px rgba(28, 29, 26, 0.03);
     }
     main .step-panel textarea:not(td *) { min-height: 96px; resize: vertical; }
     main .step-panel :is(input, select, textarea):disabled { background: var(--panel); color: var(--ink-3); cursor: not-allowed; }
     main .step-panel :is(input, select, textarea)::placeholder { color: #9A9B95; }
-    main .step-panel label.block, main .step-panel .sf-collapsible label:not(:has(input[type="checkbox"])):not(:has(input[type="radio"])):not(.sf-step-label) {
+    main .step-panel label.block, main .step-panel .sf-collapsible label:not(:has(input[type="checkbox"])):not(:has(input[type="radio"])):not(.sf-step-label):not(.sf-lc-count):not(.mf-form *):not(.sf-lc-slot *) {
       font-size: 12.5px; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; letter-spacing: 0;
     }
     main .step-panel .sf-collapsible .grid { row-gap: 16px; }
@@ -995,6 +995,10 @@
     .sf-dt-in.sf-dt-day { min-width: 58px; padding: 0 6px; }
     .sf-dt-row.sf-dt-first td { border-top: 1px solid var(--joint); }
     .sf-dt-row.sf-dt-first td.sf-dt-stick { font-weight: 700; color: var(--ink); }
+    /* Planning's short name cell is a normal sheet input; the first line stays bold */
+    .sf-dt td.sf-dt-snc { padding: 0; }
+    .sf-dt .sf-dt-sn { min-width: 0; font-weight: inherit; text-transform: uppercase; }
+    .sf-dt .sf-dt-sn::placeholder { text-transform: none; font-weight: 400; }
     .sf-dt .sf-dt-stick { min-width: 110px; }
 
     /* The project filter bar under the header is not shown; every page covers all projects */
@@ -1142,7 +1146,7 @@
 .sf-lc-count { display: inline-flex; align-items: center; gap: 6px; margin-right: auto; font-size: 11px; font-weight: 600; color: var(--ink-3, #64748b); }
 .sf-lc-count select { height: 30px; padding: 0 6px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 12px; background: #fff; }
 .sf-lc-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px 12px; }
-.sf-lc-slot { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(64px, auto); gap: 6px; align-items: center; }
+.sf-lc-slot { display: grid; grid-template-columns: max-content minmax(56px, 1fr) auto; gap: 6px; align-items: center; }
 /* A forecast month is a % of the line; its m² shows beside it */
 .sf-lc-pctin { display: flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; color: var(--ink-2, #475569); }
 .sf-lc-pctin input { width: 100%; }
@@ -1210,6 +1214,9 @@
     .mf-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; align-items: end; margin-top: 10px; padding: 10px; background: var(--panel); border: 1px solid var(--joint); border-radius: var(--radius); }
     .mf-form label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; color: var(--ink-2); }
     .mf-form-go { display: flex; align-items: end; }
+    .mf-form .mf-in:not([type="file"]) { min-height: 40px; }
+    .mf-form .mf-in[type="file"] { min-height: 40px; padding-block: 7px; }
+    .mf-form-go .mf-btn { min-height: 40px; padding: 0 14px; font-size: 12.5px; }
     .mf-pill { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
     .mf-ok { background: var(--verd-tint); color: var(--verd-deep); }
     .mf-warn { background: var(--ochre-tint); color: #92400E; }
@@ -2259,10 +2266,16 @@
     <!-- ========================================================================= -->
     <section id="step-panel-5" class="step-panel space-y-6 hidden">
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Panel Register</h3>
-              <p class="text-xs text-slate-500">Designed → Processed → Produced → Dispatched → Delivered.</p>
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Panel Register</h3>
+                <p class="text-xs text-slate-500">Designed → Processed → Produced.</p>
+              </div>
+              <span class="mf-new">New</span>
             </div>
+            <!-- Parked (Aiteswar, 8 Dec 2026): adding panels by batch or by paste is not needed for now.
+                 Remove the "hidden" class on this div to bring both back; addPanelBatch() and importPanels() are kept in app.js. -->
+            <div id="pb-parked" class="hidden space-y-4">
             <div class="grid grid-cols-3 sm:grid-cols-7 gap-2 text-xs">
               <input type="text" id="pb-prefix" value="W-" aria-label="Code prefix" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
               <input type="number" id="pb-from" placeholder="From" aria-label="From number" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
@@ -2275,6 +2288,7 @@
             <div class="flex gap-2 text-xs">
               <textarea id="pb-paste" rows="2" placeholder="Paste from Planning: code, type, m², series, tower/block (one per line)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"></textarea>
               <button onclick="importPanels()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg font-semibold">Import</button>
+            </div>
             </div>
             <div id="panel-rollup" class="overflow-x-auto"></div>
             <div id="production-series" class="overflow-x-auto"></div>
@@ -2437,14 +2451,14 @@
             <h3 class="text-sm font-bold text-slate-900">Local and outstation lorries</h3>
             <p class="text-xs text-slate-500">Each lorry that went out, local or outstation. It counts as shipped at once and Site confirms when it arrives.</p>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-7 gap-2 text-xs">
-            <select id="lorry-row" aria-label="MR11 row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
-            <input type="date" id="lorry-date" value="2026-11-19" aria-label="Date the lorry went out" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <select id="lorry-kind" aria-label="Local or outstation" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Local</option><option>Outstation</option></select>
-            <input type="text" id="lorry-ref" maxlength="80" placeholder="Plate / reference" aria-label="Plate or reference" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="lorry-dest" maxlength="200" placeholder="Destination" aria-label="Destination" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="number" id="lorry-m2" min="0" step="0.01" placeholder="Load m²" aria-label="Load m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <button type="button" onclick="logLorry()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add lorry</button>
+          <div class="mf-form">
+            <label>MR11 row *<select id="lorry-row" class="mf-in"></select></label>
+            <label>Date went out *<input type="date" id="lorry-date" value="2026-11-19" class="mf-in"></label>
+            <label>Local / Outstation *<select id="lorry-kind" class="mf-in"><option>Local</option><option>Outstation</option></select></label>
+            <label>Plate / reference<input type="text" id="lorry-ref" maxlength="80" class="mf-in mf-mono"></label>
+            <label>Destination<input type="text" id="lorry-dest" maxlength="200" class="mf-in"></label>
+            <label>Load (m²) *<input type="number" id="lorry-m2" min="0" step="0.01" class="mf-in"></label>
+            <div class="mf-form-go"><button type="button" onclick="logLorry()" class="mf-btn mf-primary">Add lorry</button></div>
           </div>
           <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
@@ -4311,7 +4325,7 @@
       const codes = expandCodes(codesText);
       if (!codes.length) { notify('Enter at least one panel code.', 'error'); return false; }
       const unknown = codes.filter(c => !appState.panels.some(p => p.code === c));
-      if (unknown.length) { notify(`Refused: unknown panel code(s) ${unknown.join(', ')}. Add them to the Panel Register first.`, 'error'); return false; }
+      if (unknown.length) { notify(`Refused: unknown panel code(s) ${unknown.join(', ')}. They are not in the Panel Register.`, 'error'); return false; }
       if (appState.rules.evidenceRequiredFor.includes(stage) && !evidence.trim()) { notify(`No evidence, no change: ${stage} updates need a source.`, 'error'); return false; }
       const panels = appState.panels.filter(p => codes.includes(p.code));
       const behind = panels.filter(p => PANEL_STAGES.indexOf(p.stage) >= PANEL_STAGES.indexOf(stage));
@@ -4363,12 +4377,14 @@
       refreshAll();
     }
     function renderPanels() {
+      // Planning's register shows the stages up to Produced only (Aiteswar, 8 Dec 2026)
+      const stages = PANEL_STAGES.slice(0, PANEL_STAGES.indexOf('PRODUCED') + 1);
       const blocks = [...new Set(appState.panels.map(p => p.block))];
-      const rows = blocks.map(b => [esc(b), ...PANEL_STAGES.map(s => {
+      const rows = blocks.map(b => [esc(b), ...stages.map(s => {
         const m2 = appState.panels.filter(p => p.block === b && p.stage === s).reduce((a, p) => a + p.m2, 0);
         return `<span class="font-mono ${m2 ? 'font-bold' : 'text-slate-300'}">${fmtNum(m2, 1)}</span>`;
-      }), `<span class="font-mono font-bold">${fmtNum(appState.panels.filter(p => p.block === b).reduce((a, p) => a + p.m2, 0), 1)}</span>`]);
-      $('panel-rollup').innerHTML = table(['Tower / Block (m²)', ...PANEL_STAGES, 'Total'], rows);
+      })]);
+      $('panel-rollup').innerHTML = table(['Tower / Block (m²)', ...stages], rows);
       $('prod-log-list').innerHTML = appState.panelLog.slice(0, 5).map(l => `<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"><div><span class="font-mono font-bold text-slate-900">${esc(l.codes)}</span><span class="text-slate-500 ml-2">• ${fmtNum(l.m2, 1)} m² • ${esc(l.stage)} • ${esc(l.date)}</span></div>${pill(l.source, 'sky')}</div>`).join('');
       $('planning-table').innerHTML = table(['Series', 'Building', 'Area m²', 'Processed m²', 'Date', 'Pack', 'Stock', 'Order Status', 'Reason'],
         appState.planningSeries.map(s => [esc(s.series), esc(s.building), fmtNum(s.area), fmtNum(s.processed), esc(s.date), esc(s.pack), esc(s.stock), esc(s.status), esc(s.reason)]));
@@ -9379,7 +9395,7 @@
           return `<li role="option" aria-selected="${on}" aria-disabled="${off}" data-code="${esc(p.code)}" class="${on ? 'is-on' : ''} ${off ? 'is-off' : ''}">
             <span class="sf-picker-check" aria-hidden="true">${on ? '✓' : ''}</span><strong>${esc(p.code)}</strong>
             <span>${esc(p.block || '')}</span><span>${fmtNum(p.m2)} m²</span><span class="sf-picker-stage">${off ? `already ${esc(p.stage)}` : esc(p.stage)}</span></li>`;
-        }).join('') || '<li class="is-empty">No panel matches. Add it to the Panel Register first.</li>';
+        }).join('') || '<li class="is-empty">No panel in the Panel Register matches.</li>';
       }
       const open = () => { menu.hidden = false; control.setAttribute('aria-expanded', 'true'); drawList(); };
       const close = () => { menu.hidden = true; control.setAttribute('aria-expanded', 'false'); };
@@ -9627,8 +9643,8 @@
     //   26 = year, 1 = country (0 Malaysia, 1 India, ...), 11 = the 11th project that year, 0 = stream
     // The project itself ends in 0. Streams are chosen on the MR11 lines, and each line ends
     // in its own stream (261111 for Stream 1, 261112 for Stream 2, ...).
-    // The short name is up to 5 letters and numbers taken from the project name (Skyline Tower
-    // Phase 2 = ST2). Both are unique across every project.
+    // The project number is unique across every project. The short name (up to 5 letters and
+    // numbers) is no longer made here: Planning sets it, see short-names.js.
     // =========================================================================
     (function () {
       const COUNTRY_DIGITS = [
@@ -9642,7 +9658,6 @@
 
       // Every other project (and sample row) the site knows about
       const otherRows = () => (typeof allMr11Rows === 'function' ? allMr11Rows() : []).filter(r => !r.isLive && !r.deleted);
-      const takenShort = () => new Set(otherRows().map(r => String(r.shortName || '').trim().toUpperCase()).filter(Boolean));
       // Year + project number (digits 1-2 and 4-5) is what makes a project unique; the country digit is a label
       const takenNumbers = () => new Set(otherRows().map(r => String(r.projectNo || '')).filter(isCode).map(no => no.slice(0, 2) + no.slice(3, 5)));
 
@@ -9663,49 +9678,20 @@
         return `${year}${countryDigit(appState.countryName)}${String(Math.min(nn, 99)).padStart(2, '0')}0`;
       }
 
-      const SKIP = new Set(['the', 'of', 'and', 'phase', 'project', 'sdn', 'bhd', 'pvt', 'ltd', 'at', 'in', 'for', 'by']);
-      function makeShortName(name) {
-        const words = String(name || '').split(/[^A-Za-z0-9]+/).filter(Boolean);
-        const letters = words.filter(w => /^[A-Za-z]/.test(w) && !SKIP.has(w.toLowerCase()));
-        const numbers = words.filter(w => /^\d+$/.test(w)).join('');
-        let base = letters.map(w => w[0]).join('');
-        if (base.length < 2 && letters[0]) base = letters[0].slice(0, 3);
-        base = (base + numbers).toUpperCase().slice(0, 5) || 'PRJ';
-        return uniqueShort(base);
-      }
-      function uniqueShort(base) {
-        const used = takenShort();
-        if (!used.has(base)) return base;
-        for (let i = 2; i < 1000; i++) {
-          const tail = String(i);
-          const next = base.slice(0, 5 - tail.length) + tail;
-          if (!used.has(next)) return next;
-        }
-        return base;
-      }
-
       const field = id => document.getElementById(id);
-      let lastAutoShort = null;
-      // Fill in both on the BD page: the number always follows the rules; the short name is
-      // made from the project name until BD types their own
+      // Fill in the project number on the BD page: it always follows the rules
       function fillCodes() {
         if (!appState.ready || !(can('BD'))) return false;
-        const no = field('bd-project-no'), short = field('bd-short-name');
-        if (!no || !short) return false;
-        let changed = false;
+        const no = field('bd-project-no');
+        if (!no) return false;
         const nextNo = makeProjectNo(no.value.trim());
-        if (no.value !== nextNo) { no.value = nextNo; changed = true; }
-        const cur = short.value.trim().toUpperCase();
-        const auto = makeShortName(field('bd-project-name')?.value);
-        if (!cur || cur === lastAutoShort || takenShort().has(cur)) {
-          if (cur && takenShort().has(cur) && cur !== lastAutoShort) notify(`Short name ${cur} is already used by another project, so it was changed to ${auto}.`, 'error');
-          if (short.value !== auto) { short.value = auto; changed = true; }
-          lastAutoShort = auto;
-        }
-        return changed;
+        if (no.value === nextNo) return false;
+        no.value = nextNo;
+        return true;
       }
 
       // The fields themselves: Project No. is made for you; the short name takes 5 letters or numbers
+      // (its label, saving and duplicate check are in short-names.js)
       const no = field('bd-project-no'), short = field('bd-short-name');
       if (no) {
         no.readOnly = true;
@@ -9717,20 +9703,9 @@
       if (short) {
         short.maxLength = 5;
         short.setAttribute('pattern', '[A-Za-z0-9]{1,5}');
-        const label = short.closest('div')?.querySelector('label');
-        if (label) label.textContent = 'Short name (up to 5 letters or numbers)';
         short.addEventListener('input', () => {
           const clean = short.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
           if (clean !== short.value) short.value = clean;
-        });
-        short.addEventListener('change', () => {
-          const v = short.value.trim().toUpperCase();
-          if (v && takenShort().has(v)) {
-            const free = uniqueShort(v);
-            notify(`Short name ${v} is already used by another project. ${free} is free.`, 'error');
-            short.value = free;
-            propagateBDData();
-          }
         });
       }
 
@@ -9876,11 +9851,14 @@
 
       // ---- The workbook columns ----
       // type: show (worked out), number, date, text, select; first: only on a project's first line
-      // everyLine: show the short name on every line, not only a project's first (Production asked for this)
-      function identity(key, remarks, everyLine = false) {
+      // everyLine: show the short name on every line, not only a project's first (Production asked for
+      // this; Planning shows it the same way)
+      // shortEdit: Planning changes the short name right in the sheet, like any other cell. It is one
+      // name for the whole project, so short-names.js saves it (not this sheet's own save)
+      function identity(key, remarks, everyLine = false, shortEdit = false) {
         const other = key === 'lineProduction' ? null : 'lineProduction';
         return [
-          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, value: r => r.shortName || r.projectNo || '' },
+          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, shortEdit, value: r => r.shortName || '' },
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
           { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
@@ -9946,7 +9924,7 @@
         const pm = `pm${view.month.replace('-', '')}`;
         return [
           { label: 'Project No.', type: 'show', text: true, value: r => (window.mr11LineNo ? mr11LineNo(r) : r.projectNo) || '' },
-          ...identity('lineProduction', 'planRemarks'),
+          ...identity('lineProduction', 'planRemarks', true, true),
           { f: 'designQty', label: 'Design Quantity Ordered', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
           { f: 'processedM2', label: 'Cumulative Processed (Project)', type: 'number', def: r => processedOf(r), sum: true },
           { f: pm, label: 'Current Processed (Month)', type: 'number', sum: true },
@@ -9985,6 +9963,10 @@
         if (c.type === 'show') {
           if (c.first && !first) return `<td class="${cls}"></td>`;
           const v = c.value(r);
+          if (c.shortEdit && can('PLANNING')) {
+            const pid = r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : r.key;
+            return `<td class="${cls} sf-dt-snc"><input type="text" maxlength="5" value="${esc(v)}" placeholder="Not set" data-dt="${t.id}" data-f="shortName" data-sn="${esc(pid)}" data-name="${esc(r.customerProject.trim())}" aria-label="Project Shortname, ${esc(r.customerProject.trim())}" class="sf-dt-in sf-dt-sn"></td>`;
+          }
           return c.text ? `<td class="sf-dt-txt ${cls}" title="${esc(v)}">${esc(v)}</td>` : `<td class="sf-dt-num ${cls}">${num(v)}</td>`;
         }
         const own = ownOf(r, t.key, c.f);
@@ -10094,6 +10076,8 @@
       document.addEventListener('change', async e => {
         const el = e.target;
         if (!el.dataset || !el.dataset.dt) return;
+        // The short name is saved by short-names.js
+        if (el.dataset.sn !== undefined) return;
         const t = TABLES[el.dataset.dt];
         if (!t || !guard(t.roles, 'change these figures')) { refreshAll(); return; }
         const key = t.key;
@@ -10512,6 +10496,9 @@
         [9, 4, 5, 7].forEach(t => put(`step-panel-${t}`, `<div class="mf-viewbar" data-mf-viewbar></div>`, 'afterbegin'));
       }
 
+      // Attachment cards that were not requested, kept in the code but not shown (see mount)
+      var PARKED_ATTACH = { PLANNING: true };
+
       // =====================================================================
       // Ongoing and past projects, and Planning's release to Production
       // =====================================================================
@@ -10553,11 +10540,15 @@
         const edit = may('PLANNING');
         const rows = (typeof mr11RowsKeepLive === 'function' ? mr11RowsKeepLive() : allMr11Rows()).filter(r => r.isLive || r._otherProject);
         const own = appState.planningProjects.map(p => ({ key: p.id, customerProject: p.name, shortName: p.shortName, status: 'Planning only', _planning: true }));
-        b.innerHTML = tbl(['Project', 'Status', 'Production', 'Ongoing / past', ''], [...rows, ...own].map(r => {
+        b.innerHTML = tbl(['Project', 'Short name', 'Status', 'Production', 'Ongoing / past', ''], [...rows, ...own].map(r => {
           const id = idOf(r);
           const rel = r._planning ? null : released(r);
           const past = isPast(r);
-          return `<tr><td><strong>${esc(r.customerProject)}</strong>${r.shortName ? ` <span class="mf-muted">${esc(r.shortName)}</span>` : ''}${r.isLive ? ' <span class="mf-muted">(open)</span>' : ''}</td>
+          // Planning sets the short name here (BD may still change it on the BD page)
+          const short = edit ? `<input data-mf-short="${esc(id)}" data-name="${esc(r.customerProject)}" value="${esc(r.shortName || '')}" maxlength="5" placeholder="Not set" aria-label="Short name of ${esc(r.customerProject)}" class="${inp} mf-mono" style="width:90px">`
+            : (r.shortName ? esc(r.shortName) : '<span class="mf-muted">Not set</span>');
+          return `<tr><td><strong>${esc(r.customerProject)}</strong>${r.isLive ? ' <span class="mf-muted">(open)</span>' : ''}</td>
+            <td>${short}</td>
             <td>${esc(r.status || '')}</td>
             <td>${rel === null ? '<span class="mf-muted">Not in Production</span>' : rel ? pill('Released', 'ok') : pill('Waiting for Planning', 'warn')}</td>
             <td>${past ? pill('Past', 'muted') : pill('Ongoing', 'info')}</td>
@@ -10606,7 +10597,7 @@
         const form = !edit ? readOnlyNote('Planning') : `<form class="mf-form" data-mf-form="plan-add">
             <label>Project name *<input name="name" required maxlength="160" class="${inp}"></label>
             <label>Customer<input name="customer" maxlength="160" class="${inp}"></label>
-            <label>Short name<input name="shortName" maxlength="20" class="${inp}"></label>
+            <label>Short name<input name="shortName" maxlength="5" pattern="[A-Za-z0-9]{1,5}" title="Up to 5 letters or numbers" class="${inp} mf-mono"></label>
             <label>Country<input name="country" maxlength="60" class="${inp}"></label>
             <label>PIC<input name="pic" maxlength="120" class="${inp}"></label>
             <label>Formwork type<select name="formwork" class="${inp}">${fw.map(f => `<option>${esc(f)}</option>`).join('')}</select></label>
@@ -10996,7 +10987,7 @@
         } catch (err) { console.error('[meeting-features]', err); }
       }
       // A form inside a card should not lose what someone is typing when another change redraws it
-      const typingInside = () => { const a = document.activeElement; return a && a.closest && a.closest('.mf-form') && a.value; };
+      const typingInside = () => { const a = document.activeElement; return a && a.closest && (a.closest('.mf-form') || (a.dataset && a.dataset.mfShort !== undefined)) && a.value; };
       window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!typingInside()) draw(); return out; })(window.refreshAll);
       window.switchTab = (orig => function () { const out = orig.apply(this, arguments); draw(); return out; })(window.switchTab);
 
@@ -11149,8 +11140,12 @@
             if (!guard(['PLANNING'], 'create Planning projects')) return;
             const next = appState.planningProjects.reduce((a, p) => Math.max(a, Number(String(p.id).replace('PL-', '')) || 0), 0) + 1;
             const months = MONTH_KEYS.filter(k => f[`m_${k}`]).map(k => ({ month: k, m2: num(f[`m_${k}`].value) || 0 })).filter(m => m.m2 > 0);
+            const short = val('shortName').toUpperCase();
+            if (!/^[A-Z0-9]{0,5}$/.test(short)) { notify('A short name is up to 5 letters or numbers.', 'error'); return; }
+            const usedBy = window.sfShortNameTaken ? sfShortNameTaken(short, null) : null;
+            if (usedBy) { notify(`Short name ${short} is already used by ${usedBy}.`, 'error'); return; }
             return change(`Planning created the project ${val('name')}`, () => {
-              appState.planningProjects = [...appState.planningProjects, { id: `PL-${next}`, name: val('name').slice(0, 160), customer: val('customer').slice(0, 160), shortName: val('shortName').slice(0, 20), country: val('country').slice(0, 60), pic: val('pic').slice(0, 120), formwork: val('formwork').slice(0, 80), product: val('product').slice(0, 80), m2: num(val('m2')) || 0, months, remarks: '' }];
+              appState.planningProjects = [...appState.planningProjects, { id: `PL-${next}`, name: val('name').slice(0, 160), customer: val('customer').slice(0, 160), shortName: short, country: val('country').slice(0, 60), pic: val('pic').slice(0, 120), formwork: val('formwork').slice(0, 80), product: val('product').slice(0, 80), m2: num(val('m2')) || 0, months, remarks: '' }];
             });
           }
         }
@@ -11271,7 +11266,7 @@
           <datalist id="ct-bookings">${known.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist></form>`;
         root.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3 mf-card">
             <div class="flex flex-wrap items-start justify-between gap-2"><div><h2 class="text-sm font-bold text-slate-900">Containers</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">Every container across projects, each linked to its shipment's freight booking reference. Updated by its own team, apart from the Dispatch page.</p></div><span class="mf-new">New</span></div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Every container across projects, each linked to its shipment's freight booking reference. Kept by Dispatch, and opened from the Containers button on the Dispatch page.</p></div><span class="mf-new">New</span></div>
             <div class="mf-stats">${stat('Containers', fmtNum(list.length, 0))}${stat('40ft', fmtNum(count('40ft'), 0))}${stat('20ft', fmtNum(count('20ft'), 0))}${stat('Freight bookings', fmtNum(bookings.length, 0))}${stat('m² loaded', fmtNum(list.reduce((a, c) => a + n0(c.m2), 0), 0))}</div>
             ${tbl(['Freight booking', 'Project', 'Container no.', 'Size', 'm²', 'Vessel', 'POD', 'ETD', 'Note', 'By', ''], rows)}
             ${form}</div>`;
@@ -11325,6 +11320,122 @@
 
       mount();
       draw();
+    })();
+</script>
+  <script>    // =========================================================================
+    // SHORT NAMES: Planning sets each project's short name (7 Dec 2026 requirements). BD may still
+    // change it on the BD page, so a manual fix never waits on the system; every change is logged
+    // with who made it. They are kept in their own section (shortNames, one entry per project id)
+    // that both BD and Planning may write, and every page reads them from there.
+    // A project with no entry keeps the short name it had before (saved with BD's form or in its
+    // MR11 summary), so existing short names stay. New projects start blank until someone sets one.
+    // Planning-only projects keep theirs in Planning's own records (planningProjects).
+    // =========================================================================
+    (function () {
+      const RULE = /^[A-Z0-9]{0,5}$/;
+      const active = () => window.MR11_ACTIVE_PROJECT || 'P1';
+      const map = () => {
+        if (!appState.shortNames || typeof appState.shortNames !== 'object' || Array.isArray(appState.shortNames)) appState.shortNames = {};
+        return appState.shortNames;
+      };
+      const has = id => Object.prototype.hasOwnProperty.call(map(), id);
+      const projectId = r => (!r || r._planning ? null : r.isLive ? active() : String(r.key || ''));
+      const clean = v => String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+      const field = () => document.getElementById('bd-short-name');
+
+      // A row (or MR11 line) with its project's short name from the section
+      function withShort(r) {
+        const id = projectId(r);
+        return id && has(id) && r.shortName !== map()[id] ? { ...r, shortName: map()[id] } : r;
+      }
+      // Sample rows and other projects are also read straight from referenceMR11Projects
+      function patchReferences() {
+        (typeof referenceMR11Projects !== 'undefined' ? referenceMR11Projects : []).forEach(r => { if (r && has(String(r.key)) && !r._planning) r.shortName = map()[r.key]; });
+      }
+      window.allMr11Rows = (orig => function () { patchReferences(); return orig.apply(this, arguments).map(withShort); })(window.allMr11Rows);
+      window.mr11Lines = (orig => function () { return orig.apply(this, arguments).map(withShort); })(window.mr11Lines);
+
+      // The short name a project has now, and every short name the other projects use
+      function current(id) {
+        if (has(id)) return map()[id];
+        const row = allMr11Rows().find(r => projectId(r) === id);
+        return row ? String(row.shortName || '') : '';
+      }
+      function takenBy(name, exceptId) {
+        if (!name) return null;
+        const rows = allMr11Rows().filter(r => !r.deleted && projectId(r) && projectId(r) !== exceptId);
+        const hit = rows.find(r => String(r.shortName || '').toUpperCase() === name);
+        if (hit) return hit.customerProject.trim();
+        const own = (appState.planningProjects || []).find(p => p.id !== exceptId && String(p.shortName || '').toUpperCase() === name);
+        return own ? own.name : null;
+      }
+      window.sfShortNameTaken = takenBy;
+      const who = () => {
+        const roles = Array.isArray(appState.roles) && appState.roles.length ? appState.roles : [appState.role];
+        const dept = roles.includes('PLANNING') ? 'Planning' : roles.includes('BD') ? 'BD' : (ROLES[appState.role] || appState.role);
+        const name = appState.me && appState.me.name;
+        return name ? `${dept} (${name})` : dept;
+      };
+
+      // Set a project's short name (id is the project id; Planning-only projects use their PL- id).
+      // Returns false and says why when the name breaks a rule.
+      window.setProjectShortName = function (id, value, projectName) {
+        const v = clean(value);
+        const planningOnly = /^PL-/.test(id);
+        const before = planningOnly ? String(((appState.planningProjects || []).find(p => p.id === id) || {}).shortName || '') : current(id);
+        if (v === before) return true;
+        if (!RULE.test(v)) { notify('A short name is up to 5 letters or numbers.', 'error'); return false; }
+        const other = takenBy(v, id);
+        if (other) { notify(`Short name ${v} is already used by ${other}.`, 'error'); return false; }
+        if (planningOnly) {
+          if (!guard(['PLANNING'], 'set short names of Planning projects')) return false;
+          appState.planningProjects = appState.planningProjects.map(p => (p.id === id ? { ...p, shortName: v } : p));
+        } else {
+          if (!guard(['PLANNING', 'BD'], 'set short names')) return false;
+          appState.shortNames = { ...map(), [id]: v };
+        }
+        logActivity(`Short name of ${projectName || id} changed from ${before || 'blank'} to ${v || 'blank'} by ${who()}`);
+        refreshAll();
+        return true;
+      };
+
+      // The BD page: the field shows the short name from the section and saves BD's changes to it
+      const f = field();
+      if (f) {
+        const label = f.closest('div')?.querySelector('label');
+        if (label) label.textContent = 'Short name (set by Planning)';
+        f.placeholder = 'Not set yet';
+        f.addEventListener('change', () => {
+          const ok = window.setProjectShortName(active(), f.value, appState.projectName);
+          if (!ok) f.value = current(active());
+          propagateBDData();
+        });
+      }
+      window.refreshAll = (orig => function () {
+        const el = field();
+        if (el && has(active()) && document.activeElement !== el && el.value !== map()[active()]) el.value = map()[active()];
+        return orig.apply(this, arguments);
+      })(window.refreshAll);
+
+      // The Projects card on the Planning page: one short name field per project
+      document.addEventListener('change', e => {
+        const el = e.target;
+        if (!el.dataset || el.dataset.mfShort === undefined) return;
+        const ok = window.setProjectShortName(el.dataset.mfShort, el.value, el.dataset.name);
+        if (!ok) el.value = /^PL-/.test(el.dataset.mfShort) ? String(((appState.planningProjects || []).find(p => p.id === el.dataset.mfShort) || {}).shortName || '') : current(el.dataset.mfShort);
+      });
+      // The short name cells of the Planning table (dept-tables.js) save here too
+      document.addEventListener('change', e => {
+        const el = e.target;
+        if (!el.dataset || el.dataset.sn === undefined) return;
+        if (!window.setProjectShortName(el.dataset.sn, el.value, el.dataset.name)) el.value = current(el.dataset.sn);
+      });
+      document.addEventListener('input', e => {
+        const el = e.target;
+        if (!el.dataset || (el.dataset.mfShort === undefined && el.dataset.sn === undefined)) return;
+        const v = clean(el.value);
+        if (v !== el.value) el.value = v;
+      });
     })();
 </script>
 

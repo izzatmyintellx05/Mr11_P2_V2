@@ -1140,7 +1140,7 @@
       const codes = expandCodes(codesText);
       if (!codes.length) { notify('Enter at least one panel code.', 'error'); return false; }
       const unknown = codes.filter(c => !appState.panels.some(p => p.code === c));
-      if (unknown.length) { notify(`Refused: unknown panel code(s) ${unknown.join(', ')}. Add them to the Panel Register first.`, 'error'); return false; }
+      if (unknown.length) { notify(`Refused: unknown panel code(s) ${unknown.join(', ')}. They are not in the Panel Register.`, 'error'); return false; }
       if (appState.rules.evidenceRequiredFor.includes(stage) && !evidence.trim()) { notify(`No evidence, no change: ${stage} updates need a source.`, 'error'); return false; }
       const panels = appState.panels.filter(p => codes.includes(p.code));
       const behind = panels.filter(p => PANEL_STAGES.indexOf(p.stage) >= PANEL_STAGES.indexOf(stage));
@@ -1192,12 +1192,14 @@
       refreshAll();
     }
     function renderPanels() {
+      // Planning's register shows the stages up to Produced only (Aiteswar, 8 Dec 2026)
+      const stages = PANEL_STAGES.slice(0, PANEL_STAGES.indexOf('PRODUCED') + 1);
       const blocks = [...new Set(appState.panels.map(p => p.block))];
-      const rows = blocks.map(b => [esc(b), ...PANEL_STAGES.map(s => {
+      const rows = blocks.map(b => [esc(b), ...stages.map(s => {
         const m2 = appState.panels.filter(p => p.block === b && p.stage === s).reduce((a, p) => a + p.m2, 0);
         return `<span class="font-mono ${m2 ? 'font-bold' : 'text-slate-300'}">${fmtNum(m2, 1)}</span>`;
-      }), `<span class="font-mono font-bold">${fmtNum(appState.panels.filter(p => p.block === b).reduce((a, p) => a + p.m2, 0), 1)}</span>`]);
-      $('panel-rollup').innerHTML = table(['Tower / Block (m²)', ...PANEL_STAGES, 'Total'], rows);
+      })]);
+      $('panel-rollup').innerHTML = table(['Tower / Block (m²)', ...stages], rows);
       $('prod-log-list').innerHTML = appState.panelLog.slice(0, 5).map(l => `<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 flex items-center justify-between gap-2"><div><span class="font-mono font-bold text-slate-900">${esc(l.codes)}</span><span class="text-slate-500 ml-2">• ${fmtNum(l.m2, 1)} m² • ${esc(l.stage)} • ${esc(l.date)}</span></div>${pill(l.source, 'sky')}</div>`).join('');
       $('planning-table').innerHTML = table(['Series', 'Building', 'Area m²', 'Processed m²', 'Date', 'Pack', 'Stock', 'Order Status', 'Reason'],
         appState.planningSeries.map(s => [esc(s.series), esc(s.building), fmtNum(s.area), fmtNum(s.processed), esc(s.date), esc(s.pack), esc(s.stock), esc(s.status), esc(s.reason)]));

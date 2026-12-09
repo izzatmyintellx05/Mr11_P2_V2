@@ -48,7 +48,7 @@
           return `<li role="option" aria-selected="${on}" aria-disabled="${off}" data-code="${esc(p.code)}" class="${on ? 'is-on' : ''} ${off ? 'is-off' : ''}">
             <span class="sf-picker-check" aria-hidden="true">${on ? '✓' : ''}</span><strong>${esc(p.code)}</strong>
             <span>${esc(p.block || '')}</span><span>${fmtNum(p.m2)} m²</span><span class="sf-picker-stage">${off ? `already ${esc(p.stage)}` : esc(p.stage)}</span></li>`;
-        }).join('') || '<li class="is-empty">No panel matches. Add it to the Panel Register first.</li>';
+        }).join('') || '<li class="is-empty">No panel in the Panel Register matches.</li>';
       }
       const open = () => { menu.hidden = false; control.setAttribute('aria-expanded', 'true'); drawList(); };
       const close = () => { menu.hidden = true; control.setAttribute('aria-expanded', 'false'); };
