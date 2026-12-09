@@ -62,11 +62,14 @@
 
       // ---- The workbook columns ----
       // type: show (worked out), number, date, text, select; first: only on a project's first line
-      // everyLine: show the short name on every line, not only a project's first (Production asked for this)
-      function identity(key, remarks, everyLine = false) {
+      // everyLine: show the short name on every line, not only a project's first (Production asked for
+      // this; Planning shows it the same way)
+      // shortEdit: Planning changes the short name right in the sheet, like any other cell. It is one
+      // name for the whole project, so short-names.js saves it (not this sheet's own save)
+      function identity(key, remarks, everyLine = false, shortEdit = false) {
         const other = key === 'lineProduction' ? null : 'lineProduction';
         return [
-          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, value: r => r.shortName || r.projectNo || '' },
+          { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, shortEdit, value: r => r.shortName || '' },
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
           { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
@@ -132,7 +135,7 @@
         const pm = `pm${view.month.replace('-', '')}`;
         return [
           { label: 'Project No.', type: 'show', text: true, value: r => (window.mr11LineNo ? mr11LineNo(r) : r.projectNo) || '' },
-          ...identity('lineProduction', 'planRemarks'),
+          ...identity('lineProduction', 'planRemarks', true, true),
           { f: 'designQty', label: 'Design Quantity Ordered', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
           { f: 'processedM2', label: 'Cumulative Processed (Project)', type: 'number', def: r => processedOf(r), sum: true },
           { f: pm, label: 'Current Processed (Month)', type: 'number', sum: true },
@@ -171,6 +174,10 @@
         if (c.type === 'show') {
           if (c.first && !first) return `<td class="${cls}"></td>`;
           const v = c.value(r);
+          if (c.shortEdit && can('PLANNING')) {
+            const pid = r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : r.key;
+            return `<td class="${cls} sf-dt-snc"><input type="text" maxlength="5" value="${esc(v)}" placeholder="Not set" data-dt="${t.id}" data-f="shortName" data-sn="${esc(pid)}" data-name="${esc(r.customerProject.trim())}" aria-label="Project Shortname, ${esc(r.customerProject.trim())}" class="sf-dt-in sf-dt-sn"></td>`;
+          }
           return c.text ? `<td class="sf-dt-txt ${cls}" title="${esc(v)}">${esc(v)}</td>` : `<td class="sf-dt-num ${cls}">${num(v)}</td>`;
         }
         const own = ownOf(r, t.key, c.f);
@@ -280,6 +287,8 @@
       document.addEventListener('change', async e => {
         const el = e.target;
         if (!el.dataset || !el.dataset.dt) return;
+        // The short name is saved by short-names.js
+        if (el.dataset.sn !== undefined) return;
         const t = TABLES[el.dataset.dt];
         if (!t || !guard(t.roles, 'change these figures')) { refreshAll(); return; }
         const key = t.key;

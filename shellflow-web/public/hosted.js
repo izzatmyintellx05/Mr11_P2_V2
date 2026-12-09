@@ -49,6 +49,8 @@
     planning: ['planningProjects', 'planProduction', 'planPast', 'poChecks'],
     siteStatus: ['siteItems'],
     containers: ['containers'],
+    // Each project's short name (Planning sets it, BD may change it)
+    shortNames: ['shortNames'],
     attachments: ['attachFiles'],
     // Shell Plan's split of each MR11 line into streams (the actual NCA m²)
     streams: ['streamPlan'],
@@ -60,7 +62,7 @@
     logistics: ['DISPATCH'], site: null, incidents: ['DISPATCH', 'FINANCE'], releases: [], rules: [], referenceRows: ['FINANCE', 'DISPATCH'],
     approvals: null, reminders: null, reports: null, activity: null, updates: null, notes: null, comments: null, lines: ['BD'], streams: ['SHELLPLAN', 'DESIGN'],
     lineFinance: ['FINANCE'], lineDesign: ['SHELLPLAN', 'DESIGN'], lineProduction: ['PLANNING', 'PRODUCTION'], lineDispatch: ['DISPATCH'], lineSite: ['DISPATCH'],
-    projects: ['BD'], summary: null, planning: ['PLANNING'], siteStatus: ['SITE', 'DISPATCH'], containers: ['DISPATCH'], attachments: null
+    projects: ['BD'], summary: null, planning: ['PLANNING'], siteStatus: ['SITE', 'DISPATCH'], containers: ['DISPATCH'], shortNames: ['BD', 'PLANNING'], attachments: null
   };
   const mayWrite = name => {
     if (appState.roles.includes('ADMIN')) return true;

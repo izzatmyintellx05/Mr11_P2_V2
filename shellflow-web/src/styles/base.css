@@ -920,6 +920,10 @@
     .sf-dt-in.sf-dt-day { min-width: 58px; padding: 0 6px; }
     .sf-dt-row.sf-dt-first td { border-top: 1px solid var(--joint); }
     .sf-dt-row.sf-dt-first td.sf-dt-stick { font-weight: 700; color: var(--ink); }
+    /* Planning's short name cell is a normal sheet input; the first line stays bold */
+    .sf-dt td.sf-dt-snc { padding: 0; }
+    .sf-dt .sf-dt-sn { min-width: 0; font-weight: inherit; text-transform: uppercase; }
+    .sf-dt .sf-dt-sn::placeholder { text-transform: none; font-weight: 400; }
     .sf-dt .sf-dt-stick { min-width: 110px; }
 
     /* The project filter bar under the header is not shown; every page covers all projects */
