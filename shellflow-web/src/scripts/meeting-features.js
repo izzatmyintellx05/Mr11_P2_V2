@@ -52,24 +52,23 @@
         // BD
         put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual NCA', 'Each block with its estimated NCA m² from BD, then the actual NCA m² once known.'), 'beforeend', '.sf-bd-card');
         put('step-panel-1', card('mf-bd-types', 'Selling price by product type', 'From the MR11 lines: the selling price of each product type, mainly for MFE New. The same product can carry different prices on different lines (for example a promotion).')
-          + card('mf-bd-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks this project down: streams, the lines in each, and the building levels.')
-          + card('mf-bd-attach', 'NCA documents', 'BD attaches the NCA here.'), 'beforeend', '.sf-bd-stream');
+          + card('mf-bd-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks this project down: streams, the lines in each, and the building levels.'), 'beforeend', '.sf-bd-stream');
         // Finance
-        put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project. A PO can come only after delivery. Planning ticks each PO once checked.')
-          + card('mf-fin-checks', 'Cross-checks after a payment', 'After a payment, Finance checks the figures with the other departments and records the result.')
-          + card('mf-fin-attach', 'Payment slips and POs', 'Proof of payment and PO documents.'));
+        // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
+        put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. POs and shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments. Planning ticks each PO once checked.')
+          + card('mf-fin-checks', 'Cross-checks after a payment', 'After a payment, Finance checks the figures with the other departments and records the result.'));
         // Design & Shell Plan: their master table first
         put('step-panel-3', card('mf-des-master', 'Design &amp; Shell Plan master table', 'Every project, highest priority first, with the forecast from the Master Schedule. Open a project\'s card to key in its details.'), 'afterbegin');
         const banner = $m('design-hard-stop-banner'), master = $m('mf-des-master');
         if (banner && master) banner.after(master);
-        put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.')
-          + card('mf-des-attach', 'Drawings', 'Design and Shell Plan attach drawings here.'));
+        put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.'));
         // Planning
         put('step-panel-5', card('mf-plan-projects', 'Projects: release to Production, ongoing or past', 'A project shows in Production only after Planning releases it. Move a project between ongoing and past here.')
           + card('mf-plan-own', 'Planning-only projects', 'Projects Planning creates. They show only in the Master Schedule, with no project code, and do not change BD or Design.')
           + card('mf-plan-pos', 'PO checks', 'Finance\'s POs for the open project: tick each once Planning has checked it.')
-          + card('mf-plan-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.')
-          + card('mf-plan-attach', 'Comparison documents', 'Planning attaches comparisons here.'));
+          + card('mf-plan-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.'));
+        // CEO: every month has its own m², new formwork only (a mockup for the CEO's feedback)
+        put('step-panel-15', card('mf-ceo-months', 'Monthly m²: new formwork only', 'Every month has its own forecast m², from the MFE New lines of every live project. Other product types (used, modification, re-design, direct) are left out.'), 'afterbegin');
         // Dispatch
         put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'), 'afterbegin');
         // Site
@@ -211,20 +210,21 @@
         if (!file) return notify('Choose a file first.', 'error');
         if (file.size > 3 * 1024 * 1024) return notify('A file can be at most 3 MB.', 'error');
         const data = await new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = bad; r.readAsDataURL(file); });
-        const go = form.querySelector('[type=submit]');
+        const go = form.querySelector('[type=submit]') || { };
+        const goText = go.textContent;
         go.disabled = true; go.textContent = 'Uploading…';
         try {
           const res = await fetch('/api/files', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ project: activeId(), dept, kind: form.kind.value, name: file.name, data }) });
           const out = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(out.error || 'The file could not be uploaded.');
           const f = out.file;
-          appState.attachFiles = [...appState.attachFiles, { id: f.id, dept, kind: form.kind.value, name: f.name, size: f.size, type: f.type, by: f.by || byName(), at: new Date().toISOString().slice(0, 19), note: form.note.value.trim().slice(0, 300) }];
+          appState.attachFiles = [...appState.attachFiles, { id: f.id, dept, kind: form.kind.value, name: f.name, size: f.size, type: f.type, by: f.by || byName(), at: new Date().toISOString().slice(0, 19), note: (form.note ? form.note.value : '').trim().slice(0, 300), ...(form.dataset.po ? { po: form.dataset.po } : {}) }];
           logActivity(`Attached ${f.name} (${KINDS[form.kind.value]}) to ${appState.projectName}`);
           notify(`${f.name} is attached.`, 'success');
           refreshAll();
         } catch (err) {
           notify(err.message, 'error');
-          go.disabled = false; go.textContent = 'Attach';
+          go.disabled = false; go.textContent = goText;
         }
       }
       async function removeFile(id) {
@@ -320,19 +320,60 @@
       // Finance
       // =====================================================================
       const poKey = id => `${activeId()}:${id}`;
+      // A PO's own document (the only attachment asked for so far) and its shipments. POs and
+      // shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments.
+      const poFiles = id => appState.attachFiles.filter(f => f.dept === 'FINANCE' && f.kind === 'po' && f.po === id);
+      const fileLink = f => (HOSTED ? `<a href="/api/files/${encodeURIComponent(f.id)}" class="mf-link" download>${esc(f.name)}</a>` : esc(f.name));
+      const shipsOf = p => (Array.isArray(p.shipments) ? p.shipments : []);
+      const cleanShips = text => [...new Set(String(text || '').split(/[,;\n]/).map(x => x.trim().slice(0, 80)).filter(x => x && x !== '-'))].slice(0, 20);
+      // The shipments Dispatch already knows for the open project: the freight booking, its containers' bookings, its lorries
+      function knownShipments() {
+        const out = [];
+        const add = (ref, what) => { if (ref && !out.some(o => o.ref === ref)) out.push({ ref, what }); };
+        add(String(appState.freightRef || '').trim(), 'Freight booking');
+        (appState.containers || []).filter(c => c.project === activeId()).forEach(c => add(String(c.booking || '').trim(), 'Container booking'));
+        (appState.lorries || []).filter(l => l.row === 'LIVE' && l.status !== 'Cancelled').forEach(l => add(l.id, `${l.kind || ''} lorry${l.ref ? ` ${l.ref}` : ''}`.trim()));
+        return out;
+      }
       function renderPOs() {
         const b = body('mf-fin-pos');
         if (!b) return;
         const edit = may('FINANCE');
         const list = appState.purchaseOrders;
         const total = list.reduce((a, p) => a + n0(p.amount), 0);
-        const rows = list.map(p => { const chk = appState.poChecks[poKey(p.id)]; return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || '')) || '<span class="mf-muted">Not yet</span>'}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td><td>${esc(p.note || '')}</td>
-          <td>${chk ? pill(`Checked by ${chk.by || 'Planning'}, ${fmtD(chk.date)}`, 'ok') : pill('Not checked', 'warn')}</td><td class="mf-right">${edit ? btn(`data-mf="po-del" data-id="${esc(p.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`; });
-        const foot = list.length ? `<tfoot><tr><td>${plural(list.length, 'PO')}</td><td></td><td class="mf-num">${formatUSD(total)}</td><td colspan="3"></td></tr></tfoot>` : '';
+        const rows = list.map(p => {
+          const chk = appState.poChecks[poKey(p.id)];
+          const files = poFiles(p.id);
+          const doc = (files.length ? files.map(f => `<div class="mf-file">${fileLink(f)}${edit && HOSTED ? ` ${btn(`data-mf="file-del" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}"`, '×', 'mf-danger mf-xs')}` : ''}</div>`).join('') : '<span class="mf-muted">No document</span>')
+            + (edit && HOSTED ? `<form class="mf-form mf-inline" data-mf-form="file-add" data-dept="FINANCE" data-po="${esc(p.id)}"><input type="hidden" name="kind" value="po"><input name="file" type="file" required aria-label="PO document for ${esc(p.no)}" class="${inp} mf-file-in" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.docx,.doc,.csv,.zip">${btn('type="submit"', files.length ? 'Add file' : 'Attach PO', 'mf-xs')}</form>` : '');
+          const ships = shipsOf(p);
+          const shipCell = (ships.length ? ships.map(x => `<span class="mf-chip mf-mono">${esc(x)}</span>`).join(' ') : '<span class="mf-muted">Not linked</span>')
+            + (edit ? ` ${btn(`data-mf="po-ship" data-id="${esc(p.id)}"`, ships.length ? 'Change' : 'Link shipments', 'mf-xs')}` : '');
+          return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || '')) || '<span class="mf-muted">Not yet</span>'}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td>
+            <td>${doc}</td><td>${shipCell}</td><td>${esc(p.note || '')}</td>
+            <td>${chk ? pill(`Checked by ${chk.by || 'Planning'}, ${fmtD(chk.date)}`, 'ok') : pill('Not checked', 'warn')}</td><td class="mf-right">${edit ? btn(`data-mf="po-del" data-id="${esc(p.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`;
+        });
+        const foot = list.length ? `<tfoot><tr><td>${plural(list.length, 'PO')}</td><td></td><td class="mf-num">${formatUSD(total)}</td><td colspan="5"></td></tr></tfoot>` : '';
         const old = !list.length && appState.poNo ? `<p class="mf-note">BD's PO from before: <strong>${esc(appState.poNo)}</strong>. Add it here to keep it with the others.</p>` : '';
+        const known = knownShipments();
         const form = !edit ? readOnlyNote('Finance') : `<form class="mf-form" data-mf-form="po-add"><label>PO no. *<input name="no" required maxlength="60" class="${inp} mf-mono"></label><label>PO date<input name="date" type="date" class="${inp}"></label>
-          <label>Amount (USD)<input name="amount" type="number" min="0" step="0.01" class="${inp}"></label><label>Note<input name="note" maxlength="300" placeholder="For example: delivery 3, after delivery" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add PO', 'mf-primary')}</div></form>`;
-        b.innerHTML = tbl(['PO no.', 'PO date', 'Amount', 'Note', 'Planning check', ''], rows, foot) + old + form;
+          <label>Amount (USD)<input name="amount" type="number" min="0" step="0.01" class="${inp}"></label><label>Shipments<input name="ships" list="mf-ship-dl" maxlength="400" placeholder="Booking or lorry refs, comma separated" class="${inp} mf-mono"></label><datalist id="mf-ship-dl">${known.map(k => `<option value="${esc(k.ref)}">${esc(k.what)}</option>`).join('')}</datalist>
+          <label>Note<input name="note" maxlength="300" placeholder="For example: delivery 3, after delivery" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add PO', 'mf-primary')}</div></form>`;
+        b.innerHTML = tbl(['PO no.', 'PO date', 'Amount', 'PO document', 'Shipments', 'Note', 'Planning check', ''], rows, foot) + old + form + shipmentView(list, known);
+      }
+      // The other way round: each shipment and the POs in it
+      function shipmentView(list, known) {
+        const refs = [...new Set(list.flatMap(shipsOf))];
+        if (!refs.length) return '';
+        const what = ref => { const k = known.find(x => x.ref === ref); return k ? esc(k.what) : '<span class="mf-muted">Not in Dispatch yet</span>'; };
+        const rows = refs.map(ref => {
+          const pos = list.filter(p => shipsOf(p).includes(ref));
+          const shared = pos.filter(p => shipsOf(p).length > 1).map(p => p.no);
+          const tag = pos.length > 1 ? pill(`${pos.length} POs in 1 shipment`, 'info') : shared.length ? pill(`${pos[0].no} is split over ${shipsOf(pos[0]).length} shipments`, 'info') : pill('1 PO, 1 shipment', 'ok');
+          return `<tr><td class="mf-mono"><strong>${esc(ref)}</strong></td><td>${what(ref)}</td><td>${pos.map(p => `<span class="mf-chip mf-mono">${esc(p.no)}</span>`).join(' ')}</td><td>${tag}</td></tr>`;
+        });
+        const none = list.filter(p => !shipsOf(p).length).length;
+        return `<h4 class="text-xs font-bold text-slate-700 mt-3">By shipment</h4>` + tbl(['Shipment', 'From Dispatch', 'POs in it', ''], rows) + (none ? `<p class="mf-note">${plural(none, 'PO')} not linked to a shipment yet.</p>` : '');
       }
 
       const CHECK_DEPTS = { BD: 'BD', PLANNING: 'Planning', DESIGN: 'Design & Shell Plan', PRODUCTION: 'Production', DISPATCH: 'Dispatch' };
@@ -355,10 +396,59 @@
         const b = body('mf-plan-pos');
         if (!b) return;
         const edit = may('PLANNING');
-        const rows = appState.purchaseOrders.map(p => { const chk = appState.poChecks[poKey(p.id)]; return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || ''))}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td><td>${esc(p.note || '')}</td>
+        const rows = appState.purchaseOrders.map(p => { const chk = appState.poChecks[poKey(p.id)]; return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || ''))}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td><td>${poFiles(p.id).map(fileLink).join('<br>') || '<span class="mf-muted">No document</span>'}</td><td>${shipsOf(p).map(x => `<span class="mf-chip mf-mono">${esc(x)}</span>`).join(' ') || '<span class="mf-muted">Not linked</span>'}</td><td>${esc(p.note || '')}</td>
           <td>${chk ? pill(`Checked by ${chk.by || 'Planning'}, ${fmtD(chk.date)}`, 'ok') : pill('Not checked', 'warn')}</td><td class="mf-right">${edit ? btn(`data-mf="po-check" data-id="${esc(p.id)}" data-on="${chk ? '0' : '1'}"`, chk ? 'Undo check' : 'Mark checked', chk ? '' : 'mf-primary') : ''}</td></tr>`; });
-        b.innerHTML = `<p class="text-[11px] font-semibold text-slate-600">${esc(appState.projectName)}</p>` + tbl(['PO no.', 'PO date', 'Amount', 'Note', 'Check', ''], rows) + (edit ? '' : readOnlyNote('Planning'));
+        b.innerHTML = `<p class="text-[11px] font-semibold text-slate-600">${esc(appState.projectName)}</p>` + tbl(['PO no.', 'PO date', 'Amount', 'PO document', 'Shipments', 'Note', 'Check', ''], rows) + (edit ? '' : readOnlyNote('Planning'));
       }
+
+      // =====================================================================
+      // CEO: every month has its own m², new formwork (MFE New) only
+      // =====================================================================
+      function renderCeoMonths() {
+        const b = body('mf-ceo-months');
+        if (!b) return;
+        // Follows the CEO page's "View by" and its country / project filters
+        const view = appState.ceoView || 'month';
+        const rows = typeof ceoRows === 'function' ? ceoRows() : allMr11Rows();
+        const groupOf = view === 'country' && typeof countryOf === 'function' ? countryOf : l => String(l.customerProject || l.key || '').trim();
+        const lines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : []).filter(l => /^MFE New$/i.test(String(l.product || '').trim()));
+        const byGroup = {};
+        lines.forEach(l => {
+          const k = groupOf(l);
+          const r = byGroup[k] || (byGroup[k] = { name: k, months: MONTH_KEYS.map(() => 0) });
+          MONTH_KEYS.forEach((_, i) => { r.months[i] += Number((l.monthsM2 || [])[i]) || 0; });
+        });
+        const sumOf = r => r.months.reduce((x, y) => x + y, 0);
+        const list = Object.values(byGroup).filter(r => sumOf(r) > 0).sort((a, b) => sumOf(b) - sumOf(a));
+        const totals = MONTH_KEYS.map((_, i) => Math.round(list.reduce((a, r) => a + r.months[i], 0)));
+        const grand = totals.reduce((a, v) => a + v, 0);
+        // The bars: one per month, or one per project / country
+        const barItems = view === 'month' ? totals.map((v, i) => ({ label: MONTH_LABELS[i], v })) : list.slice(0, 12).map(r => ({ label: r.name, v: Math.round(sumOf(r)) }));
+        const peak = Math.max(1, ...barItems.map(x => x.v));
+        const bars = `<div class="mf-ceo-bars">${barItems.map(x => `<div class="mf-ceo-bar" title="${esc(`${x.label}: ${fmtNum(x.v, 0)} m²`)}"><strong>${fmtNum(x.v, 0)}</strong><div class="mf-ceo-col"><span style="height:${Math.round(x.v / peak * 100)}%"></span></div><em>${esc(x.label.length > 16 ? `${x.label.slice(0, 15)}…` : x.label)}</em></div>`).join('')}</div>`;
+        const cells = v => (v ? fmtNum(v, 0) : '<span class="mf-muted">—</span>');
+        const head = view === 'country' ? 'Country' : 'Project';
+        const trs = list.map(r => `<tr><td><strong>${esc(r.name)}</strong></td>${r.months.map(v => `<td class="mf-num">${cells(v)}</td>`).join('')}<td class="mf-num"><strong>${fmtNum(sumOf(r), 0)}</strong></td></tr>`);
+        const foot = `<tfoot><tr><td>New formwork, all ${view === 'country' ? 'countries' : 'projects'}</td>${totals.map(v => `<td class="mf-num">${fmtNum(v, 0)}</td>`).join('')}<td class="mf-num">${fmtNum(grand, 0)}</td></tr></tfoot>`;
+        const best = barItems.reduce((m, x) => (x.v > m.v ? x : m), { label: '—', v: 0 });
+        const bestName = view === 'month' ? 'Busiest month' : view === 'country' ? 'Largest country' : 'Largest project';
+        const filtered = appState.ceoCountry || appState.ceoProject;
+        b.innerHTML = `<div class="mf-stats"><div class="mf-stat"><span>New formwork, ${MONTH_LABELS[0]} to ${MONTH_LABELS[MONTH_LABELS.length - 1]}</span><strong>${fmtNum(grand, 0)} m²</strong><em>${plural(list.length, view === 'country' ? 'country' : 'project', view === 'country' ? 'countries' : 'projects')}${filtered ? ' (filtered)' : ''}</em></div><div class="mf-stat"><span>${bestName}</span><strong>${esc(best.label)}</strong><em>${fmtNum(best.v, 0)} m²</em></div></div>`
+          + bars + tbl([head, ...MONTH_LABELS.map(l => `<span class="mf-num">${l}</span>`), 'Total m²'], trs, foot)
+          + '<p class="mf-note">A mockup for the CEO\'s feedback: the m² each month is the forecast keyed on the MR11 lines whose product is MFE New. It follows "View by" and the filters below.</p>';
+      }
+      // The CEO page redraws itself when its view or filters change: keep this card in step
+      // It sits just under the CEO page's filter bar, so it is lifted out before the page redraws and put back after
+      if (typeof window.renderCeo === 'function') window.renderCeo = (orig => function () {
+        const cardEl = $m('mf-ceo-months'), root = $m('ceo-content');
+        if (cardEl && root && root.contains(cardEl)) root.before(cardEl);
+        const out = orig.apply(this, arguments);
+        try {
+          if (cardEl && root && root.firstElementChild) root.firstElementChild.after(cardEl);
+          renderCeoMonths();
+        } catch (err) { console.error('[meeting-features]', err); }
+        return out;
+      })(window.renderCeo);
 
       // =====================================================================
       // Design & Shell Plan
@@ -454,11 +544,12 @@
       // Drawing, by page
       // =====================================================================
       const BY_TAB = {
-        1: () => { renderBlocks(); renderPriceTypes(); setBody('mf-bd-breakdown', breakdownHtml()); renderAttach('mf-bd-attach', 'BD', ['nca']); markRequired(); },
-        2: () => { renderPOs(); renderChecks(); renderAttach('mf-fin-attach', 'FINANCE', ['payment', 'po']); },
-        3: () => { renderDesignMaster(); renderLevels(); renderAttach('mf-des-attach', 'DESIGN', ['drawing']); },
-        5: () => { renderPlanProjects(); renderPlanOwn(); renderPlanPOs(); setBody('mf-plan-breakdown', breakdownHtml()); renderAttach('mf-plan-attach', 'PLANNING', ['comparison']); },
+        1: () => { renderBlocks(); renderPriceTypes(); setBody('mf-bd-breakdown', breakdownHtml()); markRequired(); },
+        2: () => { renderPOs(); renderChecks(); },
+        3: () => { renderDesignMaster(); renderLevels(); },
+        5: () => { renderPlanProjects(); renderPlanOwn(); renderPlanPOs(); setBody('mf-plan-breakdown', breakdownHtml()); },
         7: () => { renderPack(); },
+        15: () => { renderCeoMonths(); },
         8: () => { renderSite(); setBody('mf-site-breakdown', breakdownHtml()); }
       };
       function setBody(id, html) { const b = body(id); if (b) b.innerHTML = html; }
@@ -506,8 +597,29 @@
           case 'po-del': {
             if (!guard(['FINANCE'], 'remove POs')) return;
             const p = appState.purchaseOrders.find(x => x.id === id);
-            if (!p || !window.confirm(`Remove PO ${p.no}?`)) return;
-            return change(`Removed PO ${p.no}`, () => { appState.purchaseOrders = appState.purchaseOrders.filter(x => x.id !== id); });
+            if (!p) return;
+            const files = poFiles(id);
+            if (!window.confirm(`Remove PO ${p.no}?${files.length ? ` Its ${plural(files.length, 'document')} ${files.length > 1 ? 'are' : 'is'} deleted too.` : ''}`)) return;
+            files.forEach(f => fetch(`/api/files/${encodeURIComponent(f.id)}`, { method: 'DELETE', credentials: 'same-origin' }).catch(() => {}));
+            return change(`Removed PO ${p.no}`, () => {
+              appState.purchaseOrders = appState.purchaseOrders.filter(x => x.id !== id);
+              if (files.length) appState.attachFiles = appState.attachFiles.filter(f => !files.includes(f));
+            });
+          }
+          case 'po-ship': {
+            if (!guard(['FINANCE'], 'link POs to shipments')) return;
+            const p = appState.purchaseOrders.find(x => x.id === id);
+            if (!p) return;
+            const known = knownShipments().map(k => k.ref);
+            return askModal({
+              title: `Shipments for PO ${p.no}`,
+              desc: `The shipments this PO goes in, comma separated. A PO can be split over several shipments, and one shipment can carry several POs.${known.length ? ` Known for this project: ${known.join(', ')}.` : ''} Type - to unlink them all.`,
+              label: 'Shipment references', confirm: 'Save shipments', min: 0, value: shipsOf(p).join(', '),
+              onOk: text => {
+                const ships = cleanShips(text);
+                change(`PO ${p.no}: ${ships.length ? `linked to ${ships.join(', ')}` : 'no shipments linked'}`, () => { appState.purchaseOrders = appState.purchaseOrders.map(x => (x.id === id ? { ...x, shipments: ships } : x)); });
+              }
+            });
           }
           case 'chk-del':
             if (!guard(['FINANCE'], 'remove cross-checks')) return;
@@ -566,7 +678,7 @@
           case 'po-add':
             if (!guard(['FINANCE'], 'add POs')) return;
             if (appState.purchaseOrders.some(p => p.no.toLowerCase() === val('no').toLowerCase())) return notify('That PO is already listed.', 'error');
-            return change(`Added PO ${val('no')}`, () => { appState.purchaseOrders = [...appState.purchaseOrders, { id: uid('po'), no: val('no').slice(0, 60), date: val('date'), amount: num(val('amount')), note: val('note').slice(0, 300) }]; });
+            return change(`Added PO ${val('no')}`, () => { appState.purchaseOrders = [...appState.purchaseOrders, { id: uid('po'), no: val('no').slice(0, 60), date: val('date'), amount: num(val('amount')), note: val('note').slice(0, 300), shipments: cleanShips(val('ships')) }]; });
           case 'chk-add':
             if (!guard(['FINANCE'], 'record cross-checks')) return;
             return change(`Cross-check with ${CHECK_DEPTS[val('dept')]}: ${val('result') === 'MATCH' ? 'figures match' : 'figures do not match'}`, () => {

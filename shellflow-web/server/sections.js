@@ -239,6 +239,9 @@ const VALIDATORS = {
     pos.forEach(p => {
       if (!p || !SAFE_KEY.test(String(p.id || '')) || typeof p.no !== 'string' || !p.no.trim() || p.no.length > 60 || !(p.date === '' || p.date === undefined || DATE.test(p.date))
         || !(p.amount === null || p.amount === undefined || (isNum(p.amount) && p.amount >= 0 && p.amount <= 1e12)) || !isText(p.note, 300)) fail('A PO is not valid');
+      // The shipments a PO goes in: not one to one (2 POs in 1 shipment, or 1 PO in 2 shipments)
+      if (p.shipments !== undefined && (!Array.isArray(p.shipments) || p.shipments.length > 20
+        || p.shipments.some(x => typeof x !== 'string' || !x.trim() || x.length > 80) || new Set(p.shipments).size !== p.shipments.length)) fail('A PO is not valid');
     });
     const checks = list(d, 'crossChecks');
     if (checks.length > 500) fail('There are too many cross-checks');
@@ -290,7 +293,9 @@ const VALIDATORS = {
     files.forEach(f => {
       const ok = f && FILE_ID.test(String(f.id || '')) && ATTACH_DEPTS[f.dept] && /^[a-z]{2,20}$/.test(String(f.kind || ''))
         && typeof f.name === 'string' && f.name.trim() && f.name.length <= 160 && isNum(f.size) && f.size >= 0 && f.size <= 5000000
-        && isText(f.type, 100) && isText(f.by, 120) && isText(f.at, 40) && isText(f.note, 300);
+        && isText(f.type, 100) && isText(f.by, 120) && isText(f.at, 40) && isText(f.note, 300)
+        // A PO document names the PO it belongs to
+        && (f.po === undefined || SAFE_KEY.test(String(f.po)));
       if (!ok) fail('An attachment is not valid');
     });
   },

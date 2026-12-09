@@ -1150,6 +1150,16 @@
     .mf-seg button[aria-pressed="true"] { background: var(--steel); color: var(--steel-ink); }
     .mf-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .mf-viewbar:empty { display: none; }
+    .mf-btn.mf-xs { padding: 2px 8px; font-size: 11px; white-space: nowrap; }
+    .mf-form.mf-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; }
+    .mf-form.mf-inline .mf-file-in { max-width: 170px; padding: 2px 4px; font-size: 11px; }
+    .mf-file { display: flex; align-items: center; gap: 4px; }
+    .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0; }
+    .mf-ceo-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+    .mf-ceo-bar strong { font-family: var(--font-mono, ui-monospace, monospace); color: var(--ink-1, #1C1C1A); }
+    .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
+    .mf-ceo-col { width: 100%; max-width: 56px; height: 110px; display: flex; align-items: flex-end; background: var(--face); border-radius: var(--radius); overflow: hidden; }
+    .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }
     .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
     .sf-dl-open svg { width: 15px; height: 15px; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
