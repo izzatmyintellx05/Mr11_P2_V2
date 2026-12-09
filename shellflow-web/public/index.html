@@ -1258,8 +1258,9 @@
        the project's steps as one progress row, and a short "what is left" checklist.
        Everything sits under body.sf-guided, so "Classic layout" brings the old look back.
        ===================================================================== */
-    .gd-project, .gd-steps, .gd-guide, .gd-toggle { display: none; }
-    body.sf-guided .gd-toggle { display: inline-flex; }
+    .gd-project, .gd-steps, .gd-guide { display: none; }
+    /* The layout switch shows in both layouts, so the classic one can switch back */
+    .gd-toggle { display: inline-flex; }
     body.sf-guided { --side-w: 68px; background: #FFFFFF; }
     /* Header: white and quiet */
     body.sf-guided .sf-header, body.sf-guided .sf-bar { background: #FFFFFF; color: var(--ink); }
