@@ -1165,3 +1165,20 @@
     .mf-stat strong { font-size: 18px; font-variant-numeric: tabular-nums; }
     .mf-stat em { font-size: 11px; color: var(--ink-3); font-style: normal; }
     .sf-lc-supply { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
+
+    /* ---- Viacron upload dialog (Production page) ---- */
+    .sf-vc-card { max-width: 980px; max-height: calc(100vh - 2rem); overflow-y: auto; }
+    .sf-vc-scroll { max-height: 42vh; overflow: auto; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .sf-vc-table { width: 100%; border-collapse: collapse; }
+    .sf-vc-table th { text-align: left; font-weight: 700; color: #475569; background: #f8fafc; padding: 6px 10px; border-bottom: 1px solid #e2e8f0; }
+    .sf-vc-scroll .sf-vc-table th { position: sticky; top: 0; }
+    .sf-vc-table td { padding: 6px 10px; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+    .sf-vc-table tfoot td { font-weight: 700; background: #f8fafc; border-top: 1px solid #e2e8f0; }
+    .sf-vc-warn { background: #fffbeb; border: 1px solid #fcd34d; color: #78350f; border-radius: 10px; padding: 12px 14px; }
+    .sf-vc-warn .sf-vc-table th { background: #fef3c7; color: #78350f; }
+    .sf-vc-sel { min-height: 36px; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 8px; background: #fff; max-width: 320px; }
+    .sf-vc-sel.is-open { border-color: #d97706; box-shadow: 0 0 0 2px #fde68a; }
+    .sf-vc-old { color: #94a3b8; text-decoration: line-through; font-weight: 400; }
+    .sf-vc-note { display: block; font-size: 10px; color: #b45309; }
+    .sf-vc-err { color: #be123c; font-weight: 600; }
+    .sf-vc-link { font-weight: 700; text-decoration: underline; color: inherit; }
