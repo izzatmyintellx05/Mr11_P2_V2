@@ -91,6 +91,8 @@
       }
       const streamNo = text => { const m = /(\d+)/.exec(String(text || '')); return m ? +m[1] : null; };
       const lineLabel = r => [r._line.stream, r._line.blocks, r._line.formwork].filter(Boolean).join(' · ') || 'Line';
+      // A Viacron stream that needs a line choice, e.g. "ARTEK S1"
+      const groupName = x => `${x.short} ${x.stream || '(no stream number)'}`;
       // The line a unit goes to: the only line, or the one whose stream number matches S<n>
       function autoLine(p, rest) {
         if (p.lines.length === 1) return p.lines[0];
@@ -120,7 +122,10 @@
         const mem = memory();
         const byShort = {};
         list.forEach(p => { if (p.short) byShort[p.short] = p; });
-        const unknown = [], unmatched = [], perLine = new Map();
+        const unknown = [], perLine = new Map();
+        // Units that match no single line are asked about once per project and stream (ARTEK S1),
+        // not once per unit; units with no stream number are one group per project
+        const groups = new Map();
         Object.entries(state.file.groups).sort().forEach(([short, g]) => {
           let p = byShort[short];
           if (!p) {
@@ -134,13 +139,20 @@
             if (!p) return;
           }
           Object.entries(g.units).forEach(([rest, u]) => {
-            const id = `${short}|${rest}`;
             let line = autoLine(p, rest);
             if (!line) {
-              const was = mem.lines[id];
-              const earlier = was === SKIP ? SKIP : was && p.lines.some(r => sheet().lineOf(r) === was) ? was : undefined;
-              const pick = state.lineFor[id] !== undefined ? state.lineFor[id] : earlier;
-              unmatched.push({ id, short, rest, u, p, pick, earlier });
+              const sn = /^S(\d+)/.exec(rest);
+              const stream = sn ? `S${sn[1]}` : '';
+              const id = `${short}|${stream || '-'}`;
+              let grp = groups.get(id);
+              if (!grp) {
+                const was = mem.lines[id];
+                const earlier = was === SKIP ? SKIP : was && p.lines.some(r => sheet().lineOf(r) === was) ? was : undefined;
+                grp = { id, short, stream, units: [], m2: 0, p, earlier, pick: state.lineFor[id] !== undefined ? state.lineFor[id] : earlier };
+                groups.set(id, grp);
+              }
+              grp.units.push(rest); grp.m2 += u.m2;
+              const pick = grp.pick;
               if (!pick || pick === SKIP) return;
               line = p.lines.find(r => sheet().lineOf(r) === pick);
               if (!line) return;
@@ -152,6 +164,7 @@
             perLine.set(k, e);
           });
         });
+        const unmatched = [...groups.values()];
         const open = unknown.filter(x => !x.pick).length + unmatched.filter(x => !x.pick).length;
         return { list, unknown, unmatched, lines: [...perLine.values()], open };
       }
@@ -195,9 +208,9 @@
               return `<tr><td class="font-mono font-bold">${esc(x.short)}</td><td>${esc([...x.g.names].join(', '))}</td><td class="text-right">${fmtNum(units.reduce((a, u) => a + u.pcs, 0), 0)}</td><td class="text-right">${fmtNum(units.reduce((a, u) => a + u.m2, 0))}</td>
                 <td><select data-vc-project="${esc(x.short)}" aria-label="Project for ${esc(x.short)}" class="sf-vc-sel ${x.pick ? '' : 'is-open'}"><option value="">Choose…</option>${opt(SKIP, "Don't import", x.pick)}${projOpts(x.pick)}</select></td></tr>`;
             }).join('')}</tbody></table>`;
-        const lineRows = rows => `<table class="sf-vc-table mt-2"><thead><tr><th>Unit</th><th>Project</th><th class="text-right">m²</th><th>Put it on</th></tr></thead><tbody>
-            ${rows.map(x => `<tr><td class="font-mono">${esc(x.short)}-${esc(x.rest)}</td><td>${esc(x.p.name)}</td><td class="text-right">${fmtNum(x.u.m2)}</td>
-              <td><select data-vc-line="${esc(x.id)}" aria-label="Line for ${esc(x.short)}-${esc(x.rest)}" class="sf-vc-sel ${x.pick ? '' : 'is-open'}"><option value="">Choose…</option>${opt(SKIP, "Don't import", x.pick)}${x.p.lines.map(r => opt(sheet().lineOf(r), lineLabel(r), x.pick)).join('')}</select></td></tr>`).join('')}</tbody></table>`;
+        const lineRows = rows => `<table class="sf-vc-table mt-2"><thead><tr><th>Viacron stream</th><th>Units</th><th>Project</th><th class="text-right">m²</th><th>Put it on</th></tr></thead><tbody>
+            ${rows.map(x => `<tr><td class="font-mono font-bold">${esc(groupName(x))}</td><td title="${esc(x.units.map(u => `${x.short}-${u}`).join(', '))}">${x.units.length} unit${x.units.length === 1 ? '' : 's'}</td><td>${esc(x.p.name)}</td><td class="text-right">${fmtNum(x.m2)}</td>
+              <td><select data-vc-line="${esc(x.id)}" aria-label="Line for ${esc(groupName(x))}" class="sf-vc-sel ${x.pick ? '' : 'is-open'}"><option value="">Choose…</option>${opt(SKIP, "Don't import", x.pick)}${x.p.lines.map(r => opt(sheet().lineOf(r), lineLabel(r), x.pick)).join('')}</select></td></tr>`).join('')}</tbody></table>`;
         // New this time: they need a choice before saving
         const askP = pl.unknown.filter(x => !x.earlier), askL = pl.unmatched.filter(x => !x.earlier);
         const openP = askP.filter(x => !x.pick).length;
@@ -207,7 +220,7 @@
             ${askP.length ? `<p class="mt-1">These short names do not match any project on MR11. Pick the project each one belongs to, or leave it out. Your choice is remembered for the next uploads, but please also get the short names fixed so they match.</p>
             ${openP > 1 ? `<p class="mt-2">Viacron also lists projects MR11 does not track. Once you have picked the ones that belong to MR11, <button type="button" data-vc-skip-rest class="sf-vc-link">leave out the other ${openP}</button>.</p>` : ''}
             ${projRows(askP)}` : ''}
-            ${askL.length ? `<p class="mt-3">These units do not match one line of their project (S1 = Stream 1, S2 = Stream 2…). Pick the line, or leave them out.</p>${lineRows(askL)}` : ''}
+            ${askL.length ? `<p class="mt-3">These streams do not match one line of their project (S1 = Stream 1, S2 = Stream 2…). Pick the line for each, or leave it out.</p>${lineRows(askL)}` : ''}
           </div>` : '';
         // Matched by an earlier upload's choice: no choice needed, but the names still do not match
         const knownP = pl.unknown.filter(x => x.earlier), knownL = pl.unmatched.filter(x => x.earlier);
@@ -217,8 +230,8 @@
           <div class="sf-vc-known" role="status">
             <p class="font-bold">${putP.length ? `${putP.length} short name${putP.length === 1 ? '' : 's'} in Viacron still ${putP.length === 1 ? 'does' : 'do'} not match MR11` : 'Matched by earlier choices'}</p>
             ${putP.length ? `<p class="mt-1">They were put where someone chose on an earlier upload. Please get the short names fixed so they match (in Viacron, or ask Planning to change the one on MR11). Change a choice here if it was wrong.</p>${projRows(putP)}` : ''}
-            ${putL.length ? `<p class="mt-3">Units put on a line chosen on an earlier upload:</p>${lineRows(putL)}` : ''}
-            ${outP.length || outL.length ? `<details class="mt-3" data-vc-out ${state.outOpen ? 'open' : ''}><summary class="cursor-pointer font-semibold">${[outP.length ? `${outP.length} Viacron project${outP.length === 1 ? '' : 's'}` : '', outL.length ? `${outL.length} unit${outL.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} left out by earlier choices</summary>
+            ${putL.length ? `<p class="mt-3">Streams put on a line chosen on an earlier upload:</p>${lineRows(putL)}` : ''}
+            ${outP.length || outL.length ? `<details class="mt-3" data-vc-out ${state.outOpen ? 'open' : ''}><summary class="cursor-pointer font-semibold">${[outP.length ? `${outP.length} Viacron project${outP.length === 1 ? '' : 's'}` : '', outL.length ? `${outL.length} stream${outL.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} left out by earlier choices</summary>
               ${outP.length ? projRows(outP) : ''}${outL.length ? lineRows(outL) : ''}</details>` : ''}
           </div>` : '';
         const preview = changes.length ? `<table class="sf-vc-table"><thead><tr><th>Project</th><th>Line</th>${SOURCES.map(([, l]) => `<th class="text-right">${l}</th>`).join('')}<th class="text-right">Produced m² that day</th></tr></thead><tbody>
@@ -283,7 +296,7 @@
         pl.unmatched.forEach(x => {
           if (!LINE_KEY.test(x.id) || mem.lines[x.id] === x.pick) return;
           mem.lines[x.id] = x.pick;
-          remembered.push(x.pick === SKIP ? `${x.short}-${x.rest} left out` : `${x.short}-${x.rest} → ${lineLabel(x.p.lines.find(r => sheet().lineOf(r) === x.pick))}`);
+          remembered.push(x.pick === SKIP ? `${groupName(x)} left out` : `${groupName(x)} → ${lineLabel(x.p.lines.find(r => sheet().lineOf(r) === x.pick))}`);
         });
         if (remembered.length) {
           appState.viacronMap = mem;

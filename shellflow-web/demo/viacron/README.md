@@ -70,8 +70,8 @@ What each demo project shows:
 |---|---|---|
 | Harbour Point Residences | ITPL | Exact match, one line: everything goes on it |
 | Megah Central Towers | MEG | Exact match, two streams: S1 → Stream 1, S2 → Stream 2 |
-| Celestia Park Residences | TCP | S3 → Stream 3; MR11 has no Stream 5, so its S5 units ask for a line |
-| Arte Kepong | ARTEK | Two lines on Stream 1, so S1 asks which one; S2 goes by itself |
+| Celestia Park Residences | TCP | S3 → Stream 3; MR11 has no Stream 5, so S5 asks for a line (one choice for all its units) |
+| Arte Kepong | ARTEK | Two lines on Stream 1, so S1 asks which one (one choice for all its units); S2 goes by itself |
 | Montaire Heights | MTR | Viacron says **MON**: amber box the first time, blue box after that |
 | Quarter Life Suites | TFH | Viacron says **25H**: once it's picked, its S2 goes to Stream 2 |
 | Sentosa Lakeside Villas | (none) | Shown as "(no short name yet)" in the project list |

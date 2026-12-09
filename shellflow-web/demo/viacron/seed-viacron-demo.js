@@ -41,7 +41,7 @@ const PROJECTS = [
     case: 'Exact match, two streams: S1 goes to Stream 1, S2 to Stream 2',
     lines: [line('L1', 'Stream 1', 'Block A', MIVAN, 'MFE New', 1200), line('L2', 'Stream 2', 'Block B', MIVAN, 'MFE New', 3000)] },
   { name: 'Celestia Park Residences', short: 'TCP', no: '260223', country: 'India', pic: 'Alex Tan', release: true,
-    case: 'Exact match, but Viacron has S5 and MR11 has no Stream 5: asks for the line',
+    case: 'Exact match, but Viacron has S5 and MR11 has no Stream 5: asks once for the line',
     lines: [line('L1', 'Stream 3', 'Block C', MIVAN, 'MFE New', 900), line('L2', 'Stream 4', 'Block D', DECK, 'MFE New', 400)] },
   { name: 'Arte Kepong', short: 'ARTEK', no: '260231', country: 'Malaysia (MY)', pic: 'Alex Tan', release: true,
     case: 'Exact match, two lines on Stream 1: asks which one for S1; S2 goes by itself',
