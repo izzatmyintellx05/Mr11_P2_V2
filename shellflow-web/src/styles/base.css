@@ -1185,3 +1185,6 @@
     /* The Viacron upload button: the same black as the form buttons (.mf-primary), so it stands out */
     .sf-btn.sf-btn-sm.sf-btn-steel { background: var(--steel); border-color: var(--steel); color: var(--steel-ink); font-weight: 700; }
     .sf-btn.sf-btn-sm.sf-btn-steel:hover { background: var(--steel-raised); border-color: var(--steel-raised); }
+    /* Matched by an earlier choice: a reminder, not a blocker */
+    .sf-vc-known { background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; border-radius: 10px; padding: 12px 14px; }
+    .sf-vc-known .sf-vc-table th { background: #dbeafe; color: #1e3a8a; }

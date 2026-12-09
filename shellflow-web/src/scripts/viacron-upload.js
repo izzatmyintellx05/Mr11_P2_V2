@@ -100,17 +100,35 @@
         return hits.length === 1 ? hits[0] : null;
       }
 
+      // ---- Choices remembered from earlier uploads (saved section viacronMap; Production keeps it) ----
+      // projects: Viacron short name -> MR11 project id or "Don't import"; lines: "SHORT|unit" -> line id.
+      // A short name that matches a project directly always wins, so fixing the names takes over.
+      const SHORT_KEY = /^[A-Z0-9]{1,20}$/, LINE_KEY = /^[A-Z0-9]{1,20}\|[A-Z0-9 ._/-]{0,60}$/;
+      function memory() {
+        const m = appState.viacronMap;
+        const ok = m && typeof m === 'object' && !Array.isArray(m);
+        return { projects: { ...((ok && m.projects) || {}) }, lines: { ...((ok && m.lines) || {}) } };
+      }
+      // Saved against the project's own id, the same whichever project is open when uploading
+      const activeId = () => window.MR11_ACTIVE_PROJECT || 'P1';
+      const idOf = key => (key === 'LIVE' ? activeId() : key);
+      const keyOf = id => (id === activeId() ? 'LIVE' : id);
+
       // ---- Working out where everything goes, with the uploader's choices ----
       function plan() {
         const list = projects();
+        const mem = memory();
         const byShort = {};
         list.forEach(p => { if (p.short) byShort[p.short] = p; });
         const unknown = [], unmatched = [], perLine = new Map();
         Object.entries(state.file.groups).sort().forEach(([short, g]) => {
           let p = byShort[short];
           if (!p) {
-            const pick = state.projectFor[short];
-            unknown.push({ short, g, pick });
+            // An earlier upload's choice counts while its project still exists
+            const was = mem.projects[short];
+            const earlier = was === SKIP ? SKIP : was && list.some(x => x.key === keyOf(was)) ? keyOf(was) : undefined;
+            const pick = state.projectFor[short] !== undefined ? state.projectFor[short] : earlier;
+            unknown.push({ short, g, pick, earlier });
             if (!pick || pick === SKIP) return;
             p = list.find(x => x.key === pick);
             if (!p) return;
@@ -119,8 +137,10 @@
             const id = `${short}|${rest}`;
             let line = autoLine(p, rest);
             if (!line) {
-              const pick = state.lineFor[id];
-              unmatched.push({ id, short, rest, u, p, pick });
+              const was = mem.lines[id];
+              const earlier = was === SKIP ? SKIP : was && p.lines.some(r => sheet().lineOf(r) === was) ? was : undefined;
+              const pick = state.lineFor[id] !== undefined ? state.lineFor[id] : earlier;
+              unmatched.push({ id, short, rest, u, p, pick, earlier });
               if (!pick || pick === SKIP) return;
               line = p.lines.find(r => sheet().lineOf(r) === pick);
               if (!line) return;
@@ -168,21 +188,38 @@
         const future = state.date > todayIso();
         const sorted = pl.list.slice().sort((a, b) => a.name.localeCompare(b.name));
         const projOpts = cur => sorted.map(p => opt(p.key, `${p.name}${p.short ? ` (${p.short})` : ' (no short name yet)'}`, cur)).join('');
-        const warn = (pl.unknown.length || pl.unmatched.length) ? `
-          <div class="sf-vc-warn" role="alert">
-            <p class="font-bold">Some rows need you to choose where they go</p>
-            ${pl.unknown.length ? `<p class="mt-1">These short names do not match any project on MR11. Pick the project each one belongs to, or leave it out. Then ask Planning to set that short name on the project, so it matches next time.</p>
-            ${pl.unknown.filter(x => !x.pick).length > 1 ? `<p class="mt-2">Viacron also lists projects MR11 does not track. Once you have picked the ones that belong to MR11, <button type="button" data-vc-skip-rest class="sf-vc-link">leave out the other ${pl.unknown.filter(x => !x.pick).length}</button>.</p>` : ''}
-            <table class="sf-vc-table mt-2"><thead><tr><th>Short name in Viacron</th><th>Viacron project</th><th class="text-right">Pieces</th><th class="text-right">m²</th><th>Put it in</th></tr></thead><tbody>
-            ${pl.unknown.map(x => {
+        // Rows of the two kinds of choice, used by both boxes
+        const projRows = rows => `<table class="sf-vc-table mt-2"><thead><tr><th>Short name in Viacron</th><th>Viacron project</th><th class="text-right">Pieces</th><th class="text-right">m²</th><th>Put it in</th></tr></thead><tbody>
+            ${rows.map(x => {
               const units = Object.values(x.g.units);
               return `<tr><td class="font-mono font-bold">${esc(x.short)}</td><td>${esc([...x.g.names].join(', '))}</td><td class="text-right">${fmtNum(units.reduce((a, u) => a + u.pcs, 0), 0)}</td><td class="text-right">${fmtNum(units.reduce((a, u) => a + u.m2, 0))}</td>
                 <td><select data-vc-project="${esc(x.short)}" aria-label="Project for ${esc(x.short)}" class="sf-vc-sel ${x.pick ? '' : 'is-open'}"><option value="">Choose…</option>${opt(SKIP, "Don't import", x.pick)}${projOpts(x.pick)}</select></td></tr>`;
-            }).join('')}</tbody></table>` : ''}
-            ${pl.unmatched.length ? `<p class="mt-3">These units do not match one line of their project (S1 = Stream 1, S2 = Stream 2…). Pick the line, or leave them out.</p>
-            <table class="sf-vc-table mt-2"><thead><tr><th>Unit</th><th>Project</th><th class="text-right">m²</th><th>Put it on</th></tr></thead><tbody>
-            ${pl.unmatched.map(x => `<tr><td class="font-mono">${esc(x.short)}-${esc(x.rest)}</td><td>${esc(x.p.name)}</td><td class="text-right">${fmtNum(x.u.m2)}</td>
-              <td><select data-vc-line="${esc(x.id)}" aria-label="Line for ${esc(x.short)}-${esc(x.rest)}" class="sf-vc-sel ${x.pick ? '' : 'is-open'}"><option value="">Choose…</option>${opt(SKIP, "Don't import", x.pick)}${x.p.lines.map(r => opt(sheet().lineOf(r), lineLabel(r), x.pick)).join('')}</select></td></tr>`).join('')}</tbody></table>` : ''}
+            }).join('')}</tbody></table>`;
+        const lineRows = rows => `<table class="sf-vc-table mt-2"><thead><tr><th>Unit</th><th>Project</th><th class="text-right">m²</th><th>Put it on</th></tr></thead><tbody>
+            ${rows.map(x => `<tr><td class="font-mono">${esc(x.short)}-${esc(x.rest)}</td><td>${esc(x.p.name)}</td><td class="text-right">${fmtNum(x.u.m2)}</td>
+              <td><select data-vc-line="${esc(x.id)}" aria-label="Line for ${esc(x.short)}-${esc(x.rest)}" class="sf-vc-sel ${x.pick ? '' : 'is-open'}"><option value="">Choose…</option>${opt(SKIP, "Don't import", x.pick)}${x.p.lines.map(r => opt(sheet().lineOf(r), lineLabel(r), x.pick)).join('')}</select></td></tr>`).join('')}</tbody></table>`;
+        // New this time: they need a choice before saving
+        const askP = pl.unknown.filter(x => !x.earlier), askL = pl.unmatched.filter(x => !x.earlier);
+        const openP = askP.filter(x => !x.pick).length;
+        const warn = (askP.length || askL.length) ? `
+          <div class="sf-vc-warn" role="alert">
+            <p class="font-bold">Some rows need you to choose where they go</p>
+            ${askP.length ? `<p class="mt-1">These short names do not match any project on MR11. Pick the project each one belongs to, or leave it out. Your choice is remembered for the next uploads, but please also get the short names fixed so they match.</p>
+            ${openP > 1 ? `<p class="mt-2">Viacron also lists projects MR11 does not track. Once you have picked the ones that belong to MR11, <button type="button" data-vc-skip-rest class="sf-vc-link">leave out the other ${openP}</button>.</p>` : ''}
+            ${projRows(askP)}` : ''}
+            ${askL.length ? `<p class="mt-3">These units do not match one line of their project (S1 = Stream 1, S2 = Stream 2…). Pick the line, or leave them out.</p>${lineRows(askL)}` : ''}
+          </div>` : '';
+        // Matched by an earlier upload's choice: no choice needed, but the names still do not match
+        const knownP = pl.unknown.filter(x => x.earlier), knownL = pl.unmatched.filter(x => x.earlier);
+        const putP = knownP.filter(x => x.earlier !== SKIP), outP = knownP.filter(x => x.earlier === SKIP);
+        const putL = knownL.filter(x => x.earlier !== SKIP), outL = knownL.filter(x => x.earlier === SKIP);
+        const known = knownP.length || knownL.length ? `
+          <div class="sf-vc-known" role="status">
+            <p class="font-bold">${putP.length ? `${putP.length} short name${putP.length === 1 ? '' : 's'} in Viacron still ${putP.length === 1 ? 'does' : 'do'} not match MR11` : 'Matched by earlier choices'}</p>
+            ${putP.length ? `<p class="mt-1">They were put where someone chose on an earlier upload. Please get the short names fixed so they match (in Viacron, or ask Planning to change the one on MR11). Change a choice here if it was wrong.</p>${projRows(putP)}` : ''}
+            ${putL.length ? `<p class="mt-3">Units put on a line chosen on an earlier upload:</p>${lineRows(putL)}` : ''}
+            ${outP.length || outL.length ? `<details class="mt-3" data-vc-out ${state.outOpen ? 'open' : ''}><summary class="cursor-pointer font-semibold">${[outP.length ? `${outP.length} Viacron project${outP.length === 1 ? '' : 's'}` : '', outL.length ? `${outL.length} unit${outL.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} left out by earlier choices</summary>
+              ${outP.length ? projRows(outP) : ''}${outL.length ? lineRows(outL) : ''}</details>` : ''}
           </div>` : '';
         const preview = changes.length ? `<table class="sf-vc-table"><thead><tr><th>Project</th><th>Line</th>${SOURCES.map(([, l]) => `<th class="text-right">${l}</th>`).join('')}<th class="text-right">Produced m² that day</th></tr></thead><tbody>
           ${changes.sort((a, b) => a.p.name.localeCompare(b.p.name)).map(c => `<tr>
@@ -204,6 +241,7 @@
           </div>
           ${future ? '<p class="sf-vc-err" role="alert">The date cannot be in the future.</p>' : ''}
           ${warn}
+          ${known}
           <div><p class="font-bold text-slate-900 mb-1">What will be saved (the ${esc(state.date)} column of the Production sheet)</p>
             <p class="text-slate-500 mb-2">Where a day already has a figure it is replaced (old → new). Cumulative Produced moves by the difference.</p>
             <div class="sf-vc-scroll">${preview}</div></div>
@@ -229,13 +267,35 @@
           if (await sheet().setDay(e.line, f, after)) { saved++; total += after; } else failed++;
         }
         const name = appState.me && appState.me.name;
+        const by = `${ROLES[appState.role] || appState.role}${name ? ` (${name})` : ''}`;
         const date = state.date;
         const left = pl.unknown.filter(x => x.pick === SKIP).map(x => x.short);
-        logActivity(`Production: Viacron file ${state.file.name} uploaded for ${date} by ${ROLES[appState.role] || appState.role}${name ? ` (${name})` : ''}: ${fmtNum(total)} m² on ${saved} line${saved === 1 ? '' : 's'}${left.length ? `; left out ${left.join(', ')}` : ''}`);
+        logActivity(`Production: Viacron file ${state.file.name} uploaded for ${date} by ${by}: ${fmtNum(total)} m² on ${saved} line${saved === 1 ? '' : 's'}${left.length ? `; left out ${left.join(', ')}` : ''}`);
+        // Remember this upload's choices, so the next upload puts these short names and units there again
+        const mem = memory();
+        const remembered = [];
+        pl.unknown.forEach(x => {
+          const v = x.pick === SKIP ? SKIP : idOf(x.pick);
+          if (!SHORT_KEY.test(x.short) || mem.projects[x.short] === v) return;
+          mem.projects[x.short] = v;
+          remembered.push(v === SKIP ? `${x.short} left out` : `${x.short} → ${(pl.list.find(p => p.key === x.pick) || {}).name || v}`);
+        });
+        pl.unmatched.forEach(x => {
+          if (!LINE_KEY.test(x.id) || mem.lines[x.id] === x.pick) return;
+          mem.lines[x.id] = x.pick;
+          remembered.push(x.pick === SKIP ? `${x.short}-${x.rest} left out` : `${x.short}-${x.rest} → ${lineLabel(x.p.lines.find(r => sheet().lineOf(r) === x.pick))}`);
+        });
+        if (remembered.length) {
+          appState.viacronMap = mem;
+          logActivity(`Production: Viacron choices remembered for the next uploads by ${by}: ${remembered.length > 8 ? `${remembered.slice(0, 8).join('; ')} and ${remembered.length - 8} more` : remembered.join('; ')}`);
+        }
+        // The names that still do not match get their own warning, every upload, until they are fixed
+        const stillWrong = pl.unknown.filter(x => x.earlier && x.earlier !== SKIP && x.pick && x.pick !== SKIP).map(x => x.short);
         close();
         refreshAll();
         if (failed) notify(`${saved} line${saved === 1 ? '' : 's'} saved, ${failed} could not be saved. Upload the file again to retry them.`, 'error');
         else notify(`Viacron upload saved: ${fmtNum(total)} m² on ${saved} line${saved === 1 ? '' : 's'} for ${date}.`, 'success');
+        if (stillWrong.length) notify(`Short name${stillWrong.length === 1 ? '' : 's'} ${stillWrong.join(', ')} in Viacron still ${stillWrong.length === 1 ? 'does' : 'do'} not match MR11. ${stillWrong.length === 1 ? 'It was' : 'They were'} matched by an earlier choice; please get ${stillWrong.length === 1 ? 'it' : 'them'} fixed.`, 'info');
       }
 
       // ---- Wiring ----
@@ -280,4 +340,6 @@
         else if (el.dataset.vcDate !== undefined && el.value) { state.date = el.value; draw(); box().querySelector('[data-vc-date]')?.focus(); }
       });
       document.addEventListener('keydown', e => { if (e.key === 'Escape' && state && !state.saving) close(); });
+      // Keep the "left out by earlier choices" fold open across redraws
+      document.addEventListener('toggle', e => { if (state && e.target.matches && e.target.matches('[data-vc-out]')) state.outOpen = e.target.open; }, true);
     })();
