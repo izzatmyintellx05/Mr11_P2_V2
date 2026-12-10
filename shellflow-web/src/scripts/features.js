@@ -12,7 +12,7 @@
       4: { step: 5, name: 'Production', purpose: 'Daily produced m², not-produced reasons and yard readiness', icon: 'factory' },
       6: { name: 'Dispatch Readiness', purpose: 'Five-point dispatch gate and the 4-way m² check', icon: 'shield-check' },
       7: { step: 6, name: 'Dispatch', purpose: 'Local and overseas dispatch, readiness gate, lorries and ETD log', icon: 'truck' },
-      8: { step: 7, name: 'Site Receiving', purpose: 'Deliveries, site progress and incidents', icon: 'hard-hat' },
+      8: { step: 7, name: 'Site Receiving', purpose: 'Deliveries and site progress', icon: 'hard-hat' },
       9: { step: 8, name: 'Master Schedule', purpose: 'The MR11 master operations ledger: every contract, live from steps 1 to 7', icon: 'sheet' },
       18: { name: 'My Work', purpose: 'Everything waiting on you, in one list', icon: 'inbox' },
       10: { name: 'Alerts & Reminders', purpose: 'Rule-based alerts and dated reminders', icon: 'bell-ring' },

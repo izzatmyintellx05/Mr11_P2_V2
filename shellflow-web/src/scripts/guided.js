@@ -80,7 +80,8 @@
         // Cards drawn after the page's last pass (POs, cross-checks ...) become foldable here too
         if (typeof enhanceCollapsibles === 'function') enhanceCollapsibles();
         const panel = $g(`step-panel-${appState.activeTab}`);
-        return [...((panel && panel.querySelectorAll('.sf-collapsible')) || [])].filter(c => c.offsetParent !== null && c.dataset.sfKey);
+        // The Design card's pop-up (design-card.js) is not a section of the page
+        return [...((panel && panel.querySelectorAll('.sf-collapsible')) || [])].filter(c => c.offsetParent !== null && c.dataset.sfKey && !c.closest('.sf-dc-overlay'));
       }
       function renderGuide() {
         const t = appState.activeTab;

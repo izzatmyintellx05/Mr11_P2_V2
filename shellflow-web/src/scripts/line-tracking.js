@@ -11,12 +11,6 @@
           { f: 'paidDate', label: 'Date received', type: 'date', def: r => r.paymentDate }
         ],
         info: r => `${esc(r.paymentTerm)} · advance due ${formatUSD((r._value || 0) * (r.advancePct || 0) / 100)}` },
-      { key: 'lineDesign', page: 3, roles: ['SHELLPLAN', 'DESIGN'], title: 'Design by MR11 line', hint: 'Set each line to Completed when designed.',
-        cols: [
-          { f: 'designStatus', label: 'Design status', type: 'select', options: ['Not started', 'Ongoing', 'Completed'], def: r => r.designStatus },
-          { f: 'designM2', label: 'Design m²', type: 'number', def: r => r.designFinal },
-          { f: 'designDate', label: 'Released on', type: 'date', def: r => (/^\d{4}-/.test(r.designDate) ? r.designDate : '') }
-        ] },
       { key: 'lineProduction', page: 4, roles: ['PLANNING', 'PRODUCTION'], title: 'Production by MR11 line', hint: 'Processed and produced m² for each line.',
         cols: [
           { f: 'processedM2', label: 'Processed m²', type: 'number', def: r => processedOf(r) },
@@ -44,9 +38,6 @@
       const id = r._line.id;
       const o = (k, f) => lineOwn(k, id, f);
       const x = { ...r, _split: { designFinal: r.designFinal, producedM2: r.producedM2, shippedM2: r.shippedM2 } };
-      if (o('lineDesign', 'designStatus') !== undefined) x.designStatus = o('lineDesign', 'designStatus');
-      if (o('lineDesign', 'designM2') !== undefined) x.designFinal = o('lineDesign', 'designM2');
-      if (o('lineDesign', 'designDate') !== undefined) x.designDate = o('lineDesign', 'designDate');
       if (o('lineProduction', 'processedM2') !== undefined) x._ownProcessed = o('lineProduction', 'processedM2');
       if (o('lineProduction', 'producedM2') !== undefined) x.producedM2 = o('lineProduction', 'producedM2');
       if (o('lineProduction', 'producedDate') !== undefined) x.producedDate = o('lineProduction', 'producedDate');
@@ -151,6 +142,8 @@
     const EDIT_PAGES = [
       { roles: ['BD'], page: 1, name: 'Business Development' },
       { roles: ['PLANNING'], page: 5, name: 'Planning', key: 'planning' },
+      // Design keeps its figures per project, in its master table (dept-tables.js)
+      { roles: ['SHELLPLAN', 'DESIGN'], page: 3, name: PAGES[3]?.name || 'Design', key: 'design' },
       ...LINE_TRACKS.map(t => ({ roles: t.page === 4 ? t.roles.filter(r => r !== 'PLANNING') : t.roles, page: t.page, name: PAGES[t.page]?.name || t.title, key: t.key }))
     ].sort((a, b) => (PAGES[a.page]?.step || 0) - (PAGES[b.page]?.step || 0));
     // The pages for the role you are working as; an administrator can open any of them
@@ -160,7 +153,9 @@
       if (!target || !tabAllowed(page)) { notify('Your role cannot edit that page. Ask an administrator for access.', 'error'); return; }
       switchTab(page);
       const index = appState.mr11Lines.findIndex(l => l.id === lineId);
-      const row = target.key ? document.querySelector(`#lt-${target.key} [data-id="${CSS.escape(lineId)}"]`)?.closest('tr') : document.querySelector(`#bd-lines tr[data-line="${index}"]`);
+      // Design's table has one row per project: the open project's row
+      const row = target.key === 'design' ? document.querySelector('#lt-design [data-proj="LIVE"]')?.closest('tr')
+        : target.key ? document.querySelector(`#lt-${target.key} [data-id="${CSS.escape(lineId)}"]`)?.closest('tr') : document.querySelector(`#bd-lines tr[data-line="${index}"]`);
       if (!row) return;
       row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       row.classList.remove('sf-flash'); void row.offsetWidth; row.classList.add('sf-flash');

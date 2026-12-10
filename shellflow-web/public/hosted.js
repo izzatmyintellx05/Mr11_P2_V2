@@ -34,7 +34,6 @@
     yard: ['yardEvidence', 'confirmOver'],
     logistics: ['lorries', 'etdLog', 'sailedM2', 'packLog'],
     site: ['siteRegister', 'siteProgressM2'],
-    incidents: ['incidents'],
     releases: ['releases'],
     rules: ['rules', 'lmeCash'],
     approvals: ['approvals'],
@@ -56,14 +55,14 @@
     attachments: ['attachFiles'],
     // Shell Plan's split of each MR11 line into streams (the actual NCA m²)
     streams: ['streamPlan'],
-    lineFinance: ['lineFinance'], lineDesign: ['lineDesign'], lineProduction: ['lineProduction'], lineDispatch: ['lineDispatch'], lineSite: ['lineSite']
+    lineFinance: ['lineFinance'], lineProduction: ['lineProduction'], lineDispatch: ['lineDispatch'], lineSite: ['lineSite']
   };
   const WRITERS = {
     form_bd: ['BD'], form_design: ['SHELLPLAN', 'DESIGN'], form_gate: ['PLANNING', 'PRODUCTION', 'DISPATCH'], finance: ['FINANCE'], bankLines: null,
     nca: ['BD', 'SHELLPLAN', 'DESIGN'], shell: ['SHELLPLAN', 'DESIGN'], items: ['DESIGN', 'PRODUCTION'], panels: ['PLANNING', 'PRODUCTION', 'DISPATCH'], yard: ['PRODUCTION', 'DISPATCH'],
-    logistics: ['DISPATCH'], site: null, incidents: ['DISPATCH', 'FINANCE'], releases: [], rules: [], referenceRows: ['FINANCE', 'DISPATCH'],
+    logistics: ['DISPATCH'], site: null, releases: [], rules: [], referenceRows: ['FINANCE', 'DISPATCH'],
     approvals: null, reminders: null, reports: null, activity: null, updates: null, notes: null, comments: null, lines: ['BD'], streams: ['SHELLPLAN', 'DESIGN'],
-    lineFinance: ['FINANCE'], lineDesign: ['SHELLPLAN', 'DESIGN'], lineProduction: ['PLANNING', 'PRODUCTION'], lineDispatch: ['DISPATCH'], lineSite: ['DISPATCH'],
+    lineFinance: ['FINANCE'], lineProduction: ['PLANNING', 'PRODUCTION'], lineDispatch: ['DISPATCH'], lineSite: ['DISPATCH'],
     projects: ['BD'], summary: null, planning: ['PLANNING'], siteStatus: ['SITE', 'DISPATCH'], containers: ['DISPATCH'], shortNames: ['BD', 'PLANNING'], viacronMap: ['PRODUCTION'], attachments: null
   };
   const mayWrite = name => {
@@ -75,7 +74,7 @@
   // ----- Projects -----
   // Each project keeps its own copy of the project sections, saved as name@projectId; the first
   // project (P1) keeps the plain names. Which project this browser works on is its own choice.
-  const SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary', 'attachments']);
+  const SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'approvals', 'lines', 'streams', 'lineFinance', 'lineProduction', 'lineDispatch', 'lineSite', 'summary', 'attachments']);
   let PROJECT = 'P1';
   try { PROJECT = localStorage.getItem('mr11.project') || 'P1'; } catch {}
   window.MR11_ACTIVE_PROJECT = PROJECT;
@@ -87,6 +86,8 @@
   // show and edit every project at once
   const TRACK_KEYS = ['lineProduction', 'lineDispatch'];
   const OTHER_TRACK = {};
+  // Other projects' Design forms, so Design's master table can change their Shell Plan and Design status
+  const OTHER_FORM = {};
   // From the server's names to this page's: this project's copy, the shared sections, and
   // the other projects' summaries (which MR11 lists)
   function localize(all) {
@@ -105,6 +106,7 @@
       if (SCOPED.has(base)) {
         if (id === PROJECT) mine[base] = sec;
         else if (TRACK_KEYS.includes(base)) (OTHER_TRACK[id] = OTHER_TRACK[id] || {})[base] = { data: sec.data || {}, version: sec.version };
+        else if (base === 'form_design') OTHER_FORM[id] = { data: sec.data || {}, version: sec.version };
         return;
       }
       if (!m) mine[key] = sec;
@@ -127,8 +129,8 @@
     appState.mr11Lines = [{ id: 'L1', blocks: '', formwork: appState.formworkType, product: appState.productType, m2: nca, props: false, price: null, needsPrice: true }];
     appState.streamPlan = { names: [], split: {} };
     appState.typePricing = {};
-    ['lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
-    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, incidents: [], approvals: [], purchaseOrders: [], crossChecks: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
+    ['lineFinance', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
+    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, approvals: [], purchaseOrders: [], crossChecks: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
     appState.shellRevisions = [{ rev: 0, status: 'Draft', date: DEMO_TODAY, remarks: 'New project' }];
     propagateBDData();
     recalculateCommercial();
@@ -163,6 +165,45 @@
         // Someone else saved that project just now: put this one change on their copy and try again
       } catch (err) {
         slot[key] = cur;
+        handleApiError(err, 'Your change could not be saved. Please check your connection.');
+        return false;
+      }
+    }
+    notify('Someone else is changing that project right now. Please try again.', 'error');
+    return false;
+  };
+  // Another project's Design form, and a change to it from Design's master table. Its MR11 summary
+  // gets the new status too, so MR11 and the table show it before anyone opens that project.
+  window.mr11DesignOf = id => ((OTHER_FORM[id] || {}).data || {}).values || {};
+  const DESIGN_SUMMARY = { 'sp-rev-select': 'shellStatus', 'des-status': 'designStatus' };
+  window.mr11SaveOtherDesign = async (id, values) => {
+    if (id === PROJECT) return false;
+    const formName = id === 'P1' ? 'form_design' : `form_design@${id}`;
+    const sumName = id === 'P1' ? 'summary' : `summary@${id}`;
+    const fields = Object.fromEntries(Object.entries(values).filter(([k]) => DESIGN_SUMMARY[k]).map(([k, v]) => [DESIGN_SUMMARY[k], v]));
+    const withSummary = s => (s && s.project ? { ...s, project: { ...s.project, ...fields }, lines: (s.lines || []).map(l => ({ ...l, ...fields })) } : null);
+    const formOf = f => ({ ...(f || {}), values: { ...((f || {}).values || {}), ...values } });
+    let form = { data: formOf((OTHER_FORM[id] || {}).data), version: (OTHER_FORM[id] || {}).version || 0 };
+    let summary = window.MR11_OTHERS[id] ? { data: withSummary(window.MR11_OTHERS[id]), version: seen[sumName] || 0 } : null;
+    const before = { form: OTHER_FORM[id], summary: window.MR11_OTHERS[id] };
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const changes = {};
+      if (form) changes[formName] = { data: form.data, baseVersion: form.version };
+      if (summary && summary.data) changes[sumName] = { data: summary.data, baseVersion: summary.version };
+      try {
+        const res = await api('/state', { method: 'PUT', body: { changes } });
+        if (res.denied.length) { notify('Your role cannot change that, so it was not saved.', 'error'); return false; }
+        if (res.invalid.length) { notify(res.invalid[0].error, 'error'); return false; }
+        const back = res.sections || {};
+        if (res.saved.includes(formName)) { OTHER_FORM[id] = { data: back[formName] ? back[formName].data : form.data, version: back[formName] ? back[formName].version : form.version + 1 }; seen[formName] = OTHER_FORM[id].version; form = null; }
+        if (res.saved.includes(sumName)) { window.MR11_OTHERS[id] = back[sumName] ? back[sumName].data : summary.data; seen[sumName] = back[sumName] ? back[sumName].version : summary.version + 1; summary = null; }
+        if (typeof window.mr11InjectOthers === 'function') window.mr11InjectOthers();
+        if (!form && !summary) return true;
+        // Someone else saved that project just now: put this change on their copy and try again
+        if (form && back[formName]) form = { data: formOf(back[formName].data), version: back[formName].version };
+        if (summary && back[sumName]) summary = { data: withSummary(back[sumName].data), version: back[sumName].version };
+      } catch (err) {
+        OTHER_FORM[id] = before.form;
         handleApiError(err, 'Your change could not be saved. Please check your connection.');
         return false;
       }
@@ -255,7 +296,7 @@
       recalculateCommercial();
       validateShellPlanSchedule();
       validateDesignSchedule();
-      applyDesignLock();
+      applyDesignWarning();
       renderRules();
       baseRefreshAll();
     }

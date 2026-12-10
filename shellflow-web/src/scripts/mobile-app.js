@@ -149,7 +149,7 @@
             const key = ui.greenRow || (projects()[0] || {}).key;
             const g = key ? gateFor(key) : null;
             if (!g) return '<p class="ma-empty">No projects yet.</p>';
-            const state = g.green ? ['ok', 'Green: OK to load'] : g.released ? ['ok', 'Released by an administrator'] : ['bad', 'Not green: do not load'];
+            const state = g.green ? ['ok', 'Green: OK to load'] : g.released ? ['ok', 'Released by an administrator'] : ['bad', 'Not green: check before loading'];
             return field('Project', select('row', projects().map(r => [r.key, r.customerProject.trim()]), key).replace('<select', '<select data-ma-green'))
               + `<div class="ma-verdict is-${state[0]}">${ic(state[0] === 'ok' ? 'circle-check' : 'circle-x')}${state[1]}</div>`
               + `<ul class="ma-checks">${g.checks.map(c => `<li class="${c.pass ? 'is-ok' : 'is-bad'}">${ic(c.pass ? 'check' : 'x')}<span>${H(c.name)}</span></li>`).join('')}</ul>`;

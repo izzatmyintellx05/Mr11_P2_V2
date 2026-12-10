@@ -20,7 +20,6 @@ const SECTION_WRITERS = {
   summary: ANYONE,
   // Each department keeps its own figures for each MR11 line
   lineFinance: ['FINANCE'],
-  lineDesign: ['SHELLPLAN', 'DESIGN'],
   lineProduction: ['PLANNING', 'PRODUCTION'],
   lineDispatch: ['DISPATCH'],
   lineSite: ['DISPATCH'],
@@ -46,7 +45,6 @@ const SECTION_WRITERS = {
   // Each department's documents for a project (the files themselves are kept apart, see /api/files);
   // who may add or remove each entry is checked in checkRoleRules
   attachments: ANYONE,
-  incidents: ['DISPATCH', 'FINANCE'],
   releases: ADMIN_ONLY,
   rules: ADMIN_ONLY,
   referenceRows: ['FINANCE', 'DISPATCH'],
@@ -66,7 +64,7 @@ const SAFE_KEY = /^[A-Za-z0-9][A-Za-z0-9-]{0,40}$/;
 
 // Each project keeps its own copy of these sections, saved as name@projectId (the first project
 // keeps the plain names). They follow the same writers and checks as the plain section.
-const PROJECT_SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'incidents', 'approvals', 'lines', 'streams', 'lineFinance', 'lineDesign', 'lineProduction', 'lineDispatch', 'lineSite', 'summary', 'attachments']);
+const PROJECT_SCOPED = new Set(['form_bd', 'form_design', 'form_gate', 'finance', 'nca', 'shell', 'items', 'panels', 'yard', 'logistics', 'site', 'approvals', 'lines', 'streams', 'lineFinance', 'lineProduction', 'lineDispatch', 'lineSite', 'summary', 'attachments']);
 // Which roles may add or remove a department's documents (Shell Plan and Design share theirs)
 const ATTACH_DEPTS = { BD: ['BD'], FINANCE: ['FINANCE'], PLANNING: ['PLANNING'], DESIGN: ['DESIGN', 'SHELLPLAN'] };
 const FILE_ID = /^f-[a-f0-9]{24}$/;
@@ -188,7 +186,6 @@ const VALIDATORS = {
     }
   },
   lineFinance: d => checkLineTrack(d, 'lineFinance'),
-  lineDesign: d => checkLineTrack(d, 'lineDesign'),
   lineProduction: d => checkLineTrack(d, 'lineProduction'),
   lineDispatch: d => checkLineTrack(d, 'lineDispatch'),
   lineSite: d => checkLineTrack(d, 'lineSite'),
@@ -356,7 +353,6 @@ const VALIDATORS = {
     list(d, 'siteRegister').forEach(s => { if (!isNum(s.m2)) fail('Site progress must be a number'); });
     if (d.siteProgressM2 !== undefined && !isNum(d.siteProgressM2)) fail('Site progress must be a number');
   },
-  incidents(d) { list(d, 'incidents').forEach(i => { if (!isNum(i.cost) || !isNum(i.m2)) fail('An incident is not valid'); }); },
   releases(d) { list(d, 'releases').forEach(r => { if (!SAFE_KEY.test(r.row) || !isText(r.reason, 1000)) fail('A release is not valid'); }); },
   referenceRows(d) {
     Object.entries(object(d.rows || {})).forEach(([key, r]) => {
