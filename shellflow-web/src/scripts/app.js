@@ -125,7 +125,6 @@
       lorrySeq: 1,
       siteRegister: [{ lorry: 'LORRY-01', m2: 450, where: 'Stream 1 / Block A', note: 'All pallets intact, zero transit damage', evidence: 'IMG_SITE_LORRY01.jpg', date: '2026-11-16', source: 'Mobile' }],
       siteProgressM2: 450,
-      incidents: [{ type: 'Idle lorry', date: '2026-11-12', row: 'Gamuda Cove', cost: 1800, m2: 0, note: 'Waited for crane slot' }],
       updates: [
         { kind: 'PRODUCED', row: 'Skyline Tower Phase 2', detail: '842 m² (W-001 to W-042)', sourceType: 'Photo', ref: 'IMG_BAY2_BATCH1.jpg', source: 'Mobile', who: 'Production', when: '2026-11-13 17:20' },
         { kind: 'NOTE', row: 'Ayala Park Terraces Phase 3', detail: 'Design revision expected next week', sourceType: '', ref: '', source: 'Web', who: 'Design', when: '2026-11-17 10:05' }
@@ -799,10 +798,6 @@
       document.getElementById('ctx-product').textContent = appState.productType;
 
       // Update Step 2 Finance labels
-      document.getElementById('fin-proj-name').textContent = appState.projectName;
-      document.getElementById('fin-bldg-name').textContent = appState.buildingName;
-      document.getElementById('fin-formwork').textContent = appState.formworkType;
-      document.getElementById('fin-product').textContent = appState.productType;
 
       // Update Step 3, 4, 6, 7 Project Titles
       document.getElementById('des-proj-title').textContent = appState.projectName;
@@ -1112,12 +1107,6 @@
         return { label: MONTH_LABELS[i], key, design, plant, designPct: design / appState.rules.designCapacity * 100, plantPct: plant / appState.rules.productionCapacity * 100 };
       });
     }
-    function renderCapacity() {
-      const bar = pct => `<div class="flex items-center gap-2"><div class="w-24 h-2 bg-slate-100 rounded-full overflow-hidden"><div class="h-full ${pct > 100 ? 'bg-rose-600' : 'bg-sky-600'}" style="width:${Math.min(100, pct)}%"></div></div><span class="font-mono ${pct > 100 ? 'text-rose-600 font-bold' : ''}">${fmtNum(pct, 1)}%</span></div>`;
-      $('capacity-table').innerHTML = table(['Month', 'Design Load (Weighted m²)', 'Of Design Capacity', 'Active Plant m²', 'Of Plant Capacity'],
-        capacityByMonth().map(m => [m.label, `<span class="font-mono">${fmtNum(m.design, 0)}</span>`, bar(m.designPct), `<span class="font-mono">${fmtNum(m.plant, 0)}</span>`, bar(m.plantPct)]));
-    }
-
     // =========================================================================
     // STEP 4: PANEL REGISTER, DAILY ACTUALS & PLANNING SERIES
     // =========================================================================
@@ -1384,7 +1373,7 @@
     }
 
     // =========================================================================
-    // STEP 6 & 7: FORWARD LORRY PLANNING, ETD LOG, SITE RECEIVING & INCIDENTS
+    // STEP 6 & 7: FORWARD LORRY PLANNING, ETD LOG AND SITE RECEIVING
     // =========================================================================
     function rowLabel(key) {
       if (key === 'LIVE') return appState.projectName;
@@ -1569,26 +1558,6 @@
         ${pill(s.source, 'emerald')}
       </div>`).join('');
     }
-    function addIncident() {
-      if (!guard(['DISPATCH', 'FINANCE'], 'log incidents')) return;
-      const cost = parseFloat($('inc-cost').value) || 0, m2 = parseFloat($('inc-m2').value) || 0;
-      if (!cost && !m2) { notify('Enter the cost in MYR or the m² affected.', 'error'); return; }
-      appState.incidents.unshift({ type: $('inc-type').value, date: $('inc-date').value, row: appState.projectName, cost, m2, note: $('inc-note').value.trim() });
-      $('inc-cost').value = ''; $('inc-m2').value = ''; $('inc-note').value = '';
-      logActivity(`Logged incident: ${appState.incidents[0].type}, MYR ${cost}`);
-      refreshAll();
-    }
-    function incidentTotals() {
-      const totals = {};
-      appState.incidents.forEach(i => { totals[i.type] = totals[i.type] || { count: 0, cost: 0, m2: 0 }; totals[i.type].count++; totals[i.type].cost += i.cost; totals[i.type].m2 += i.m2; });
-      return totals;
-    }
-    function renderIncidents() {
-      const rows = Object.entries(incidentTotals()).map(([type, t]) => [`<strong>${esc(type)} (total)</strong>`, '', '', `<span class="font-mono font-bold">MYR ${fmtNum(t.cost)}</span>`, `<span class="font-mono font-bold">${fmtNum(t.m2)}</span>`, `${t.count} incident(s)`]);
-      $('incident-table').innerHTML = table(['Type', 'Date', 'MR11 Row', 'Cost', 'm²', 'Note'],
-        [...appState.incidents.map(i => [esc(i.type), esc(i.date), esc(i.row), `<span class="font-mono">MYR ${fmtNum(i.cost)}</span>`, `<span class="font-mono">${fmtNum(i.m2)}</span>`, esc(i.note)]), ...rows]);
-    }
-
     // =========================================================================
     // STEP 8: LIVE MR11 PIPELINE BUILDER & SHEETJS (.XLSX) MULTI-SHEET EXPORT
     // =========================================================================
@@ -2008,7 +1977,7 @@
         ['Step 6', 'Dispatch Readiness', '4-Way Recon (Shipped vs Produced)', `Shipped: ${liveRow.shippedM2.toFixed(2)} m² ≤ Produced: ${liveRow.producedM2.toFixed(2)} m²`, '4-Way Check'],
         ['Step 6', 'Dispatch Readiness', '5-Point Readiness Gate', `${gateFor('LIVE').checks.filter(c => c.pass).length} / 5 Checks Green`, gateFor('LIVE').released ? 'Admin Release Logged' : 'Gate Active'],
         ['Step 6', 'Dispatch', `Lorries (${appState.rules.lorryCapacityM2} m²/lorry)`, `${appState.lorries.filter(activeLorry).length} Planned`, 'Audited ETD Log Active'],
-        ['Step 7', 'Site Receiving', 'Site Progress & Incident Cost', `${appState.siteProgressM2} m² / MYR ${appState.incidents.reduce((a, i) => a + i.cost, 0)}`, 'Evidence-Based Site Receipt']
+        ['Step 7', 'Site Receiving', 'Site Progress', `${appState.siteProgressM2} m²`, 'Evidence-Based Site Receipt']
       ];
       const wsAudit = XLSX.utils.aoa_to_sheet(auditAOA);
       XLSX.utils.book_append_sheet(wb, wsAudit, 'Workflow Audit');
@@ -2151,7 +2120,6 @@
       return {
         Summary: [['MR11 Weekly Report', DEMO_TODAY], [], ['Rows', rows.length], ['Total NCA m²', totalM2], ['Green rows', green], ['Blocked rows', rows.length - green], ['Open alerts', alerts.length], ['Recipients', appState.rules.reportRecipients]],
         Pipeline: [['Status', 'Rows', 'm²'], ...statuses.map(s => { const m = rows.filter(r => r.status === s); return [s, m.length, m.reduce((a, r) => a + r.ncaQty, 0)]; })],
-        Incidents: [['Type', 'Count', 'Cost MYR', 'm²'], ...Object.entries(incidentTotals()).map(([t, v]) => [t, v.count, v.cost, v.m2])],
         Reconciliation: [['MR11 Row', 'NCA', 'Design Final', 'Produced', 'Shipped', 'Result'], ...rows.map(r => [r.customerProject.trim(), r.ncaQty, r.designFinal ?? '', r.producedM2, r.shippedM2, reconFor(r).status])],
         Alerts: [['Level', 'Rule', 'For', 'Message'], ...alerts.map(a => [a.severity, a.rule, a.dept, a.message])],
         'Dispatch Gate': [['MR11 Row', ...GATE_DEFS.map(d => d.name), 'Result'], ...rows.map(r => { const g = gateFor(r.key); return [r.customerProject.trim(), ...g.checks.map(c => c.pass ? 'GREEN' : 'RED'), g.green ? 'GREEN' : g.released ? 'RELEASED' : 'NOT GREEN']; })],
@@ -3353,7 +3321,6 @@
       renderShellHistory();
       renderApprovalHistory();
       renderItems();
-      renderCapacity();
       renderPanels();
       renderSeriesHistory();
       renderYardEvidence();
@@ -3362,7 +3329,6 @@
       renderEtdLog();
       renderMonthlyDispatch();
       renderSite();
-      renderIncidents();
       renderMarket();
       // The two heaviest views are drawn only while their page is open; switchTab draws them on arrival
       if (appState.activeTab === 9) renderMR11PipelineTab();

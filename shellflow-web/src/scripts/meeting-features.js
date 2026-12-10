@@ -57,10 +57,7 @@
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
         put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. POs and shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments. Planning ticks each PO once checked.')
           + card('mf-fin-checks', 'Cross-checks after a payment', 'After a payment, Finance checks the figures with the other departments and records the result.'));
-        // Design & Shell Plan: their master table first
-        put('step-panel-3', card('mf-des-master', 'Design &amp; Shell Plan master table', 'Every project, highest priority first, with the forecast from the Master Schedule. Open a project\'s card to key in its details.'), 'afterbegin');
-        const banner = $m('design-hard-stop-banner'), master = $m('mf-des-master');
-        if (banner && master) banner.after(master);
+        // Design & Shell Plan: their master table is a sheet (dept-tables.js)
         put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.'));
         // Planning
         put('step-panel-5', card('mf-plan-projects', 'Projects: release to Production, ongoing or past', 'A project shows in Production only after Planning releases it. Move a project between ongoing and past here.')
@@ -70,10 +67,13 @@
         // CEO: every month has its own m², new formwork only (a mockup for the CEO's feedback)
         put('step-panel-15', card('mf-ceo-months', 'Monthly m²: new formwork only', 'Every month has its own forecast m², from the MFE New lines of every live project. Other product types (used, modification, re-design, direct) are left out.'), 'afterbegin');
         // Dispatch
-        put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'), 'afterbegin');
+        // The Local / Overseas sheet comes first (Aiteswar, 10 Dec 2026); packaging goes under it and
+        // its lorry log, just above the folded "More" forms
+        const disMore = document.querySelector('#step-panel-7 > .sf-dt-more');
+        if (disMore) disMore.insertAdjacentHTML('beforebegin', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'));
+        else put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'));
         // Site
-        put('step-panel-8', card('mf-site-status', 'Site Status', 'When each item is needed on site, for every project: customer, project, country, PIC and the date needed.')
-          + card('mf-site-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.'), 'afterbegin');
+        put('step-panel-8', card('mf-site-status', 'Site Status', 'When each item is needed on site, for every project: customer, project, country, PIC and the date needed.'), 'afterbegin');
         // The Ongoing / Past switch on MR11 and the department tables
         [9, 4, 5, 7].forEach(t => put(`step-panel-${t}`, `<div class="mf-viewbar" data-mf-viewbar></div>`, 'afterbegin'));
       }
@@ -97,6 +97,7 @@
       }
       window.mfReleased = released;
       window.mfInView = inView;
+      window.mfIsPast = isPast;
       // The switch filters what MR11 and the department tables show (header-scope.js uses sfInScope there)
       window.sfInScope = (orig => r => (orig ? orig(r) : true) && (!r || inView(r)))(window.sfInScope);
 
@@ -442,29 +443,6 @@
       // =====================================================================
       // Design & Shell Plan
       // =====================================================================
-      let DES_MONTHS = 3;
-      try { DES_MONTHS = Number(localStorage.getItem('mf.desMonths')) === 1 ? 1 : 3; } catch {}
-      const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
-      function renderDesignMaster() {
-        const b = body('mf-des-master');
-        if (!b) return;
-        const start = Math.max(0, MONTH_KEYS.indexOf(today().slice(0, 7)));
-        const idx = Array.from({ length: DES_MONTHS }, (_, i) => start + i).filter(i => i < MONTH_KEYS.length);
-        const rows = allMr11Rows().filter(r => !isPast(r)).map(r => ({ r, p: r.priority || '' }));
-        rows.sort((a, b) => (PRIORITY_ORDER[a.p] ?? 3) - (PRIORITY_ORDER[b.p] ?? 3) || String(a.r.customerProject).localeCompare(String(b.r.customerProject)));
-        const sums = idx.map(i => rows.reduce((a, x) => a + n0((x.r.monthsM2 || [])[i]), 0));
-        const tone = { High: 'bad', Medium: 'warn', Low: 'info' };
-        const body2 = rows.map(({ r, p }) => {
-          const open = r.isLive ? btn('data-mf="des-open-live"', 'Open card', 'mf-primary') : r._otherProject ? btn(`data-mf="des-open" data-id="${esc(r.key)}"`, 'Open card') : '<span class="mf-muted">Sample row</span>';
-          return `<tr${r.isLive ? ' class="mf-hl"' : ''}><td>${p ? pill(p, tone[p]) : '<span class="mf-muted">Not set</span>'}</td><td><strong>${esc(r.customerProject)}</strong>${r.shortName ? ` <span class="mf-muted">${esc(r.shortName)}</span>` : ''}</td>
-            <td>${esc(r.formworkSystem || '')}</td><td class="mf-num">${fmtNum(r.ncaQty, 0)}</td><td>${esc(r.shellStatus || '')}</td><td>${esc(r.designStatus || '')}</td>
-            ${idx.map(i => `<td class="mf-num">${n0((r.monthsM2 || [])[i]) ? fmtNum((r.monthsM2 || [])[i], 0) : '—'}</td>`).join('')}<td class="mf-right">${open}</td></tr>`;
-        });
-        const foot = `<tfoot><tr><td colspan="6">Forecast total (Master Schedule)</td>${sums.map(s => `<td class="mf-num">${fmtNum(s, 0)}</td>`).join('')}<td></td></tr></tfoot>`;
-        b.innerHTML = `<div class="mf-seg" role="group" aria-label="Summary period">${[[1, 'Next month'], [3, 'Next 3 months']].map(([n, l]) => `<button type="button" data-mf-desm="${n}" aria-pressed="${DES_MONTHS === n}">${l}</button>`).join('')}</div>`
-          + tbl(['Priority (BD)', 'Project', 'Formwork', 'NCA m²', 'Shell Plan', 'Design', ...idx.map(i => `${esc(MONTH_LABELS[i])} m²`), ''], body2, foot);
-      }
-
       function renderLevels() {
         const b = body('mf-des-levels');
         if (!b) return;
@@ -535,11 +513,11 @@
       const BY_TAB = {
         1: () => { renderBlocks(); renderPriceTypes(); setBody('mf-bd-breakdown', breakdownHtml()); markRequired(); },
         2: () => { renderPOs(); renderChecks(); },
-        3: () => { renderDesignMaster(); renderLevels(); },
+        3: () => { renderLevels(); },
         5: () => { renderPlanProjects(); renderPlanOwn(); renderPlanPOs(); setBody('mf-plan-breakdown', breakdownHtml()); },
         7: () => { renderPack(); },
         15: () => { renderCeoMonths(); },
-        8: () => { renderSite(); setBody('mf-site-breakdown', breakdownHtml()); }
+        8: () => { renderSite(); }
       };
       function setBody(id, html) { const b = body(id); if (b) b.innerHTML = html; }
       function draw() {
@@ -562,8 +540,6 @@
       document.addEventListener('click', e => {
         const v = e.target.closest && e.target.closest('[data-mf-view]');
         if (v) { VIEW = v.dataset.mfView; try { localStorage.setItem('mf.view', VIEW); } catch {} refreshAll(); if (typeof renderMR11PipelineTab === 'function') renderMR11PipelineTab(); return; }
-        const dm = e.target.closest && e.target.closest('[data-mf-desm]');
-        if (dm) { DES_MONTHS = Number(dm.dataset.mfDesm) === 1 ? 1 : 3; try { localStorage.setItem('mf.desMonths', String(DES_MONTHS)); } catch {} renderDesignMaster(); return; }
         const el = e.target.closest && e.target.closest('[data-mf]');
         if (!el) return;
         const id = el.dataset.id, on = el.dataset.on === '1';
@@ -628,8 +604,6 @@
             if (!guard(['SITE', 'DISPATCH'], 'change Site Status')) return;
             return change('Removed a Site Status item', () => { appState.siteItems = appState.siteItems.filter(y => y.id !== id); });
           case 'file-del': return removeFile(id);
-          case 'des-open-live': { const w = $m('design-workspace-content'); if (w) { w.scrollIntoView({ behavior: 'smooth', block: 'start' }); } return; }
-          case 'des-open': if (typeof window.mr11SwitchProject === 'function') window.mr11SwitchProject(id, { page: 3 }); return;
         }
       });
       document.addEventListener('change', e => {

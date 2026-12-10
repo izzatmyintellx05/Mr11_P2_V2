@@ -11,12 +11,6 @@
           { f: 'paidDate', label: 'Date received', type: 'date', def: r => r.paymentDate }
         ],
         info: r => `${esc(r.paymentTerm)} · advance due ${formatUSD((r._value || 0) * (r.advancePct || 0) / 100)}` },
-      { key: 'lineDesign', page: 3, roles: ['SHELLPLAN', 'DESIGN'], title: 'Design by MR11 line', hint: 'Set each line to Completed when designed.',
-        cols: [
-          { f: 'designStatus', label: 'Design status', type: 'select', options: ['Not started', 'Ongoing', 'Completed'], def: r => r.designStatus },
-          { f: 'designM2', label: 'Design m²', type: 'number', def: r => r.designFinal },
-          { f: 'designDate', label: 'Released on', type: 'date', def: r => (/^\d{4}-/.test(r.designDate) ? r.designDate : '') }
-        ] },
       { key: 'lineProduction', page: 4, roles: ['PLANNING', 'PRODUCTION'], title: 'Production by MR11 line', hint: 'Processed and produced m² for each line.',
         cols: [
           { f: 'processedM2', label: 'Processed m²', type: 'number', def: r => processedOf(r) },
@@ -44,9 +38,6 @@
       const id = r._line.id;
       const o = (k, f) => lineOwn(k, id, f);
       const x = { ...r, _split: { designFinal: r.designFinal, producedM2: r.producedM2, shippedM2: r.shippedM2 } };
-      if (o('lineDesign', 'designStatus') !== undefined) x.designStatus = o('lineDesign', 'designStatus');
-      if (o('lineDesign', 'designM2') !== undefined) x.designFinal = o('lineDesign', 'designM2');
-      if (o('lineDesign', 'designDate') !== undefined) x.designDate = o('lineDesign', 'designDate');
       if (o('lineProduction', 'processedM2') !== undefined) x._ownProcessed = o('lineProduction', 'processedM2');
       if (o('lineProduction', 'producedM2') !== undefined) x.producedM2 = o('lineProduction', 'producedM2');
       if (o('lineProduction', 'producedDate') !== undefined) x.producedDate = o('lineProduction', 'producedDate');

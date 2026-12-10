@@ -1289,3 +1289,13 @@
     @media (prefers-reduced-motion: reduce) { .gd-bar i, .gd-onpage button, .gd-mr11 { transition: none; } }
     .gd-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     @media (max-width: 640px) { .gd-project-name .gd-chip:not(:first-of-type) { display: none; } .gd-project-name strong { font-size: 16px; } }
+
+    /* ---- Design: a project's card as a pop-up (design-card.js) and the master table's muted short name ---- */
+    .sf-dt .sf-dt-muted { color: var(--ink-3); font-weight: 500; }
+    .sf-dc-overlay { position: fixed; inset: 0; margin: 0 !important; z-index: 1000; display: flex; align-items: flex-start; justify-content: center; padding: 24px 16px; background: rgba(15, 23, 42, 0.6); }
+    .sf-dc-overlay[hidden] { display: none; }
+    .sf-dc-card { width: 100%; max-width: 1100px; max-height: calc(100vh - 48px); display: flex; flex-direction: column; background: var(--ground, #F7F7F4); border-radius: 14px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35); overflow: hidden; }
+    .sf-dc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: #FFFFFF; border-bottom: 1px solid var(--joint); }
+    .sf-dc-head h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+    .sf-dc-body { overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 24px; }
+    body.sf-dc-on { overflow: hidden; }

@@ -13,6 +13,8 @@
       const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
       const view = { month: thisMonth(), q: { planning: '', lineProduction: '', lineDispatch: '' }, mode: 'Local' };
       try { view.mode = localStorage.getItem('sf.dispatchMode') === 'Overseas' ? 'Overseas' : 'Local'; } catch {}
+      view.desMonths = 3;
+      try { view.desMonths = Number(localStorage.getItem('mf.desMonths')) === 1 ? 1 : 3; } catch {}
       // The days of the month shown, as field names d20261201 ..
       const daysOf = month => {
         const [y, m] = month.split('-').map(Number);
@@ -160,7 +162,70 @@
         return [...new Set([...users, ...used].filter(Boolean))].sort();
       }
 
+      // ---- Design & Shell Plan master table: one row per project, typed into like the other sheets ----
+      // (Aiteswar, 10 Dec 2026). Shell Plan and Design status save to that project's own Design form,
+      // the same fields as its card; "Open card" opens the rest of the card as a pop-up (design-card.js).
+      const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
+      const DESIGN_STATUS = ['To Start', 'Ongoing', 'Completed'];
+      const shellOptions = () => [...((($('sp-rev-select') || {}).options) || [])].map(o => o.value);
+      const designMonths = () => {
+        const start = Math.max(0, MONTH_KEYS.indexOf(DEMO_TODAY.slice(0, 7)));
+        return Array.from({ length: view.desMonths }, (_, i) => start + i).filter(i => i < MONTH_KEYS.length);
+      };
+      function designRows() {
+        const past = window.mfIsPast || (() => false);
+        return allMr11Rows().filter(r => !past(r))
+          .sort((a, b) => (PRIORITY_ORDER[a.priority] ?? 3) - (PRIORITY_ORDER[b.priority] ?? 3) || String(a.customerProject).localeCompare(String(b.customerProject)));
+      }
+      // A project's Design form: the open one is on the page, another one's comes from the server
+      const designForm = r => (r.isLive ? null : (typeof window.mr11DesignOf === 'function' ? window.mr11DesignOf(r.key) : {}));
+      const formValue = (r, id) => (r.isLive ? (($(id) || {}).value || '') : (designForm(r)[id] || ''));
+      // Only the projects with their own record can be changed here, and not while Finance holds Design
+      function designEditable(r) {
+        if (!r.isLive && !r._otherProject) return false;
+        if (!appState.rules.paymentLocksDesign) return true;
+        return r.isLive ? !!appState.advanceCleared : /CLEARED/.test(String(r.advStatus || ''));
+      }
+      function designCols() {
+        return [
+          { label: 'Priority (BD)', type: 'show', text: true, value: r => r.priority || 'Not set' },
+          { label: 'Project', type: 'show', stick: true, wide: true, html: r => `<strong>${esc(r.customerProject.trim())}</strong>${r.shortName ? ` <span class="sf-dt-muted">${esc(r.shortName)}</span>` : ''}`, text: true, value: r => r.customerProject.trim() },
+          { label: 'Formwork', type: 'show', text: true, value: r => r.formworkSystem || '' },
+          { label: 'NCA m²', type: 'show', value: r => r.ncaQty, sum: true },
+          { f: 'sp-rev-select', label: 'Shell Plan', type: 'select', options: shellOptions, get: r => r.shellStatus || '', can: designEditable },
+          { f: 'des-status', label: 'Design', type: 'select', options: DESIGN_STATUS, get: r => r.designStatus || '', can: designEditable },
+          ...designMonths().map(i => ({ label: `${MONTH_LABELS[i]} m²`, type: 'show', value: r => n0((r.monthsM2 || [])[i]) || '', sum: true })),
+          { label: '', type: 'show', html: r => (r.isLive ? `<button type="button" class="sf-btn sf-btn-sm sf-btn-steel" data-dc-open="LIVE">Open card</button>`
+            : r._otherProject ? `<button type="button" class="sf-btn sf-btn-sm" data-dc-open="${esc(r.key)}">Open card</button>` : '<span class="sf-dt-muted">Sample row</span>') }
+        ];
+      }
+      // Changing a status here is checked like the card checks it, then saved to that project
+      async function saveDesignCell(r, f, value) {
+        const values = { [f]: value || '' };
+        if (f === 'sp-rev-select' && /Approved|Reapprove/.test(value || '') && !formValue(r, 'sp-act-date')) {
+          notify(`An approved status needs an Approved Date. Open ${r.customerProject.trim()}'s card to add it.`, 'error');
+          return false;
+        }
+        if (f === 'des-status' && value === 'Completed' && !formValue(r, 'des-act-date')) {
+          notify(`A completion date is needed before the design can be Completed. Open ${r.customerProject.trim()}'s card to add it.`, 'error');
+          return false;
+        }
+        logActivity(`Design: ${r.customerProject.trim()} ${f === 'sp-rev-select' ? 'Shell Plan' : 'Design'} set to ${value || 'blank'}`);
+        if (r.isLive) {
+          const el = $(f);
+          if (!el) return false;
+          el.value = value || '';
+          // The card's own check runs, and the page saves the form as usual
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          return true;
+        }
+        return typeof window.mr11SaveOtherDesign === 'function' ? window.mr11SaveOtherDesign(r.key, values) : false;
+      }
+
       const TABLES = {
+        design: { key: 'design', page: 3, roles: ['SHELLPLAN', 'DESIGN'], title: 'Design & Shell Plan master table', cols: designCols, rows: designRows, save: saveDesignCell, own: true, fold: false, noMonth: true,
+          note: 'Every project, highest priority first, with the forecast from the Master Schedule.',
+          tools: () => `<div class="sf-seg" role="group" aria-label="Summary period">${[[1, 'Next month'], [3, 'Next 3 months']].map(([n, l]) => `<button type="button" data-dt-desm="${n}" aria-pressed="${view.desMonths === n}">${l}</button>`).join('')}</div>` },
         planning: { key: 'lineProduction', page: 5, roles: ['PLANNING'], title: 'Planning', cols: planningCols, own: true, more: 'More: panel register, series ledger' },
         lineProduction: { key: 'lineProduction', page: 4, roles: ['PRODUCTION'], title: 'Production', cols: productionCols, more: 'More: panels and yard photos' },
         lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, more: 'More: readiness gate, shipping form, ETD log', cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
@@ -173,6 +238,7 @@
         const cls = [c.stick ? 'sf-dt-stick' : '', c.wide ? 'sf-dt-wide' : ''].filter(Boolean).join(' ');
         if (c.type === 'show') {
           if (c.first && !first) return `<td class="${cls}"></td>`;
+          if (c.html) return `<td class="sf-dt-txt ${cls}">${c.html(r)}</td>`;
           const v = c.value(r);
           if (c.shortEdit && can('PLANNING')) {
             const pid = r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : r.key;
@@ -180,10 +246,12 @@
           }
           return c.text ? `<td class="sf-dt-txt ${cls}" title="${esc(v)}">${esc(v)}</td>` : `<td class="sf-dt-num ${cls}">${num(v)}</td>`;
         }
-        const own = ownOf(r, t.key, c.f);
+        const own = c.get ? (c.get(r) || undefined) : ownOf(r, t.key, c.f);
         const def = c.def ? c.def(r) : '';
         const live = r.isLive;
-        const attrs = `data-dt="${t.id}" data-proj="${esc(live ? 'LIVE' : r.key)}" ${live ? `data-id="${esc(lineIdOf(r))}"` : `data-oid="${esc(lineIdOf(r))}"`} data-line="${esc(lineIdOf(r))}" data-f="${c.f}" data-type="${c.type}" aria-label="${esc(c.label)}, ${esc(r.customerProject.trim())} ${esc(r._line.stream || '')} ${esc(r._line.blocks || '')}" ${editable ? '' : 'disabled'}`;
+        const line = r._line ? lineIdOf(r) : '';
+        const ok = editable && (!c.can || c.can(r));
+        const attrs = `data-dt="${t.id}" data-proj="${esc(live ? 'LIVE' : r.key)}" ${line ? (live ? `data-id="${esc(line)}"` : `data-oid="${esc(line)}"`) : ''} data-line="${esc(line)}" data-f="${c.f}" data-type="${c.type}" aria-label="${esc(c.label)}, ${esc(r.customerProject.trim())} ${esc(r._line?.stream || '')} ${esc(r._line?.blocks || '')}" ${ok ? '' : 'disabled'}`;
         if (c.type === 'select') {
           const cur = own !== undefined ? own : (def || '');
           const opts = [...(typeof c.options === 'function' ? c.options() : c.options)];
@@ -199,12 +267,12 @@
         if (view.autoMonth !== false && view.month !== thisMonth()) view.month = thisMonth();
         const editable = can(...t.roles);
         const q = (view.q[t.id] || '').trim().toLowerCase();
-        let rows = allLines();
+        let rows = t.rows ? t.rows() : allLines();
         const counts = { Local: rows.filter(r => modeOf(r) === 'Local').length, Overseas: rows.filter(r => modeOf(r) === 'Overseas').length };
         if (t.modes) rows = rows.filter(r => modeOf(r) === view.mode);
         // A project shows in Production only after Planning releases it (meeting-features.js)
         if (t.id === 'lineProduction' && typeof window.mfReleased === 'function') rows = rows.filter(window.mfReleased);
-        if (q) rows = rows.filter(r => [r.customerProject, r.projectNo, r.shortName, r.country, r._line.stream, r._line.blocks, r._line.formwork].some(x => String(x ?? '').toLowerCase().includes(q)));
+        if (q) rows = rows.filter(r => [r.customerProject, r.projectNo, r.shortName, r.country, r.formworkSystem, r._line?.stream, r._line?.blocks, r._line?.formwork].some(x => String(x ?? '').toLowerCase().includes(q)));
         const cols = t.cols();
         const projects = new Set(rows.map(r => (r.isLive ? 'LIVE' : r.key)));
         const sum = (c, list) => list.reduce((a, r) => a + n0(valueOf(t, c, r)), 0);
@@ -226,9 +294,10 @@
         const keep = document.activeElement && box.contains(document.activeElement) && document.activeElement.matches('[data-dt-q]');
         const title = t.modes ? `${view.mode} projects` : t.title;
         box.innerHTML = `${modes}<div class="flex flex-wrap items-center justify-between gap-3">
-            <div><h3 class="text-sm font-bold text-slate-900">${esc(title)}</h3><p class="text-xs text-slate-500">${projects.size} ${projects.size === 1 ? 'project' : 'projects'} · ${plural(rows.length, 'line')}${editable ? '' : ' · View only'} · Grey = estimate</p></div>
+            <div><h3 class="text-sm font-bold text-slate-900">${esc(title)}</h3><p class="text-xs text-slate-500">${t.note ? `${esc(t.note)} ` : ''}${projects.size} ${projects.size === 1 ? 'project' : 'projects'}${t.rows ? '' : ` · ${plural(rows.length, 'line')}`}${editable ? '' : ' · View only'}${t.rows ? '' : ' · Grey = estimate'}</p></div>
             <div class="flex flex-wrap items-center gap-2">
-              <label class="sf-dt-month">Month <input type="month" data-dt-month value="${esc(view.month)}"></label>
+              ${t.tools ? t.tools() : ''}
+              ${t.noMonth ? '' : `<label class="sf-dt-month">Month <input type="month" data-dt-month value="${esc(view.month)}"></label>`}
               <input type="search" data-dt-q="${t.id}" value="${esc(view.q[t.id] || '')}" placeholder="Find a project" aria-label="Find a project" class="sf-dt-search">
               ${t.id === 'lineProduction' ? window.sfProductionSheet.button() : ''}
               <button type="button" class="sf-btn sf-btn-sm" data-dt-full="${t.id}">Full screen</button></div></div>
@@ -263,6 +332,12 @@
         const box = $(`lt-${id}`);
         if (!panel || !box) return;
         box.classList.add('sf-dt-card');
+        if (t.fold === false) {
+          // Design: the sheet sits under Finance's hard-stop banner, the page's other cards stay as they are
+          const banner = $('design-hard-stop-banner');
+          if (banner) banner.after(box);
+          return;
+        }
         const rest = [...panel.children].filter(el => el !== box && !el.matches('.sf-stepguide'));
         const more = document.createElement('details');
         more.className = 'sf-dt-more';
@@ -326,8 +401,15 @@
         let value;
         if (type === 'number') { const n = parseFloat(el.value); value = Number.isFinite(n) ? Math.max(0, el.dataset.int ? Math.round(n) : Math.round(n * 100) / 100) : null; }
         else value = el.value.trim().slice(0, 40) || null;
-        const row = allLines().find(r => (r.isLive ? 'LIVE' : r.key) === proj && lineIdOf(r) === line);
+        const row = (t.rows ? t.rows() : allLines()).find(r => (r.isLive ? 'LIVE' : r.key) === proj && (t.rows || lineIdOf(r) === line));
         if (!row) return;
+        if (t.save) {
+          el.classList.add('is-saving');
+          await t.save(row, f, value);
+          el.classList.remove('is-saving');
+          refreshAll();
+          return;
+        }
         const patch = figurePatch(row, key, f, value);
         const label = t.cols().find(c => c.f === f)?.label || f;
         logActivity(`${t.title}: ${row.customerProject.trim()}, ${[row._line.stream, row._line.blocks].filter(Boolean).join(' ')} ${label} ${value === null ? 'cleared' : `set to ${value}`}`);
@@ -375,6 +457,13 @@
           view.mode = m.dataset.dtMode;
           try { localStorage.setItem('sf.dispatchMode', view.mode); } catch {}
           redraw('lineDispatch');
+          return;
+        }
+        const dm = e.target.closest && e.target.closest('[data-dt-desm]');
+        if (dm) {
+          view.desMonths = Number(dm.dataset.dtDesm) === 1 ? 1 : 3;
+          try { localStorage.setItem('mf.desMonths', String(view.desMonths)); } catch {}
+          redraw('design');
           return;
         }
         const fb = e.target.closest && e.target.closest('[data-dt-full]');

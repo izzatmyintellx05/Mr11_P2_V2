@@ -621,26 +621,6 @@
         <span id="fin-top-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0">Advance Cleared</span>
       </div>
 
-      <!-- Inherited BD Scope Bar -->
-      <div class="bg-white rounded-xl border border-slate-200 p-4 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-        <div>
-          <span class="text-slate-400 block text-[11px]">Project Name (from BD)</span>
-          <span class="font-bold text-slate-900" id="fin-proj-name">Skyline Tower Phase 2</span>
-        </div>
-        <div>
-          <span class="text-slate-400 block text-[11px]">Building (from BD)</span>
-          <span class="font-bold text-slate-900" id="fin-bldg-name">Tower A - Podium &amp; Core</span>
-        </div>
-        <div>
-          <span class="text-slate-400 block text-[11px]">Formwork System</span>
-          <span class="font-semibold text-sky-700" id="fin-formwork">MIVAN/MONOLITIC FORMWORK</span>
-        </div>
-        <div>
-          <span class="text-slate-400 block text-[11px]">Product Type</span>
-          <span class="font-semibold text-amber-700" id="fin-product">MFE New</span>
-        </div>
-      </div>
-
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="lg:col-span-2 space-y-6">
           
@@ -909,15 +889,6 @@
             <button onclick="addItem()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add Item</button>
           </div>
           <div id="items-table" class="overflow-x-auto"></div>
-        </div>
-
-        <!-- SECTION D: Design-Load & Plant Capacity View -->
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-          <div class="border-b border-slate-100 pb-3">
-            <h3 class="text-base font-bold text-slate-900">4. Design-Load &amp; Plant Capacity View</h3>
-            <p class="text-xs text-slate-500">Going over either limit raises an alert.</p>
-          </div>
-          <div id="capacity-table" class="overflow-x-auto"></div>
         </div>
 
       </div>
@@ -1302,21 +1273,6 @@
           <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-900">Site Delivery Register (Replaces WhatsApp Chats)</h3>
             <div id="site-delivery-list" class="space-y-2.5 text-xs"></div>
-          </div>
-          <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <div>
-              <h3 class="text-sm font-bold text-slate-900">Incident &amp; Cost Log</h3>
-              <p class="text-xs text-slate-500">Cost in MYR and m². Totals by type feed the weekly report.</p>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2 text-xs">
-              <select id="inc-type" aria-label="Incident type" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg"><option>Re-transportation</option><option>Demurrage</option><option>Under-shipment</option><option>Idle lorry</option><option>Re-shipment</option><option>Other</option></select>
-              <input type="date" id="inc-date" value="2026-11-18" aria-label="Incident date" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-              <input type="number" id="inc-cost" placeholder="Cost (MYR)" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="number" id="inc-m2" placeholder="m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="text" id="inc-note" placeholder="Note" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-              <button onclick="addIncident()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Log Incident</button>
-            </div>
-            <div id="incident-table" class="overflow-x-auto"></div>
           </div>
         </div>
       </div>
@@ -1952,6 +1908,7 @@
   <script><!--@include scripts/dispatch-logs.js--></script>
   <script><!--@include scripts/short-names.js--></script>
   <script><!--@include scripts/viacron-upload.js--></script>
+  <script><!--@include scripts/design-card.js--></script>
   <script><!--@include scripts/guided.js--></script>
 
 <!--@if hosted--><script src="/hosted.js"></script>
