@@ -195,8 +195,9 @@
           { f: 'sp-rev-select', label: 'Shell Plan', type: 'select', options: shellOptions, get: r => r.shellStatus || '', can: designEditable },
           { f: 'des-status', label: 'Design', type: 'select', options: DESIGN_STATUS, get: r => r.designStatus || '', can: designEditable },
           ...designMonths().map(i => ({ label: `${MONTH_LABELS[i]} m²`, type: 'show', value: r => n0((r.monthsM2 || [])[i]) || '', sum: true })),
-          { label: '', type: 'show', html: r => (r.isLive ? `<button type="button" class="sf-btn sf-btn-sm sf-btn-steel" data-dc-open="LIVE">Open card</button>`
-            : r._otherProject ? `<button type="button" class="sf-btn sf-btn-sm" data-dc-open="${esc(r.key)}">Open card</button>` : '<span class="sf-dt-muted">Sample row</span>') }
+          // Every project's button looks the same (Aiteswar, 10 Dec 2026)
+          { label: '', type: 'show', html: r => (r.isLive || r._otherProject ? `<button type="button" class="sf-btn sf-btn-sm" data-dc-open="${r.isLive ? 'LIVE' : esc(r.key)}" data-name="${esc(r.customerProject.trim())}">Open card</button>`
+            : '<span class="sf-dt-muted">Sample row</span>') }
         ];
       }
       // Changing a status here is checked like the card checks it, then saved to that project

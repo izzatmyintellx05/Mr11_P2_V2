@@ -13,6 +13,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <style><!--@include styles/base.css--></style>
   <style><!--@tailwind--></style>
+  <!-- Opening another project's Design card reloads the page: until it is ready it shows only
+       "Opening ..." (design-card.js), so the reload does not flash the page underneath -->
+  <script>try { var dc = JSON.parse(sessionStorage.getItem('mf.designCard') || 'null'); if (dc && dc.id === (localStorage.getItem('mr11.project') || 'P1')) { document.documentElement.classList.add('sf-dc-switching'); document.documentElement.setAttribute('data-dc-name', 'Opening ' + String(dc.name || 'project').slice(0, 160) + '\u2026'); } } catch (e) {}</script>
 </head>
 <body class="min-h-screen flex flex-col">
 

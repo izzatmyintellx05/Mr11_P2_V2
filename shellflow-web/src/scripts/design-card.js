@@ -3,7 +3,9 @@
     // The card (stream and block, streams and actual NCA, 1. Shell Plan submission, 2. Design
     // release and 3. Accessories and holing) no longer shows on the page; "Open card" opens it.
     // It stays inside the Design page, so the page saves its fields as before.
-    // Another project's card opens after switching to that project.
+    // Another project's card opens after switching to that project. The page has to reload for that
+    // (so nothing of one project is left in another), so the pop-up shows "Opening ..." from the click
+    // until that project's card is loaded, and the reload happens behind it.
     // =========================================================================
     (function () {
       const $c = id => document.getElementById(id);
@@ -13,6 +15,13 @@
       const context = title && title.closest('.rounded-xl');
       if (!panel || !work || !context) return;
       const OPEN_AFTER = 'mf.designCard';
+      let pending = null;
+      try { pending = JSON.parse(sessionStorage.getItem(OPEN_AFTER) || 'null'); } catch {}
+      // The project this browser works on (hosted.js reads the same choice when it starts, after this)
+      let activeNow = 'P1';
+      try { activeNow = localStorage.getItem('mr11.project') || 'P1'; } catch {}
+      if (pending && pending.id !== activeNow) pending = null;
+      try { sessionStorage.removeItem(OPEN_AFTER); } catch {}
 
       const modal = document.createElement('div');
       modal.id = 'design-card-modal';
@@ -23,6 +32,7 @@
       modal.setAttribute('aria-labelledby', 'dc-title');
       modal.innerHTML = `<div class="sf-dc-card">
           <div class="sf-dc-head"><h2 id="dc-title">Project card</h2><button type="button" class="sf-btn sf-btn-sm" data-dc-close>Close</button></div>
+          <div class="sf-dc-wait" hidden><span class="sf-dc-spin" aria-hidden="true"></span><span data-dc-wait></span></div>
           <div class="sf-dc-body"></div></div>`;
       const bodyEl = modal.querySelector('.sf-dc-body');
       bodyEl.append(context, work);
@@ -31,7 +41,19 @@
 
       // The card's own heading names the project it shows (it is filled in as the project loads)
       const setTitle = () => { $c('dc-title').textContent = `${(title.textContent || '').trim() || 'Project'}: card`; };
+      const waitEl = modal.querySelector('.sf-dc-wait');
+      // "Opening ...": the pop-up is up at once, the card fills it when its project is loaded
+      function wait(name) {
+        $c('dc-title').textContent = `${name}: card`;
+        modal.querySelector('[data-dc-wait]').textContent = `Opening ${name}…`;
+        waitEl.hidden = false;
+        bodyEl.hidden = true;
+        modal.hidden = false;
+        document.body.classList.add('sf-dc-on');
+      }
       function open() {
+        waitEl.hidden = true;
+        bodyEl.hidden = false;
         setTitle();
         modal.hidden = false;
         document.body.classList.add('sf-dc-on');
@@ -42,7 +64,7 @@
         modal.querySelector('[data-dc-close]').focus();
       }
       function close() {
-        if (modal.hidden) return;
+        if (modal.hidden || pending) return;
         modal.hidden = true;
         document.body.classList.remove('sf-dc-on');
         if (back && document.contains(back)) back.focus();
@@ -50,7 +72,7 @@
         if (typeof refreshAll === 'function') refreshAll();
       }
       window.openDesignCard = open;
-      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!modal.hidden) setTitle(); return out; })(window.refreshAll);
+      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!modal.hidden && !bodyEl.hidden) setTitle(); return out; })(window.refreshAll);
 
       document.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('[data-dc-open]');
@@ -58,7 +80,9 @@
           const id = b.dataset.dcOpen;
           if (id === 'LIVE') { back = b; open(); return; }
           // Another project: switch to it, then its card opens
-          try { sessionStorage.setItem(OPEN_AFTER, id); } catch {}
+          const name = b.dataset.name || 'project';
+          wait(name);
+          try { sessionStorage.setItem(OPEN_AFTER, JSON.stringify({ id, name })); } catch {}
           if (typeof window.mr11SwitchProject === 'function') window.mr11SwitchProject(id, { page: 3 });
           return;
         }
@@ -70,14 +94,22 @@
       window.switchTab = (orig => function (n) {
         const out = orig.apply(this, arguments);
         if (n !== 3) close();
-        else {
-          let want = null;
-          try { want = sessionStorage.getItem(OPEN_AFTER); } catch {}
-          if (want) {
-            try { sessionStorage.removeItem(OPEN_AFTER); } catch {}
-            if (want === (window.MR11_ACTIVE_PROJECT || 'P1')) setTimeout(open, 0);
-          }
-        }
         return out;
       })(window.switchTab);
+
+      // After the switch: "Opening ..." straight away, then the card once that project's details are in
+      if (pending) {
+        wait(pending.name);
+        const started = Date.now();
+        const tick = setInterval(() => {
+          // Once the page shows (hosted.js), the pop-up takes over from the page-wide "Opening ..."
+          if (document.documentElement.style.visibility === 'visible') document.documentElement.classList.remove('sf-dc-switching');
+          const loaded = appState.activeTab === 3 && (title.textContent || '').trim() === pending.name;
+          if (!loaded && Date.now() - started < 8000) return;
+          clearInterval(tick);
+          pending = null;
+          document.documentElement.classList.remove('sf-dc-switching');
+          if (appState.activeTab === 3) open(); else { modal.hidden = true; document.body.classList.remove('sf-dc-on'); }
+        }, 50);
+      }
     })();
