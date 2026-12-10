@@ -180,12 +180,8 @@
       // A project's Design form: the open one is on the page, another one's comes from the server
       const designForm = r => (r.isLive ? null : (typeof window.mr11DesignOf === 'function' ? window.mr11DesignOf(r.key) : {}));
       const formValue = (r, id) => (r.isLive ? (($(id) || {}).value || '') : (designForm(r)[id] || ''));
-      // Only the projects with their own record can be changed here, and not while Finance holds Design
-      function designEditable(r) {
-        if (!r.isLive && !r._otherProject) return false;
-        if (!appState.rules.paymentLocksDesign) return true;
-        return r.isLive ? !!appState.advanceCleared : /CLEARED/.test(String(r.advStatus || ''));
-      }
+      // Only the projects with their own record can be changed here (the sample rows cannot)
+      const designEditable = r => !!(r.isLive || r._otherProject);
       function designCols() {
         return [
           { label: 'Priority (BD)', type: 'show', text: true, value: r => r.priority || 'Not set' },
@@ -334,8 +330,8 @@
         if (!panel || !box) return;
         box.classList.add('sf-dt-card');
         if (t.fold === false) {
-          // Design: the sheet sits under Finance's hard-stop banner, the page's other cards stay as they are
-          const banner = $('design-hard-stop-banner');
+          // Design: the sheet sits under the advance-payment warning, the page's other cards stay as they are
+          const banner = $('design-payment-warning');
           if (banner) banner.after(box);
           return;
         }

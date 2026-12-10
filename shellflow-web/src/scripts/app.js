@@ -89,7 +89,7 @@
       rules: {
         productionCapacity: 110000, designCapacity: 110000, complexWeight: 1.5, reconTolerancePct: 2, paymentMatchTolerancePct: 1,
         accessoriesSlaHours: 48, shellPlanClockDays: 14, designToProductionDays: 7, productionToSailingDays: 14, reminderLeadDays: 7,
-        lorryCapacityM2: 450, autoConfirmPayments: false, enforceGateOnLorries: true, paymentLocksDesign: true, weeklyReport: true, sampleProjects: false,
+        lorryCapacityM2: 450, autoConfirmPayments: false, weeklyReport: true, sampleProjects: false,
         reportRecipients: 'MR11 owner, department heads',
         importOpen: false,
         evidenceRequiredFor: ['PRODUCED', 'DISPATCHED', 'DELIVERED'],
@@ -621,21 +621,19 @@
       }).join('');
     }
 
-    function applyDesignLock() {
-      const locked = appState.rules.paymentLocksDesign && !appState.advanceCleared;
-      $('design-hard-stop-banner').classList.toggle('hidden', !locked);
-      $('design-workspace-content').classList.toggle('opacity-40', locked);
-      $('design-workspace-content').classList.toggle('pointer-events-none', locked);
+    // The advance not being confirmed is a warning for Design, not a lock (Aiteswar, 10 Dec 2026)
+    function applyDesignWarning() {
+      $('design-payment-warning').classList.toggle('hidden', !!appState.advanceCleared);
       const adv = advanceTerm();
       $('design-stop-text').textContent = `The ${fmtNum(adv.pct, 0)}% advance payment`;
       const gateHeading = $('fin-gate-heading');
-      gateHeading.textContent = appState.advanceCleared ? 'Step 3 Design Access: UNLOCKED' : locked ? 'Step 3 Design Access: LOCKED (HARD STOP)' : 'Step 3 Design Access: OPEN (Enforced at Dispatch Gate)';
+      gateHeading.textContent = appState.advanceCleared ? 'Design: advance confirmed' : 'Design: advance not confirmed yet';
       $('fin-gate-desc').innerHTML = appState.advanceCleared
         ? `The ${fmtNum(adv.pct, 0)}% advance (<span id="fin-gate-m1-inline">${formatUSD(adv.amount)}</span>) is confirmed. Shellplan & Design can draft 2D/3D Shell Plans.`
-        : `The ${fmtNum(adv.pct, 0)}% advance (<span id="fin-gate-m1-inline">${formatUSD(adv.amount)}</span>) is not confirmed. It is re-checked when the next bank line lands.`;
+        : `The ${fmtNum(adv.pct, 0)}% advance (<span id="fin-gate-m1-inline">${formatUSD(adv.amount)}</span>) is not confirmed. Design is warned but can go ahead. It is re-checked when the next bank line lands.`;
       $('fin-gate-box').className = appState.advanceCleared
         ? 'bg-white rounded-xl border-2 border-emerald-500 shadow-xs p-6 text-center space-y-4'
-        : 'bg-rose-50/40 rounded-xl border-2 border-rose-500 shadow-xs p-6 text-center space-y-4';
+        : 'bg-amber-50/40 rounded-xl border-2 border-amber-400 shadow-xs p-6 text-center space-y-4';
       const headerPill = $('header-finance-pill');
       headerPill.textContent = appState.advanceCleared ? `CLEARED (${fmtNum(adv.pct, 0)}%)` : 'PENDING (AWAITING ADVANCE)';
       headerPill.dataset.state = appState.advanceCleared ? 'ok' : 'hold';
@@ -647,7 +645,7 @@
       appState.advanceCleared = isCleared;
       if (isCleared && !appState.advanceDate) appState.advanceDate = DEMO_TODAY;
       if (!isCleared) { appState.advanceReceived = null; appState.advanceDate = ''; }
-      applyDesignLock();
+      applyDesignWarning();
       if (!quiet) notify(isCleared ? 'Advance payment confirmed.' : 'Payment marked pending. It is re-checked when the next bank line lands.', isCleared ? 'success' : 'error');
       refreshAll();
     }
@@ -911,7 +909,7 @@
       // Update Step 2 Finance Totals
       document.getElementById('fin-banner-total').textContent = formatUSD(totalContract);
       document.getElementById('fin-table-header-total').textContent = formatUSD(totalContract);
-      applyDesignLock();
+      applyDesignWarning();
 
       updatePlantCapacitySimulation(area);
 
@@ -1312,7 +1310,7 @@
         const tone = chk.off ? 'slate' : chk.pass ? 'emerald' : 'rose';
         return `<div class="p-4 rounded-xl border-2 border-${tone}-${chk.off ? '300' : '500'} bg-${tone}-50/60 text-${tone}-950 transition space-y-2">
           <div class="flex items-center justify-between gap-1">
-            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-${tone}-600 text-white">${chk.off ? 'OFF' : chk.pass ? 'GREEN' : 'RED STOP'}</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-${tone}-600 text-white">${chk.off ? 'OFF' : chk.pass ? 'GREEN' : 'RED'}</span>
             <button onclick="toggleGateCheck('${chk.id}')" class="text-[10px] text-slate-500 hover:underline">${appState.simFail[chk.id] ? 'End simulation' : 'Simulate fail'}</button>
           </div>
           <div class="font-bold text-xs">${chk.name}</div>
@@ -1327,8 +1325,8 @@
         badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900';
         badge.textContent = `${passedCount} / 5 GREEN — ADMIN RELEASE ACTIVE`;
       } else {
-        badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-rose-100 text-rose-800';
-        badge.textContent = `HARD STOP: ${passedCount} / 5 GREEN — DISPATCH BLOCKED`;
+        badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900';
+        badge.textContent = `${passedCount} / 5 GREEN — NOT READY (WARNING)`;
       }
       $('gate-matrix').innerHTML = table(['MR11 Row', ...GATE_DEFS.map(d => d.name.slice(3)), 'Result', 'Production Release', 'Stock Waiting (m²)', '<span class="sr-only">Actions</span>'], allMr11Rows().map(r => {
         const g = gateFor(r.key);
@@ -1382,12 +1380,11 @@
     const activeLorry = l => l.status === 'Planned' || l.status === 'Loaded';
     function bookedM2(key) { return appState.lorries.filter(l => l.row === key && activeLorry(l)).reduce((a, l) => a + l.m2, 0); }
     function stockWaiting(r) { return Math.max(0, r.producedM2 - r.shippedM2 - bookedM2(r.key)); }
-    function refuseIfNotGreen(key) {
-      if (!appState.rules.enforceGateOnLorries) return false;
+    // A row that is not green warns Dispatch, who may log the lorry anyway (Aiteswar, 10 Dec 2026)
+    function cancelIfNotGreen(key) {
       const g = gateFor(key);
       if (g.ok) return false;
-      notify(`Refused: ${rowLabel(key)} is not green. Failing: ${g.failed.join(', ')}.`, 'error');
-      return true;
+      return !window.confirm(`${rowLabel(key)} is not ready to dispatch yet. Not green: ${g.failed.join(', ')}.\n\nGo ahead anyway?`);
     }
     // The lorry log (2 Dec 2026 meetings: Dispatch does not book lorries ahead any more). Each entry
     // is a local or outstation lorry that went out: it counts as shipped at once and waits for Site.
@@ -1397,7 +1394,7 @@
       const date = $('lorry-date').value;
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('Pick the date the lorry went out.', 'error'); return; }
       if (!(m2 > 0)) { notify('Enter the load in m² as a number above 0.', 'error'); return; }
-      if (refuseIfNotGreen(key)) return;
+      if (cancelIfNotGreen(key)) return;
       const kind = $('lorry-kind').value === 'Outstation' ? 'Outstation' : 'Local';
       const id = `LORRY-${String(++appState.lorrySeq).padStart(2, '0')}`;
       const l = { id, date, kind, ref: $('lorry-ref').value.trim().slice(0, 80), dest: ($('lorry-dest').value.trim() || rowLabel(key)).slice(0, 200), cap: appState.rules.lorryCapacityM2, row: key, m2, status: 'Departed', by: ((appState.me && appState.me.name) || ROLES[appState.role] || '').slice(0, 120) };
@@ -1406,27 +1403,6 @@
       logActivity(`Logged ${id} (${kind}) for ${rowLabel(key)}: ${m2} m²`);
       lorryWentOut(l);
       if (l.row === 'LIVE') runFourWayRecon(); else refreshAll();
-    }
-    function planLorriesForGreenStock() {
-      if (!guard(['DISPATCH'], 'plan lorries')) return;
-      const cap = appState.rules.lorryCapacityM2;
-      let date = DEMO_TODAY, made = 0;
-      const skipped = [];
-      allMr11Rows().forEach(r => {
-        let stock = stockWaiting(r);
-        if (stock <= 0) return;
-        if (appState.rules.enforceGateOnLorries && !gateFor(r.key).ok) { skipped.push(r.customerProject.trim()); return; }
-        while (stock > 0) {
-          date = nextWorkingDay(date);
-          const m2 = Math.min(cap, stock);
-          appState.lorries.push({ id: `LORRY-${String(++appState.lorrySeq).padStart(2, '0')}`, date, ref: '', dest: r.customerProject.trim(), cap, row: r.key, m2, status: 'Planned' });
-          stock -= m2;
-          made++;
-        }
-      });
-      logActivity(`Planned ${made} lorries for green stock`);
-      notify(`Planned ${made} lorries from the next working day${skipped.length ? `. Skipped, not green: ${skipped.join(', ')}` : ''}.`, made ? 'success' : 'info');
-      refreshAll();
     }
     // What a lorry going out changes: the shipped m² and a departure alert in the platform
     function lorryWentOut(l) {
@@ -1514,7 +1490,7 @@
       const overseas = $('ship-mode').value === 'OVERSEAS';
       const m2 = parseFloat($(overseas ? 'ship-o-m2' : 'ship-l-m2').value);
       if (!(m2 > 0)) { notify('Enter the m² as a number above 0.', 'error'); return; }
-      if (refuseIfNotGreen('LIVE')) return;
+      if (cancelIfNotGreen('LIVE')) return;
       if (overseas) appState.sailedM2 += m2;
       addUpdate('DISPATCHED', appState.projectName, overseas ? `${m2} m² sailed, POD ${$('ship-o-pod').value}, vessel ${$('ship-o-vessel').value}` : `${m2} m² dispatched on ${$('ship-l-lorry').value}`, 'Document Link', overseas ? $('ship-o-vessel').value : $('ship-l-lorry').value, 'Web');
       notify('Shipping details saved to the update log.', 'success');
@@ -2189,7 +2165,7 @@
         const key = appState.mobileRow || 'LIVE';
         const g = gateFor(key);
         $('m-screen').innerHTML = field('MR11 Row', `<select id="m-dis-row" onchange="appState.mobileRow = this.value; renderMobile()" class="${M_INPUT}">${rowOptions}</select>`)
-          + `<div class="p-3 rounded-xl text-center font-extrabold ${g.ok ? 'bg-emerald-500 text-slate-950' : 'bg-rose-600 text-white'}">${g.green ? 'GREEN: OK TO LOAD' : g.released ? 'RELEASED BY ADMIN' : 'NOT GREEN: DO NOT LOAD'}</div>`
+          + `<div class="p-3 rounded-xl text-center font-extrabold ${g.ok ? 'bg-emerald-500 text-slate-950' : 'bg-amber-400 text-slate-950'}">${g.green ? 'GREEN: OK TO LOAD' : g.released ? 'RELEASED BY ADMIN' : 'NOT GREEN: CHECK BEFORE LOADING'}</div>`
           + g.checks.map(c => `<div class="flex justify-between border-b border-slate-800 py-1"><span>${c.name}</span><span class="${c.pass ? 'text-emerald-400' : 'text-rose-400'} font-bold">${c.pass ? 'GREEN' : 'RED'}</span></div>`).join('')
           + (key === 'LIVE' ? field('Freight Booking Reference', `<input type="text" id="m-dis-freight" value="${esc(appState.freightRef)}" class="${M_INPUT} font-mono">`) + `<button onclick="$('freight-ref').value = $('m-dis-freight').value; saveFreightRef()" class="${M_BUTTON}">Confirm Freight</button>` : '');
         $('m-dis-row').value = key;
@@ -2243,8 +2219,6 @@
     ];
     const RULE_SWITCHES = [
       ['autoConfirmPayments', 'Auto-confirm mailbox payments scoring ≥ 90', true],
-      ['enforceGateOnLorries', 'Refuse lorries for rows that are not green'],
-      ['paymentLocksDesign', 'Advance payment also locks Design (management ruling, task 19)', true],
       ['weeklyReport', 'Save the weekly report every Monday'],
       ['sampleProjects', 'Show the four sample projects beside the BD project (for demonstrations)'],
       ['importOpen', 'Open the one-time go-live workbook import', true]
@@ -2271,7 +2245,7 @@
     function afterRuleChange() {
       recalculateCommercial();
       validateShellPlanSchedule();
-      applyDesignLock();
+      applyDesignWarning();
       renderRules();
       refreshAll();
     }

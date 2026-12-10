@@ -296,7 +296,7 @@
       recalculateCommercial();
       validateShellPlanSchedule();
       validateDesignSchedule();
-      applyDesignLock();
+      applyDesignWarning();
       renderRules();
       baseRefreshAll();
     }
