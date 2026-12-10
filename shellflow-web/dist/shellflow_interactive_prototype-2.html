@@ -8785,6 +8785,8 @@
     const EDIT_PAGES = [
       { roles: ['BD'], page: 1, name: 'Business Development' },
       { roles: ['PLANNING'], page: 5, name: 'Planning', key: 'planning' },
+      // Design keeps its figures per project, in its master table (dept-tables.js)
+      { roles: ['SHELLPLAN', 'DESIGN'], page: 3, name: PAGES[3]?.name || 'Design', key: 'design' },
       ...LINE_TRACKS.map(t => ({ roles: t.page === 4 ? t.roles.filter(r => r !== 'PLANNING') : t.roles, page: t.page, name: PAGES[t.page]?.name || t.title, key: t.key }))
     ].sort((a, b) => (PAGES[a.page]?.step || 0) - (PAGES[b.page]?.step || 0));
     // The pages for the role you are working as; an administrator can open any of them
@@ -8794,7 +8796,9 @@
       if (!target || !tabAllowed(page)) { notify('Your role cannot edit that page. Ask an administrator for access.', 'error'); return; }
       switchTab(page);
       const index = appState.mr11Lines.findIndex(l => l.id === lineId);
-      const row = target.key ? document.querySelector(`#lt-${target.key} [data-id="${CSS.escape(lineId)}"]`)?.closest('tr') : document.querySelector(`#bd-lines tr[data-line="${index}"]`);
+      // Design's table has one row per project: the open project's row
+      const row = target.key === 'design' ? document.querySelector('#lt-design [data-proj="LIVE"]')?.closest('tr')
+        : target.key ? document.querySelector(`#lt-${target.key} [data-id="${CSS.escape(lineId)}"]`)?.closest('tr') : document.querySelector(`#bd-lines tr[data-line="${index}"]`);
       if (!row) return;
       row.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       row.classList.remove('sf-flash'); void row.offsetWidth; row.classList.add('sf-flash');
