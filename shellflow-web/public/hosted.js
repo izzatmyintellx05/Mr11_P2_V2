@@ -116,6 +116,20 @@
   }
   // A project that has nothing saved yet starts clean: its name, its NCA if BD knew it, one empty line,
   // no history. With no NCA the line starts at 0 m² and the first estimate BD enters logs NCA v1.
+  // The page's 4-way boxes start at the first project's sample figures (842 m² produced, 450 m² shipped).
+  // Any other project starts at 0: one with no saved figures, and one that saved that sample copy before
+  // this fix (it has no lorry and no produced panel of its own, so the figures cannot be its own). Done
+  // after the snapshot, so whoever may save the figures saves the correction.
+  function resetDemoGateFigures(mine) {
+    if (PROJECT === 'P1') return;
+    const prod = $id('recon-prod-input'), ship = $id('recon-ship-input');
+    if (!prod || !ship) return;
+    const copied = String(prod.value) === '842' && String(ship.value) === '450' && !(appState.lorries || []).length && !(appState.panelLog || []).length;
+    if (!mine.form_gate || copied) { prod.value = 0; ship.value = 0; appState.confirmOver = false; }
+    // The same goes for the sample freight booking: a project has none until Dispatch confirms one
+    const fr = $id('freight-ref');
+    if (fr && (!mine.form_gate || (fr.value.trim() === 'MAERSK-88120' && !(appState.lorries || []).length))) { fr.value = ''; appState.freightRef = ''; }
+  }
   function startNewProject() {
     let plan = {};
     try { plan = JSON.parse(sessionStorage.getItem('mr11.newProject') || '{}'); } catch {}
@@ -288,6 +302,8 @@
         applySection(name, s.data);
         versions[name] = s.version;
       });
+      // The freight booking is saved with the 4-way boxes (form_gate); the gate reads appState.freightRef
+      if (sections.form_gate) { const fr = $id('freight-ref'); appState.freightRef = fr ? fr.value.trim() : ''; }
       if (sections.form_bd || sections.nca) {
         propagateBDData();
         const months = sections.form_bd && sections.form_bd.data.months;
@@ -595,6 +611,7 @@
     sentSnapshot = snapshotStrings();
     // A new project's fresh start is saved straight away (by BD, who added it)
     if (isNew) Object.keys(sentSnapshot).forEach(n => { if (SCOPED.has(n)) sentSnapshot[n] = ''; });
+    resetDemoGateFigures(mine);
     let after = null;
     try { after = JSON.parse(sessionStorage.getItem('mr11.afterSwitch') || 'null'); sessionStorage.removeItem('mr11.afterSwitch'); } catch {}
     if (after && after.page) setTimeout(() => {

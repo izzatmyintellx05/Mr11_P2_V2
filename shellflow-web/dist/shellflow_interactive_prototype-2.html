@@ -2585,10 +2585,6 @@
 
           <div id="recon-status-box" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium"></div>
           <div id="recon-reference" class="grid grid-cols-3 gap-2 text-xs"></div>
-          <div class="flex flex-wrap gap-2 pt-1">
-            <button onclick="testShippedGreaterThanProduced()" class="px-3 py-2 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 text-xs font-bold cursor-pointer">Test: Set Shipped Above Produced</button>
-            <button onclick="resetReconValues()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">Restore Baseline (842 m² Produced / 450 m² Shipped)</button>
-          </div>
       </div>
     </section>
 
@@ -4571,24 +4567,11 @@
       notify('Confirmed on purpose and logged. A RECON_VARIANCE alert stays open if it is over tolerance.', 'info');
       runFourWayRecon();
     }
-    function testShippedGreaterThanProduced() {
-      const prod = parseFloat(document.getElementById('recon-prod-input').value) || 842;
-      document.getElementById('recon-ship-input').value = prod + 48;
-      onShippedTyped();
-      notify('Refused: Shipped cannot run ahead of Produced without confirmation.', 'error');
-    }
     function clampShippedToProduced() {
       const prod = parseFloat(document.getElementById('recon-prod-input').value) || 0;
       document.getElementById('recon-ship-input').value = prod;
       onShippedTyped();
       notify(`Corrected Shipped to Produced (${prod} m²)`, 'success');
-    }
-    function resetReconValues() {
-      document.getElementById('recon-prod-input').value = 842;
-      document.getElementById('recon-ship-input').value = 450;
-      $('des-final-m2').value = appState.ncaArea;
-      onShippedTyped();
-      notify('Restored baseline figures (842 m² Produced / 450 m² Shipped)', 'success');
     }
     function addEvidenceFiles(input) {
       const files = [...input.files];
@@ -4873,7 +4856,21 @@
     // =========================================================================
     // STEP 8: LIVE MR11 PIPELINE BUILDER & SHEETJS (.XLSX) MULTI-SHEET EXPORT
     // =========================================================================
+    // A project's produced and shipped m² are the 4-way boxes, raised to what its MR11 lines hold in the
+    // Production and Dispatch sheets (typed, Viacron upload or the mobile app), so the gate, alerts and
+    // reconciliation count those entries too. Never lowered here: a figure typed in the box stays.
+    function lineSheetTotal(key, field) {
+      return Object.values(appState[key] || {}).reduce((a, e) => a + (Number(e && e[field]) || 0), 0);
+    }
+    function syncGateFiguresFromSheets() {
+      [['recon-prod-input', 'lineProduction', 'producedM2'], ['recon-ship-input', 'lineDispatch', 'shippedM2']].forEach(([id, key, field]) => {
+        const box = document.getElementById(id);
+        const sheet = Math.round(lineSheetTotal(key, field) * 100) / 100;
+        if (box && sheet > (parseFloat(box.value) || 0)) box.value = sheet;
+      });
+    }
     function getLiveRow1Record() {
+      syncGateFiguresFromSheets();
       const monthsM2 = forecastInputs();
       const totalForecastM2 = monthsM2.reduce((a, b) => a + b, 0);
 
@@ -4959,12 +4956,12 @@
       return r;
     }
     function allMr11Rows() {
-      const refs = referenceMR11Projects.filter(r => !r.deleted).map(r => ({
-        ...r,
-        isLive: false,
-        totalForecastM2: r.monthsM2.reduce((a, b) => a + b, 0),
-        pendingM2: Math.max(0, r.ncaQty - r.shippedM2)
-      }));
+      const track = (id, key, field) => Object.values(typeof window.mr11TrackOf === 'function' ? (window.mr11TrackOf(id, key) || {}) : {}).reduce((a, e) => a + (Number(e && e[field]) || 0), 0);
+      const refs = referenceMR11Projects.filter(r => !r.deleted).map(r => {
+        const producedM2 = Math.max(Number(r.producedM2) || 0, track(r.key, 'lineProduction', 'producedM2'));
+        const shippedM2 = Math.max(Number(r.shippedM2) || 0, track(r.key, 'lineDispatch', 'shippedM2'));
+        return { ...r, isLive: false, producedM2, shippedM2, totalForecastM2: r.monthsM2.reduce((a, b) => a + b, 0), pendingM2: Math.max(0, r.ncaQty - shippedM2) };
+      });
       return [getLiveRow1Record(), ...refs].map(applyMr11Edits);
     }
 
