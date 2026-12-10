@@ -33,7 +33,7 @@
       modal.innerHTML = `<div class="sf-dc-card">
           <div class="sf-dc-head"><h2 id="dc-title">Project card</h2><button type="button" class="sf-btn sf-btn-sm" data-dc-close>Close</button></div>
           <div class="sf-dc-wait" hidden><span class="sf-dc-spin" aria-hidden="true"></span><span data-dc-wait></span></div>
-          <div class="sf-dc-body"></div></div>`;
+          <div class="sf-dc-body"><div class="sf-dc-warn" role="alert" hidden></div></div></div>`;
       const bodyEl = modal.querySelector('.sf-dc-body');
       bodyEl.append(context, work);
       panel.append(modal);
@@ -41,6 +41,19 @@
 
       // The card's own heading names the project it shows (it is filled in as the project loads)
       const setTitle = () => { $c('dc-title').textContent = `${(title.textContent || '').trim() || 'Project'}: card`; };
+      // The page's advance-payment warning is shown in the card too (a warning, not a lock)
+      const warnEl = modal.querySelector('.sf-dc-warn');
+      function setWarning() {
+        const page = $c('design-payment-warning');
+        const show = !!page && !page.classList.contains('hidden');
+        warnEl.hidden = !show;
+        if (show) {
+          const copy = page.cloneNode(true);
+          copy.removeAttribute('id');
+          copy.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+          if (warnEl.innerHTML !== copy.innerHTML) warnEl.innerHTML = copy.innerHTML;
+        }
+      }
       const waitEl = modal.querySelector('.sf-dc-wait');
       // "Opening ...": the pop-up is up at once, the card fills it when its project is loaded
       function wait(name) {
@@ -55,6 +68,7 @@
         waitEl.hidden = true;
         bodyEl.hidden = false;
         setTitle();
+        setWarning();
         modal.hidden = false;
         document.body.classList.add('sf-dc-on');
         // Its sections open in full here, whatever was folded before
@@ -72,7 +86,7 @@
         if (typeof refreshAll === 'function') refreshAll();
       }
       window.openDesignCard = open;
-      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!modal.hidden && !bodyEl.hidden) setTitle(); return out; })(window.refreshAll);
+      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!modal.hidden && !bodyEl.hidden) { setTitle(); setWarning(); } return out; })(window.refreshAll);
 
       document.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('[data-dc-open]');

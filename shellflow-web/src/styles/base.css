@@ -1307,3 +1307,8 @@
     /* While the page reloads for another project's card: only the dimmed "Opening ..." shows */
     html.sf-dc-switching { visibility: hidden; background: #5B6170; }
     html.sf-dc-switching::after { content: attr(data-dc-name); visibility: visible; position: fixed; z-index: 1001; top: 24px; left: 50%; transform: translateX(-50%); width: min(1100px, calc(100vw - 32px)); min-height: 340px; display: flex; align-items: center; justify-content: center; background: var(--ground, #F7F7F4); border-radius: 14px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35); font: 600 14px/1.4 Inter, system-ui, sans-serif; color: #44474A; }
+    .sf-dc-warn { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid #FCD34D; background: #FFFBEB; color: #78350F; }
+    .sf-dc-warn[hidden] { display: none; }
+    .sf-dc-warn h3 { margin: 0; font-size: 14px; font-weight: 700; }
+    .sf-dc-warn p { margin: 2px 0 0; font-size: 12px; }
+    .sf-dc-warn svg { width: 20px; height: 20px; flex: none; color: #D97706; }
