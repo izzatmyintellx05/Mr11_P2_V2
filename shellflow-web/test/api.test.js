@@ -656,3 +656,17 @@ test('Short names: Planning sets them and BD may change them, up to 5 letters or
   const state = await bd.call('GET', '/api/state');
   assert.strictEqual(state.data.sections.shortNames.data.shortNames.P1, 'STP2');
 });
+
+test('Viacron choices: Production remembers where unmatched short names and units go', async () => {
+  const production = await signedInUser('production.vc@example.com', ['PRODUCTION']);
+  const planning = await signedInUser('planning.vc@example.com', ['PLANNING']);
+  const put = (who, version, viacronMap) => who.call('PUT', '/api/state', { changes: { viacronMap: { baseVersion: version, data: { viacronMap } } } });
+  const good = { projects: { MON: 'P1', STK1: '__skip' }, lines: { 'MON|X-1': 'L3', '25H|A': '__skip' } };
+  assert.deepStrictEqual((await put(planning, 0, good)).data.denied, ['viacronMap']);
+  assert.deepStrictEqual((await put(production, 0, good)).data.saved, ['viacronMap']);
+  for (const bad of [{ projects: { mon: 'P1' } }, { projects: { MON: 'P 1' } }, { lines: { 'MON-X': 'L1' } }, { other: {} }, { projects: [] }]) {
+    assert.ok(((await put(production, 1, bad)).data.invalid || []).length, JSON.stringify(bad));
+  }
+  const state = await production.call('GET', '/api/state');
+  assert.strictEqual(state.data.sections.viacronMap.data.viacronMap.projects.MON, 'P1');
+});

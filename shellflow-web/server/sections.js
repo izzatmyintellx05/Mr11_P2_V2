@@ -40,6 +40,9 @@ const SECTION_WRITERS = {
   planning: ['PLANNING'],
   // Each project's short name, across every project. Planning sets it; BD may still change it
   shortNames: ['BD', 'PLANNING'],
+  // Viacron upload: where Production put Viacron short names (and units) that match no MR11 project
+  // (or line), so the next upload puts them there again. Production keeps it
+  viacronMap: ['PRODUCTION'],
   // Each department's documents for a project (the files themselves are kept apart, see /api/files);
   // who may add or remove each entry is checked in checkRoleRules
   attachments: ANYONE,
@@ -273,6 +276,15 @@ const VALIDATORS = {
       || !Object.entries(m).every(([k, v]) => k.length <= 90 && /^[A-Za-z0-9:~-]+$/.test(k) && typeof v === 'string' && /^[A-Z0-9]{0,5}$/.test(v))) fail('Short names must be up to 5 letters or numbers');
     const used = Object.values(m).filter(Boolean);
     if (new Set(used).size !== used.length) fail('Two projects cannot have the same short name');
+  },
+  viacronMap(d) {
+    const m = d.viacronMap;
+    if (m === undefined) return;
+    const target = /^(__skip|[A-Za-z0-9][A-Za-z0-9-]{0,40})$/;
+    const ok = (o, key) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length <= 5000
+      && Object.entries(o).every(([k, v]) => key.test(k) && typeof v === 'string' && target.test(v));
+    if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).some(k => !['projects', 'lines'].includes(k))
+      || !ok(m.projects || {}, /^[A-Z0-9]{1,20}$/) || !ok(m.lines || {}, /^[A-Z0-9]{1,20}\|[A-Z0-9 ._/-]{0,60}$/)) fail('The remembered Viacron choices are not valid');
   },
   containers(d) {
     const items = list(d, 'containers');

@@ -230,6 +230,7 @@
             <div class="flex flex-wrap items-center gap-2">
               <label class="sf-dt-month">Month <input type="month" data-dt-month value="${esc(view.month)}"></label>
               <input type="search" data-dt-q="${t.id}" value="${esc(view.q[t.id] || '')}" placeholder="Find a project" aria-label="Find a project" class="sf-dt-search">
+              ${t.id === 'lineProduction' ? window.sfProductionSheet.button() : ''}
               <button type="button" class="sf-btn sf-btn-sm" data-dt-full="${t.id}">Full screen</button></div></div>
           <div class="sf-dt-wrap"><table class="sf-dt${grouped ? ' sf-dt-2h' : ''}"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${cols.length}" class="text-slate-500 sf-dt-txt">No ${t.modes ? view.mode.toLowerCase() + ' ' : ''}project${q ? ' matches' : ' yet'}.</td></tr>`}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>${cols.filter(c => c.suggest).map(c => `<datalist id="sf-dl-${t.id}-${c.f}">${c.suggest().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>`).join('')}`;
         if (keep) { const s = box.querySelector('[data-dt-q]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
@@ -271,19 +272,48 @@
       });
 
       // ---- Saving a change: daily and monthly figures also move the running total ----
-      async function save(proj, key, line, patch) {
+      async function save(proj, key, line, patch, quiet) {
         if (proj === 'LIVE') {
           const store = appState[key] = { ...(appState[key] || {}) };
           const entry = { ...(store[line] || {}) };
           Object.entries(patch).forEach(([f, v]) => { if (v === null) delete entry[f]; else entry[f] = v; });
           store[line] = entry;
-          refreshAll();
-          return;
+          if (!quiet) refreshAll();
+          return true;
         }
-        if (typeof window.mr11SaveOtherTrack !== 'function') return;
-        await window.mr11SaveOtherTrack(proj, key, line, patch);
-        refreshAll();
+        if (typeof window.mr11SaveOtherTrack !== 'function') return false;
+        const ok = await window.mr11SaveOtherTrack(proj, key, line, patch);
+        if (!quiet) refreshAll();
+        return ok !== false;
       }
+      // A day's or a month's figure adds to the cumulative total (and a day sets the latest date)
+      function figurePatch(row, key, f, value) {
+        const patch = { [f]: value };
+        if (/^(d\d{8}|dm\d{6}|pm\d{6})$/.test(f)) {
+          const total = f.startsWith('pm') ? 'processedM2' : key === 'lineProduction' ? 'producedM2' : 'shippedM2';
+          const before = n0(ownOf(row, key, f));
+          const base = ownOf(row, key, total) ?? n0(total === 'processedM2' ? processedOf(row) : row[total]);
+          patch[total] = Math.max(0, Math.round((base + n0(value) - before) * 100) / 100);
+          if (f[0] === 'd' && f[1] !== 'm') {
+            const entry = { ...entryOf(row, key), [f]: value };
+            const latest = Object.keys(entry).filter(k => /^d\d{8}$/.test(k) && n0(entry[k]) > 0).sort().pop();
+            patch[key === 'lineProduction' ? 'producedDate' : 'dispatchDate'] = latest ? `${latest.slice(1, 5)}-${latest.slice(5, 7)}-${latest.slice(7, 9)}` : null;
+          }
+        }
+        return patch;
+      }
+      // The Viacron upload (viacron-upload.js) fills Production's day columns the same way typing
+      // does, so the cumulative and the latest produced date move with it
+      window.sfProductionSheet = {
+        lines: () => allLines(),
+        projOf: r => (r.isLive ? 'LIVE' : r.key),
+        lineOf: r => lineIdOf(r),
+        dayOf: (r, f) => ownOf(r, 'lineProduction', f),
+        shown: r => typeof window.mfReleased !== 'function' || window.mfReleased(r),
+        setDay: (r, f, value) => save(r.isLive ? 'LIVE' : r.key, 'lineProduction', lineIdOf(r), figurePatch(r, 'lineProduction', f, value), true),
+        // The upload button sits in the Production sheet's header
+        button: () => (can('PRODUCTION') ? '<button type="button" class="sf-btn sf-btn-sm sf-btn-steel" data-viacron-upload>Upload Viacron file</button>' : '')
+      };
       document.addEventListener('change', async e => {
         const el = e.target;
         if (!el.dataset || !el.dataset.dt) return;
@@ -298,19 +328,7 @@
         else value = el.value.trim().slice(0, 40) || null;
         const row = allLines().find(r => (r.isLive ? 'LIVE' : r.key) === proj && lineIdOf(r) === line);
         if (!row) return;
-        const patch = { [f]: value };
-        // A day's or a month's figure adds to the cumulative total (and a day sets the latest date)
-        if (/^(d\d{8}|dm\d{6}|pm\d{6})$/.test(f)) {
-          const total = f.startsWith('pm') ? 'processedM2' : key === 'lineProduction' ? 'producedM2' : 'shippedM2';
-          const before = n0(ownOf(row, key, f));
-          const base = ownOf(row, key, total) ?? n0(total === 'processedM2' ? processedOf(row) : row[total]);
-          patch[total] = Math.max(0, Math.round((base + n0(value) - before) * 100) / 100);
-          if (f[0] === 'd' && f[1] !== 'm') {
-            const entry = { ...entryOf(row, key), [f]: value };
-            const latest = Object.keys(entry).filter(k => /^d\d{8}$/.test(k) && n0(entry[k]) > 0).sort().pop();
-            patch[key === 'lineProduction' ? 'producedDate' : 'dispatchDate'] = latest ? `${latest.slice(1, 5)}-${latest.slice(5, 7)}-${latest.slice(7, 9)}` : null;
-          }
-        }
+        const patch = figurePatch(row, key, f, value);
         const label = t.cols().find(c => c.f === f)?.label || f;
         logActivity(`${t.title}: ${row.customerProject.trim()}, ${[row._line.stream, row._line.blocks].filter(Boolean).join(' ')} ${label} ${value === null ? 'cleared' : `set to ${value}`}`);
         el.classList.add('is-saving');
