@@ -142,7 +142,6 @@
         { who: 'Finance', when: '2026-10-20 11:12', what: 'Confirmed advance of $29,959.10 from HSBC-WIRE-SKYLINE-ADV' }
       ],
       reports: [],
-      mobileScreen: 'home',
       mr11Filters: {},
       hiddenGroups: [],
       highlightDept: '',
@@ -2185,78 +2184,6 @@
     }
 
     // =========================================================================
-    // MOBILE APP (SAME DATA AND RULES AS THE WEB FORMS)
-    // =========================================================================
-    const M_INPUT = 'w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white';
-    const M_LABEL = 'block text-[10px] text-slate-400 uppercase mb-1';
-    const M_BUTTON = 'w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs transition cursor-pointer';
-    function mobileGo(screen) { appState.mobileScreen = screen; renderMobile(); refreshIcons(); }
-    function renderMobile() {
-      const screen = appState.mobileScreen;
-      const field = (label, inner) => `<div><label class="${M_LABEL}">${label}</label>${inner}</div>`;
-      const titles = { home: 'MR11 Mobile', site: 'Site Progress', panels: 'Panel Actuals', payment: 'Urgent Payment', dispatch: 'Dispatch Check', alerts: 'Alerts & Reminders' };
-      $('m-title').textContent = titles[screen];
-      const open = computeAlerts().filter(a => a.decision !== 'RESOLVED');
-      const rowOptions = allMr11Rows().map(r => `<option value="${r.key}">${esc(r.customerProject.trim())}</option>`).join('');
-      if (screen === 'home') {
-        const tiles = [['site', 'hard-hat', 'Site Progress', 'Dates and m² from the field'], ['panels', 'boxes', 'Panel Actuals', 'Daily production from the floor'], ['payment', 'wallet', 'Urgent Payment', 'Payment landed: tell Finance'], ['dispatch', 'truck', 'Dispatch Check', 'Is this row green to load?'], ['alerts', 'bell', 'Alerts', `${open.length} open, ${open.filter(a => a.severity === 'HIGH').length} high`]];
-        $('m-screen').innerHTML = `<div class="grid grid-cols-2 gap-2">${tiles.map(([id, icon, label, hint]) => `<button onclick="mobileGo('${id}')" class="p-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left space-y-1"><i data-lucide="${icon}" class="w-5 h-5 text-sky-300"></i><div class="font-bold">${label}</div><div class="text-[10px] text-slate-400">${hint}</div></button>`).join('')}</div><p class="text-[10px] text-slate-400 text-center">To install: open on your phone and choose "Add to Home screen".</p>`;
-      } else if (screen === 'site') {
-        $('m-screen').innerHTML = field('Tower / Block', `<select id="m-site-block" class="${M_INPUT}">${appState.blocks.map(b => `<option>${esc(b)}</option>`).join('')}</select>`)
-          + field('Site Progress (m²)', `<input type="number" id="m-site-m2" class="${M_INPUT} font-mono">`)
-          + field('Note', `<input type="text" id="m-site-note" class="${M_INPUT}">`)
-          + field('Photo From Camera', `<input type="file" id="m-site-photo" accept="image/*" capture="environment" class="w-full text-[11px] text-slate-300">`)
-          + `<button onclick="mobileSaveSite()" class="${M_BUTTON}">Save Site Progress</button>`;
-      } else if (screen === 'panels') {
-        $('m-screen').innerHTML = field('Panel Codes', `<input type="text" id="m-panel-codes" placeholder="W-041 to W-045" class="${M_INPUT} font-mono">`)
-          + field('Date', `<input type="date" id="m-panel-date" value="${DEMO_TODAY}" class="${M_INPUT}">`)
-          + field('Photo From Camera', `<input type="file" id="m-panel-photo" accept="image/*" capture="environment" class="w-full text-[11px] text-slate-300">`)
-          + `<button onclick="mobileSavePanels()" class="${M_BUTTON}">Save Panel Actuals</button>`;
-      } else if (screen === 'payment') {
-        $('m-screen').innerHTML = field('MR11 Row', `<select id="m-pay-row" class="${M_INPUT}">${rowOptions}</select>`)
-          + field('Amount (USD)', `<input type="number" id="m-pay-amount" class="${M_INPUT} font-mono">`)
-          + field('Reference', `<input type="text" id="m-pay-ref" placeholder="TT number or bank advice" class="${M_INPUT}">`)
-          + `<button onclick="mobileSavePayment()" class="${M_BUTTON}">Send to Finance</button>`;
-      } else if (screen === 'dispatch') {
-        const key = appState.mobileRow || 'LIVE';
-        const g = gateFor(key);
-        $('m-screen').innerHTML = field('MR11 Row', `<select id="m-dis-row" onchange="appState.mobileRow = this.value; renderMobile()" class="${M_INPUT}">${rowOptions}</select>`)
-          + `<div class="p-3 rounded-xl text-center font-extrabold ${g.ok ? 'bg-emerald-500 text-slate-950' : 'bg-rose-600 text-white'}">${g.green ? 'GREEN: OK TO LOAD' : g.released ? 'RELEASED BY ADMIN' : 'NOT GREEN: DO NOT LOAD'}</div>`
-          + g.checks.map(c => `<div class="flex justify-between border-b border-slate-800 py-1"><span>${c.name}</span><span class="${c.pass ? 'text-emerald-400' : 'text-rose-400'} font-bold">${c.pass ? 'GREEN' : 'RED'}</span></div>`).join('')
-          + (key === 'LIVE' ? field('Freight Booking Reference', `<input type="text" id="m-dis-freight" value="${esc(appState.freightRef)}" class="${M_INPUT} font-mono">`) + `<button onclick="$('freight-ref').value = $('m-dis-freight').value; saveFreightRef()" class="${M_BUTTON}">Confirm Freight</button>` : '');
-        $('m-dis-row').value = key;
-      } else {
-        const reminders = allReminders().filter(r => r.state !== 'LATER').slice(0, 4);
-        $('m-screen').innerHTML = open.slice(0, 6).map(a => `<div class="p-2.5 rounded-lg bg-slate-800 border border-slate-700"><div class="font-bold ${a.severity === 'HIGH' ? 'text-rose-400' : 'text-amber-300'}">${a.severity}: ${a.rule}</div><div class="text-[11px] text-slate-300">${esc(a.message)}</div></div>`).join('')
-          + reminders.map(r => `<div class="p-2.5 rounded-lg bg-slate-800 border border-slate-700"><div class="font-bold text-sky-300">Reminder, ${esc(r.date)}</div><div class="text-[11px] text-slate-300">${esc(r.title)}</div></div>`).join('');
-      }
-    }
-    function mobilePhotoName(id) { return $(id)?.files[0]?.name || ''; }
-    function mobileSaveSite() {
-      const m2 = parseFloat($('m-site-m2').value);
-      if (!(m2 > 0)) { notify('Enter the site progress in m² as a number above 0.', 'error'); return; }
-      if (recordSiteProgress({ m2, where: $('m-site-block').value, note: $('m-site-note').value, evidence: mobilePhotoName('m-site-photo'), source: 'Mobile', lorry: '' })) {
-        notify('Site progress saved from Mobile.', 'success');
-        mobileGo('home');
-      }
-    }
-    function mobileSavePanels() {
-      const saved = recordPanelActuals({ codesText: $('m-panel-codes').value, stage: 'PRODUCED', date: $('m-panel-date').value, sourceType: 'Photo', evidence: mobilePhotoName('m-panel-photo'), reason: '', source: 'Mobile' });
-      if (saved) mobileGo('home');
-    }
-    function mobileSavePayment() {
-      const amount = parseFloat($('m-pay-amount').value);
-      if (!(amount > 0)) { notify('Enter the amount as a number above 0.', 'error'); return; }
-      const key = $('m-pay-row').value;
-      const row = allMr11Rows().find(r => r.key === key);
-      addBankLine({ date: DEMO_TODAY, ref: $('m-pay-ref').value.trim() || 'MOBILE-REPORT', amount, desc: `${row.customerProject.trim().toUpperCase()} ${row.projectNo}`, source: 'Mobile' });
-      appState.updates.unshift({ kind: 'PAYMENT', row: row.customerProject.trim(), detail: `${formatUSD(amount)} reported from the field`, sourceType: 'Document Link', ref: $('m-pay-ref').value.trim(), source: 'Mobile', who: ROLES[appState.role], when: nowStamp(), urgent: true });
-      notify('Sent to Finance to confirm.', 'success');
-      mobileGo('home');
-      refreshAll();
-    }
-
-    // =========================================================================
     // RULES (ADMIN)
     // =========================================================================
     const RULE_FIELDS = [
@@ -3378,7 +3305,6 @@
       renderUserChip();
       applyRoleNav();
       if (typeof renderFeatures === 'function') renderFeatures();
-      if (appState.mobileScreen === 'home' || appState.activeTab !== 13) renderMobile();
       refreshIcons();
     }
     // Every saved change to an online form is logged with who changed what, and the old and new values

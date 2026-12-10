@@ -1,0 +1,14 @@
+{
+  "name": "MR11 Mobile",
+  "short_name": "MR11",
+  "description": "Key in production, lorries, site progress and payments, and approve changes, on the phone.",
+  "start_url": "/?app=1",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F5F3",
+  "theme_color": "#0E7A4E",
+  "icons": [
+    { "src": "/mfe-logo-256.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
+  ]
+}

@@ -21,7 +21,7 @@
       19: { name: 'Project Timeline', purpose: 'Every MR11 project month by month, with what needs attention', icon: 'chart-gantt' },
       20: { name: 'Lost Projects', purpose: 'Projects marked lost or cancelled: kept out of the live views, with the stage each was lost at', icon: 'archive-x' },
       21: { name: 'Containers', purpose: 'Every container across projects, each linked to the freight booking of its shipment', icon: 'container' },
-      13: { name: 'Mobile App', purpose: 'Critical and urgent inputs from site and the factory floor', icon: 'smartphone' },
+      13: { name: 'Mobile App', purpose: 'The phone version of this site: key in and approve', icon: 'smartphone' },
       14: { name: 'Rules', purpose: 'Capacities, tolerances, clocks and gate checks (administrators)', icon: 'sliders-horizontal' },
       15: { name: 'CEO Executive Hub', purpose: 'Progress, cash and risk across every project', icon: 'line-chart' },
       16: { name: 'Admin Permissions', purpose: 'Who can sign in and what each person can open', icon: 'users' },
