@@ -151,6 +151,10 @@
       lastSync: '2026-11-18 08:00',
       sailedM2: 0,
       ceoRegion: '',
+      // CEO page: every chart can be viewed by month, by project or by country, and filtered by both
+      ceoView: (() => { try { return ['month', 'project', 'country'].includes(localStorage.getItem('ceo.view')) ? localStorage.getItem('ceo.view') : 'month'; } catch { return 'month'; } })(),
+      ceoCountry: '',
+      ceoProject: '',
       currentUserEmail: 'admin@mfeformwork.com',
       wbDept: 'BD',
       wbPart: 'LOCAL',
@@ -2676,7 +2680,12 @@
     }
     function processedOf(r) { return r.isLive ? appState.planningSeries.reduce((a, s) => a + s.processed, 0) : (r.processedM2 || 0); }
     function sailedOf(r) { return r.isLive ? appState.sailedM2 : (r.sailedM2 || 0); }
-    function ceoRows() { return allMr11Rows().filter(r => !appState.ceoRegion || regionOf(r) === appState.ceoRegion); }
+    // A row's country, without the code in brackets: "Malaysia (MY)" -> "Malaysia"
+    function countryOf(r) { return String(r.country || '').replace(/\s*\([A-Za-z]{2,3}\)\s*$/, '').trim() || 'Country not set'; }
+    function projectOf(r) { return String(r.customerProject || r.key || '').trim() || 'Unnamed project'; }
+    function ceoRows() {
+      return allMr11Rows().filter(r => (!appState.ceoCountry || countryOf(r) === appState.ceoCountry) && (!appState.ceoProject || r.key === appState.ceoProject));
+    }
     function stageTotals(rows) {
       return { Design: rows.reduce((a, r) => a + (r.designFinal || 0), 0), Processed: rows.reduce((a, r) => a + processedOf(r), 0), Produced: rows.reduce((a, r) => a + r.producedM2, 0), Dispatched: rows.reduce((a, r) => a + r.shippedM2, 0), Sailed: rows.reduce((a, r) => a + sailedOf(r), 0) };
     }
@@ -2690,7 +2699,7 @@
       };
     }
     function ceoSeries(rows) {
-      const regions = appState.ceoRegion ? [appState.ceoRegion] : Object.keys(CEO_REGIONS);
+      const regions = appState.ceoCountry || appState.ceoProject ? [...new Set(rows.map(regionOf))] : Object.keys(CEO_REGIONS);
       const history = CEO_HISTORY_LABELS.map((_, i) => ({ actual: regions.reduce((a, g) => a + CEO_HISTORY[g].actual[i], 0), forecast: regions.reduce((a, g) => a + CEO_HISTORY[g].forecast[i], 0) }));
       // Monthly m² counts new formwork only (MFE New lines), as the CEO asked
       const newLines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(l => /^MFE New$/i.test(String(l.product || '').trim()));
@@ -2798,6 +2807,82 @@
       const legend = regions.map((g, i) => `<rect x="${L + i * 100}" y="5" width="10" height="10" rx="2" fill="${colours[g]}"/><text x="${L + 14 + i * 100}" y="14" font-size="10" fill="${CHART_INK.secondary}">${CEO_REGIONS[g]}</text>`).join('');
       return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Monthly square metres stacked by region">${ticks}${bars}${legend}</svg>`;
     }
+
+    // ---- Charts that follow "View by" (month, project or country) ----
+    // Categorical colours in a fixed order (checked for colour-blind separation); "Other" is grey.
+    // Colour follows the entity: a stage, month or country keeps its colour whatever the filter.
+    const CEO_CAT = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17'];
+    const CEO_OTHER = '#9a9a9a';
+    const CEO_VIEWS = { month: 'Months', project: 'Projects', country: 'Countries' };
+    function ceoLegend(names, colours) {
+      return `<div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">${names.map((n, i) => `<span class="inline-flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-sm" style="background:${colours[i]}"></span>${esc(n)}</span>`).join('')}</div>`;
+    }
+    // The groups for the chosen view: each has a label and the rows (and month) it covers
+    function ceoGroups(rows) {
+      const view = appState.ceoView;
+      if (view === 'month') return MONTH_KEYS.map((key, i) => ({ label: MONTH_LABELS[i], rows, month: key, mi: i }));
+      const by = view === 'country' ? countryOf : projectOf;
+      const map = new Map();
+      rows.forEach(r => { const k = by(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
+      return [...map.entries()].map(([label, list]) => ({ label, rows: list }));
+    }
+    // New formwork (MFE New lines) forecast m² for some rows, one month or all months
+    function newFormworkM2(rows, mi) {
+      const lines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(l => /^MFE New$/i.test(String(l.product || '').trim()));
+      return lines.reduce((a, l) => a + (mi === undefined || mi < 0 ? (l.monthsM2 || []).slice(0, MONTH_KEYS.length).reduce((x, y) => x + (Number(y) || 0), 0) : Number((l.monthsM2 || [])[mi]) || 0), 0);
+    }
+    // Horizontal bars, one row per group, one thin bar per series (grouped): for measures that do not add up
+    function ceoGroupedH(groups, names, colours) {
+      const W = 760, L = 170, R = 80, barH = 9, gap = 2, pad = 12;
+      const rowH = names.length * (barH + gap) + pad;
+      const H = groups.length * rowH + 6;
+      const max = Math.max(1, ...groups.flatMap(g => g.values));
+      const rows = groups.map((g, n) => {
+        const y0 = n * rowH + pad / 2;
+        const label = g.label.length > 26 ? `${g.label.slice(0, 25)}…` : g.label;
+        const bars = g.values.map((v, k) => {
+          const w = Math.max(v > 0 ? 3 : 0, (W - L - R) * v / max);
+          const y = y0 + k * (barH + gap);
+          return `<g data-tip="${esc(`${g.label}, ${names[k]}\n${fmtNum(v, 0)} m²`)}"><rect x="${L}" y="${y - 1}" width="${W - L}" height="${barH + 2}" fill="transparent"/><rect x="${L}" y="${y}" width="${w}" height="${barH}" rx="3" fill="${colours[k]}"/>${v > 0 ? `<text x="${L + w + 5}" y="${y + barH - 1}" font-size="9" fill="${CHART_INK.secondary}">${fmtNum(v, 0)}</text>` : ''}</g>`;
+        }).join('');
+        return `<text x="${L - 8}" y="${y0 + (rowH - pad) / 2 + 4}" text-anchor="end" font-size="11" font-weight="600" fill="${CHART_INK.primary}">${esc(label)}</text>${bars}${n ? `<line x1="0" x2="${W}" y1="${n * rowH}" y2="${n * rowH}" stroke="${CHART_INK.grid}"/>` : ''}`;
+      }).join('');
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Square metres at each stage, by ${CEO_VIEWS[appState.ceoView].toLowerCase()}">${rows}</svg>`;
+    }
+    // Horizontal stacked bars, one row per group: for parts that add up to a total (2px gaps between parts)
+    function ceoStackedH(groups, names, colours) {
+      const W = 760, L = 170, R = 70, barH = 16, rowH = 30;
+      const H = groups.length * rowH + 4;
+      const totals = groups.map(g => g.values.reduce((a, b) => a + b, 0));
+      const max = Math.max(1, ...totals);
+      const rows = groups.map((g, n) => {
+        const y = n * rowH + 7;
+        let x = L;
+        const present = g.values.map((v, k) => ({ v, k })).filter(p => p.v > 0);
+        const parts = present.map((p, i) => {
+          const w = Math.max(2, (W - L - R) * p.v / max - (i < present.length - 1 ? 2 : 0));
+          const out = `<g data-tip="${esc(`${g.label}, ${names[p.k]}\n${fmtNum(p.v, 0)} m² of ${fmtNum(totals[n], 0)} m²`)}"><rect x="${x}" y="${y}" width="${w}" height="${barH}" rx="${i === present.length - 1 ? 3 : 0}" fill="${colours[p.k]}"/></g>`;
+          x += w + 2;
+          return out;
+        }).join('');
+        const label = g.label.length > 26 ? `${g.label.slice(0, 25)}…` : g.label;
+        return `<text x="${L - 8}" y="${y + 12}" text-anchor="end" font-size="11" fill="${CHART_INK.secondary}">${esc(label)}</text>${parts}<text x="${x + 4}" y="${y + 12}" font-size="11" font-weight="700" fill="${CHART_INK.primary}">${fmtNum(totals[n], 0)}</text>`;
+      }).join('');
+      return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Monthly square metres, by ${CEO_VIEWS[appState.ceoView].toLowerCase()}">${rows}</svg>`;
+    }
+    // Keeps the first five series and folds the rest into "Other", so no colour is ever made up
+    function foldSeries(names, groups) {
+      if (names.length <= CEO_CAT.length) return { names, groups, colours: names.map((_, i) => CEO_CAT[i]) };
+      const keep = CEO_CAT.length - 1;
+      return {
+        names: [...names.slice(0, keep), 'Other'],
+        groups: groups.map(g => ({ ...g, values: [...g.values.slice(0, keep), g.values.slice(keep).reduce((a, b) => a + b, 0)] })),
+        colours: [...CEO_CAT.slice(0, keep), CEO_OTHER]
+      };
+    }
+    function setCeoView(value) { appState.ceoView = CEO_VIEWS[value] ? value : 'month'; try { localStorage.setItem('ceo.view', appState.ceoView); } catch {} renderCeo(); }
+    function setCeoCountry(value) { appState.ceoCountry = value; renderCeo(); }
+    function setCeoProject(value) { appState.ceoProject = value; renderCeo(); }
     function ceoDataTable(head, rows) {
       return `<details class="text-xs"><summary class="cursor-pointer text-slate-500 font-semibold">View as a table</summary><div class="overflow-x-auto pt-2">${table(head, rows)}</div></details>`;
     }
@@ -2815,7 +2900,7 @@
       const month = appState.ceoMonth;
       const monthIdx = MONTH_KEYS.indexOf(month);
       let stages;
-      let stageNote = 'Totals for the rows in this region.';
+      let stageNote = 'Totals for the rows that match the filters.';
       if (month) {
         const sum = f => rows.reduce((a, r) => a + monthStage(r, month)[f], 0);
         stages = { 'BD Forecast': rows.reduce((a, r) => a + (r.monthsM2[monthIdx] || 0), 0), Design: sum('design'), Processed: sum('processed'), Produced: sum('produced'), Dispatched: sum('dispatched') };
@@ -2831,11 +2916,38 @@
       const ended = series.filter(s => s.actual !== null && s.forecast > 0);
       const accuracy = ended.length ? Math.max(0, 100 - ended.reduce((a, s) => a + Math.abs(s.actual - s.forecast), 0) / ended.reduce((a, s) => a + s.forecast, 0) * 100) : null;
       const card = (label, val, unit = 'm²') => `<div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs"><span class="text-xs font-semibold text-slate-500 block">${label}</span><span class="text-xl font-extrabold font-mono text-slate-900">${fmtNum(val, 0)}</span> <span class="text-[11px] text-slate-500">${unit}</span></div>`;
-      const byRegion = Object.entries(CEO_REGIONS).map(([k, name]) => {
-        const list = allMr11Rows().filter(r => regionOf(r) === k);
-        const s = stageTotals(list);
-        return [name, list.length, ...Object.values(s).map(v => `<span class="font-mono">${fmtNum(v, 0)}</span>`)];
+      const view = appState.ceoView, viewName = CEO_VIEWS[view];
+      const groups = ceoGroups(rows);
+      // Each group's stages: a month uses that month's figures; a project or country its totals (or the picked month's)
+      const STAGES = ['Forecast', 'Design', 'Processed', 'Produced', 'Dispatched'];
+      const stagesOf = g => {
+        const key = g.month || month;
+        if (key) {
+          const i = MONTH_KEYS.indexOf(key);
+          const sum = f => g.rows.reduce((a, r) => a + monthStage(r, key)[f], 0);
+          return [g.rows.reduce((a, r) => a + (r.monthsM2[i] || 0), 0), sum('design'), sum('processed'), sum('produced'), sum('dispatched')];
+        }
+        const t = stageTotals(g.rows);
+        return [g.rows.reduce((a, r) => a + r.monthsM2.slice(0, MONTH_KEYS.length).reduce((x, y) => x + (y || 0), 0), 0), t.Design, t.Processed, t.Produced, t.Dispatched];
+      };
+      const stageGroups = groups.map(g => ({ label: g.label, values: stagesOf(g) }));
+      const stageColours = STAGES.map((_, i) => CEO_CAT[i]);
+      // Monthly m² stacked: months stacked by country, or projects and countries stacked by month
+      let stack;
+      if (view === 'month') {
+        const countries = [...new Set(rows.map(countryOf))].sort((a, b) => rows.filter(r => countryOf(r) === b).reduce((x, r) => x + r.ncaQty, 0) - rows.filter(r => countryOf(r) === a).reduce((x, r) => x + r.ncaQty, 0));
+        stack = foldSeries(countries, groups.map(g => ({ label: g.label, values: countries.map(c => rows.filter(r => countryOf(r) === c).reduce((a, r) => a + (r.monthsM2[g.mi] || 0), 0)) })));
+      } else {
+        stack = { names: MONTH_LABELS, colours: MONTH_LABELS.map((_, i) => CEO_CAT[i] || CEO_OTHER), groups: groups.map(g => ({ label: g.label, values: MONTH_KEYS.map((_, i) => g.rows.reduce((a, r) => a + (r.monthsM2[i] || 0), 0)) })) };
+      }
+      // New formwork forecast for each project or country (the month view keeps the actual-vs-forecast line)
+      const nfItems = groups.map(g => ({ label: g.label, value: newFormworkM2(g.rows, monthIdx) })).sort((a, b) => b.value - a.value);
+      const byGroup = groups.map(g => {
+        const v = stagesOf(g);
+        return [esc(g.label), g.rows.length, ...v.map(x => `<span class="font-mono">${fmtNum(x, 0)}</span>`)];
       });
+      const countries = [...new Set(allMr11Rows().map(countryOf))].sort();
+      const projectsList = allMr11Rows().filter(r => !appState.ceoCountry || countryOf(r) === appState.ceoCountry);
       const latency = DEPT_KEYS.map(k => {
         const mine = appState.updates.concat(appState.activity).some(u => u.who === ROLES[k] && (u.when || '').startsWith(DEMO_TODAY));
         const last = mine ? DEMO_TODAY : DEPT_LAST_ENTRY[k];
@@ -2846,19 +2958,25 @@
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 flex flex-wrap items-center justify-between gap-3">
           <div><h2 class="text-base font-bold text-slate-900">CEO Executive Intelligence Overview</h2><p class="text-xs text-slate-500">From the latest MR11.</p></div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <select onchange="setCeoRegion(this.value)" aria-label="Region" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All regions</option>${Object.entries(CEO_REGIONS).map(([k, n]) => `<option value="${k}" ${appState.ceoRegion === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+            <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden" role="group" aria-label="View the charts by">${Object.entries(CEO_VIEWS).map(([k, n]) => `<button type="button" onclick="setCeoView('${k}')" aria-pressed="${view === k}" class="px-3 py-1.5 font-semibold ${view === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}">By ${n.toLowerCase()}</button>`).join('')}</div>
+            <select onchange="setCeoCountry(this.value)" aria-label="Country" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All countries</option>${countries.map(c => `<option value="${esc(c)}" ${appState.ceoCountry === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+            <select onchange="setCeoProject(this.value)" aria-label="Project" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold max-w-[220px]"><option value="">All projects</option>${projectsList.map(r => `<option value="${esc(r.key)}" ${appState.ceoProject === r.key ? 'selected' : ''}>${esc(projectOf(r))}</option>`).join('')}</select>
             <select onchange="setCeoMonth(this.value)" aria-label="Month" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All months</option>${MONTH_KEYS.map((k, i) => `<option value="${k}" ${month === k ? 'selected' : ''}>${MONTH_LABELS[i]}</option>`).join('')}</select>
-            <button onclick="appState.ceoRegion = ''; appState.ceoMonth = ''; renderCeo()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">Clear</button>
+            <button onclick="appState.ceoCountry = ''; appState.ceoProject = ''; appState.ceoMonth = ''; renderCeo()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">Clear</button>
             <button onclick="syncMr11()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Refresh Data</button>
           </div>
         </div>
         <div><div class="grid grid-cols-2 sm:grid-cols-6 gap-3">${card('Projects', rows.length, 'rows')}${Object.entries(stages).map(([k, v]) => card(k, v)).join('')}</div><p class="text-[11px] text-slate-500 mt-1.5">${esc(stageNote)}</p></div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
-            <h3 class="text-sm font-bold text-slate-900">Monthly m² · Actual vs Forecast <span class="text-[11px] font-semibold text-slate-500">(new formwork only)</span></h3>
+            ${view === 'month' ? `<h3 class="text-sm font-bold text-slate-900">Monthly m² · Actual vs Forecast <span class="text-[11px] font-semibold text-slate-500">(new formwork only)</span></h3>
             <p class="text-[11px] text-slate-500">Click a forecast point to see that month's pipeline.</p>
             ${ceoChart(series)}
-            ${ceoDataTable(['Month', 'Actual m²', 'Forecast m²'], series.map(x => [x.label, x.actual === null ? '—' : fmtNum(x.actual, 0), fmtNum(x.forecast, 0)]))}
+            ${ceoDataTable(['Month', 'Actual m²', 'Forecast m²'], series.map(x => [x.label, x.actual === null ? '—' : fmtNum(x.actual, 0), fmtNum(x.forecast, 0)]))}`
+            : `<h3 class="text-sm font-bold text-slate-900">Forecast m² by ${view} <span class="text-[11px] font-semibold text-slate-500">(new formwork only)</span></h3>
+            <p class="text-[11px] text-slate-500">${esc(month ? `Forecast for ${MONTH_LABELS[monthIdx]}.` : `Forecast from ${MONTH_LABELS[0]} to ${MONTH_LABELS[MONTH_LABELS.length - 1]}.`)} Largest first.</p>
+            ${nfItems.length ? ceoBars(nfItems, 'm2') : '<p class="text-xs text-slate-500">No rows match the filters.</p>'}
+            ${ceoDataTable([view === 'country' ? 'Country' : 'Project', 'New formwork m²'], nfItems.map(x => [esc(x.label), fmtNum(x.value, 0)]))}`}
           </div>
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2.5 text-xs">
             <h3 class="text-sm font-bold text-slate-900">Pricing &amp; Readiness</h3>
@@ -2867,16 +2985,18 @@
         </div>
         <div class="grid grid-cols-1 gap-6">
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
-            <h3 class="text-sm font-bold text-slate-900">Production Pipeline (m²)</h3>
-            <p class="text-[11px] text-slate-500">${esc(month ? `How far ${MONTH_LABELS[monthIdx]} has moved through each stage.` : 'How far the work has moved through each stage.')}</p>
-            ${ceoBars(Object.entries(stages).map(([label, value]) => ({ label, value })), 'm2')}
+            <h3 class="text-sm font-bold text-slate-900">Production Pipeline (m²) by ${view}</h3>
+            <p class="text-[11px] text-slate-500">${esc(view === 'month' ? 'How far each month has moved through each stage.' : month ? `How far ${MONTH_LABELS[monthIdx]} has moved through each stage, for each ${view}.` : `How far the work has moved through each stage, for each ${view}.`)}</p>
+            ${ceoLegend(STAGES, stageColours)}
+            ${stageGroups.length ? ceoGroupedH(stageGroups, STAGES, stageColours) : '<p class="text-xs text-slate-500">No rows match the filters.</p>'}
+            ${ceoDataTable([({ month: 'Month', project: 'Project', country: 'Country' })[view], ...STAGES], stageGroups.map(g => [esc(g.label), ...g.values.map(v => fmtNum(v, 0))]))}
           </div>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
-            <h3 class="text-sm font-bold text-slate-900">Total m² by Region</h3>
-            <p class="text-[11px] text-slate-500">Design, processed, produced and dispatched per region.</p>
-            <div class="overflow-x-auto">${table(['Region', 'Rows', 'Design', 'Processed', 'Produced', 'Dispatched', 'Sailed'], byRegion)}</div>
+            <h3 class="text-sm font-bold text-slate-900">Total m² by ${view}</h3>
+            <p class="text-[11px] text-slate-500">Forecast, design, processed, produced and dispatched for each ${view}.</p>
+            <div class="overflow-x-auto">${table([({ month: 'Month', project: 'Project', country: 'Country' })[view], 'Rows', ...STAGES], byGroup)}</div>
           </div>
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             <h3 class="text-sm font-bold text-slate-900">KPI Baseline: Data Latency</h3>
@@ -2884,14 +3004,15 @@
           </div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
-          <h3 class="text-sm font-bold text-slate-900">Monthly m² by Region</h3>
-          <p class="text-[11px] text-slate-500">Entered monthly values, stacked by region.</p>
-          ${ceoRegionChart()}
-          ${ceoDataTable(['Month', ...Object.values(CEO_REGIONS)], MONTH_LABELS.map((label, i) => [label, ...Object.keys(CEO_REGIONS).map(g => fmtNum(allMr11Rows().filter(r => regionOf(r) === g).reduce((a, r) => a + (r.monthsM2[i] || 0), 0), 0))]))}
+          <h3 class="text-sm font-bold text-slate-900">${view === 'month' ? 'Monthly m² by country' : `Monthly m² by ${view}`}</h3>
+          <p class="text-[11px] text-slate-500">${view === 'month' ? 'Entered monthly values, each month split by country.' : `Entered monthly values for each ${view}, split by month.`}</p>
+          ${ceoLegend(stack.names, stack.colours)}
+          ${stack.groups.length ? ceoStackedH(stack.groups, stack.names, stack.colours) : '<p class="text-xs text-slate-500">No rows match the filters.</p>'}
+          ${ceoDataTable([({ month: 'Month', project: 'Project', country: 'Country' })[view], ...stack.names, 'Total'], stack.groups.map(g => [esc(g.label), ...g.values.map(v => fmtNum(v, 0)), fmtNum(g.values.reduce((a, b) => a + b, 0), 0)]))}
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
           <h3 class="text-sm font-bold text-slate-900">MR11 Raw Data</h3>
-          <div class="overflow-x-auto">${table(['MR11 Row', 'Region', 'Status', 'NCA m²', 'Final Price', 'Produced m²', 'Shipped m²', 'Advance', 'Gate'], rows.map(r => [esc(r.customerProject.trim()), CEO_REGIONS[regionOf(r)], esc(r.status), `<span class="font-mono">${fmtNum(r.ncaQty)}</span>`, `<span class="font-mono">${formatUSD(r.finalPrice)}</span>`, `<span class="font-mono">${fmtNum(r.producedM2)}</span>`, `<span class="font-mono">${fmtNum(r.shippedM2)}</span>`, esc(r.advStatus), gateFor(r.key).green ? pill('GREEN', 'emerald') : pill('NOT GREEN', 'rose')]))}</div>
+          <div class="overflow-x-auto">${table(['MR11 Row', 'Country', 'Status', 'NCA m²', 'Final Price', 'Produced m²', 'Shipped m²', 'Advance', 'Gate'], rows.map(r => [esc(r.customerProject.trim()), esc(countryOf(r)), esc(r.status), `<span class="font-mono">${fmtNum(r.ncaQty)}</span>`, `<span class="font-mono">${formatUSD(r.finalPrice)}</span>`, `<span class="font-mono">${fmtNum(r.producedM2)}</span>`, `<span class="font-mono">${fmtNum(r.shippedM2)}</span>`, esc(r.advStatus), gateFor(r.key).green ? pill('GREEN', 'emerald') : pill('NOT GREEN', 'rose')]))}</div>
         </div>`;
     }
 

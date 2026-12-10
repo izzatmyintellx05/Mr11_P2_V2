@@ -622,6 +622,24 @@ test('Dispatch follow-up: the lorry log takes local or outstation lorries, and o
   assert.strictEqual(state.data.sections.containers.data.containers[0].booking, 'MAERSK-1');
 });
 
+test('Finance update: POs link to shipments in any mix, and a PO document names its PO', async () => {
+  const finance = await signedInUser('finance.ship@example.com', ['FINANCE']);
+  const bd = await signedInUser('bd.ship@example.com', ['BD']);
+  // 2 POs in 1 shipment, and PO-B split over 2 shipments
+  const pos = [{ id: 'po-a', no: 'PO-A', date: '', amount: null, note: '', shipments: ['MAERSK-1'] }, { id: 'po-b', no: 'PO-B', date: '', amount: 10, note: '', shipments: ['MAERSK-1', 'LORRY-03'] }];
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'finance@P7': { baseVersion: 0, data: { purchaseOrders: pos, crossChecks: [] } } } })).data.saved, ['finance@P7']);
+  for (const shipments of [['MAERSK-1', 'MAERSK-1'], [''], 'MAERSK-1', ['x'.repeat(81)]]) {
+    const res = await finance.call('PUT', '/api/state', { changes: { 'finance@P7': { baseVersion: 1, data: { purchaseOrders: [{ ...pos[0], shipments }], crossChecks: [] } } } });
+    assert.ok((res.data.invalid || []).length, JSON.stringify(shipments));
+  }
+  const file = { id: 'f-' + 'a'.repeat(24), dept: 'FINANCE', kind: 'po', po: 'po-a', name: 'PO-A.pdf', size: 100, type: 'application/pdf', by: 'F', at: '2026-12-08T10:00:00', note: '' };
+  const denied = await bd.call('PUT', '/api/state', { changes: { 'attachments@P7': { baseVersion: 0, data: { attachFiles: [file] } } } });
+  assert.ok(!(denied.data.saved || []).length);
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'attachments@P7': { baseVersion: 0, data: { attachFiles: [file] } } } })).data.saved, ['attachments@P7']);
+  const bad = await finance.call('PUT', '/api/state', { changes: { 'attachments@P7': { baseVersion: 1, data: { attachFiles: [{ ...file, po: 'bad key!' }] } } } });
+  assert.ok((bad.data.invalid || []).length);
+});
+
 test('Short names: Planning sets them and BD may change them, up to 5 letters or numbers and never twice', async () => {
   const planning = await signedInUser('planning.sn@example.com', ['PLANNING']);
   const bd = await signedInUser('bd.sn@example.com', ['BD']);

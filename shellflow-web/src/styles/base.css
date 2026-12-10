@@ -1157,6 +1157,16 @@
     .mf-seg button[aria-pressed="true"] { background: var(--steel); color: var(--steel-ink); }
     .mf-viewbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .mf-viewbar:empty { display: none; }
+    .mf-btn.mf-xs { padding: 2px 8px; font-size: 11px; white-space: nowrap; }
+    .mf-form.mf-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; }
+    .mf-form.mf-inline .mf-file-in { max-width: 170px; padding: 2px 4px; font-size: 11px; }
+    .mf-file { display: flex; align-items: center; gap: 4px; }
+    .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0; }
+    .mf-ceo-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
+    .mf-ceo-bar strong { font-family: var(--font-mono, ui-monospace, monospace); color: var(--ink-1, #1C1C1A); }
+    .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
+    .mf-ceo-col { width: 100%; max-width: 56px; height: 110px; display: flex; align-items: flex-end; background: var(--face); border-radius: var(--radius); overflow: hidden; }
+    .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }
     .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
     .sf-dl-open svg { width: 15px; height: 15px; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
@@ -1188,3 +1198,94 @@
     /* Matched by an earlier choice: a reminder, not a blocker */
     .sf-vc-known { background: #eff6ff; border: 1px solid #93c5fd; color: #1e3a8a; border-radius: 10px; padding: 12px 14px; }
     .sf-vc-known .sf-vc-table th { background: #dbeafe; color: #1e3a8a; }
+
+    /* =====================================================================
+       Guided Steps layout (option C, guided.js): a white header, a dark icon rail,
+       the project's steps as one progress row, and a short "what is left" checklist.
+       Everything sits under body.sf-guided, so "Classic layout" brings the old look back.
+       ===================================================================== */
+    .gd-project, .gd-steps, .gd-guide { display: none; }
+    /* The layout switch shows in both layouts, so the classic one can switch back */
+    .gd-toggle { display: inline-flex; }
+    body.sf-guided { --side-w: 68px; background: #FFFFFF; }
+    /* Header: white and quiet */
+    body.sf-guided .sf-header, body.sf-guided .sf-bar { background: #FFFFFF; color: var(--ink); }
+    body.sf-guided .sf-header { box-shadow: none; border-bottom: 1px solid var(--joint); }
+    body.sf-guided .sf-bar .sf-wrap { min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
+    body.sf-guided .sf-brand { color: var(--ink); }
+    body.sf-guided .sf-brand-name { font-size: 18px; }
+    body.sf-guided .sf-brand-tag, body.sf-guided #header-capacity-badge, body.sf-guided .sf-chip, body.sf-guided #header-user { display: none !important; }
+    body.sf-guided .sf-logo { height: 34px; width: auto; }
+    body.sf-guided .sf-search { background: var(--panel); color: var(--ink-3); border-color: transparent; }
+    body.sf-guided .sf-search:hover { border-color: var(--joint); color: var(--ink); }
+    body.sf-guided .sf-search kbd { border-color: var(--joint); color: var(--ink-3); }
+    body.sf-guided .sf-hbtn { border-color: var(--joint); color: var(--ink-2); background: #FFFFFF; }
+    body.sf-guided .sf-hbtn:hover { background: var(--panel); color: var(--ink); }
+    body.sf-guided .sf-hbtn.sf-primary { background: var(--verd); border-color: var(--verd); color: #FFFFFF; }
+    body.sf-guided .sf-hbtn[data-state="high"] { border-color: #FECACA; color: #991B1B; background: #FEF2F2; }
+    body.sf-guided .sf-hbtn[data-state="warn"] { border-color: #FDE68A; color: #92400E; background: #FFFBEB; }
+    body.sf-guided .sf-role label { color: var(--ink-3); }
+    body.sf-guided .sf-header > .bg-amber-50 { background: var(--ground); border-color: var(--joint-soft); color: var(--ink-3); font-weight: 500; }
+    /* The old step cards, ribbon and breadcrumb give way to the steps row */
+    body.sf-guided #sf-ribbon, body.sf-guided .sf-steps, body.sf-guided .sf-crumbs { display: none !important; }
+    body.sf-guided .sf-nav { background: #FFFFFF; border-bottom: 1px solid var(--joint); }
+    body.sf-guided .sf-nav .sf-wrap { padding-top: 14px; padding-bottom: 0; }
+    body.sf-guided.sf-scrolled .sf-nav .sf-wrap { padding-top: 8px; padding-bottom: 0; }
+    body.sf-guided .gd-project { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .gd-project-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+    .gd-project-name strong { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
+    .gd-chip { font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--panel); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+    .gd-mr11 { font-size: 13px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--joint); border-radius: 999px; padding: 5px 14px; background: #FFFFFF; transition: background-color .15s ease, color .15s ease; }
+    .gd-mr11:hover { background: var(--panel); color: var(--ink); }
+    .gd-mr11.is-on { background: var(--steel); border-color: var(--steel); color: #FFFFFF; }
+    body.sf-guided .gd-steps { display: flex; gap: 6px; padding: 14px 0 12px; overflow-x: auto; }
+    body.sf-guided.sf-scrolled .gd-steps { padding: 8px 0 8px; }
+    body.sf-guided.sf-scrolled .gd-project { display: none; }
+    .gd-step { flex: 1 0 96px; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; padding: 4px 4px 2px; border: 0; background: none; border-radius: 6px; text-align: left; color: var(--ink-3); }
+    .gd-step:hover { color: var(--ink); }
+    .gd-step[aria-disabled="true"] { cursor: default; opacity: .55; }
+    .gd-step[aria-disabled="true"]:hover { color: var(--ink-3); }
+    .gd-bar { display: block; width: 100%; height: 4px; border-radius: 99px; background: var(--joint); overflow: hidden; }
+    .gd-bar i { display: block; height: 100%; border-radius: 99px; background: var(--verd); transition: width .3s var(--ease-out); }
+    .gd-name { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+    .gd-step.is-done .gd-name { color: var(--ink-2); }
+    .gd-step.is-done .gd-name svg { color: var(--verd); }
+    .gd-step.is-now .gd-name { color: var(--verd-deep); font-weight: 800; }
+    .gd-step.is-now .gd-bar { background: #C7E9DC; box-shadow: 0 0 0 1px var(--verd) inset; }
+    /* The icon rail: dark, names on hover (title) */
+    @media (min-width: 1024px) {
+      body.sf-guided .sf-tools { background: #12161A; border-right: 0; padding: 14px 10px; }
+      body.sf-guided .sf-side-head { display: none; }
+      body.sf-guided .sf-tools .sf-tool { justify-content: center; padding: 10px 0; min-height: 42px; color: #8C96A0; border-radius: 10px; }
+      body.sf-guided .sf-tools .sf-tool > span:not(.sf-count) { display: none; }
+      body.sf-guided .sf-tools .sf-tool svg { width: 18px; height: 18px; }
+      body.sf-guided .sf-tools .sf-tool:hover { background: #222930; color: #FFFFFF; }
+      body.sf-guided .sf-tools .sf-tool.step-btn-active { background: #222930; color: #FFFFFF; box-shadow: inset 3px 0 0 #6EE7B7; }
+      body.sf-guided .sf-tools .sf-tool .sf-count { position: absolute; top: 3px; right: 3px; margin: 0; }
+      body.sf-guided .sf-more-btn { display: none; }
+    }
+    /* The page head: the title stays, the gate pills become the checklist below on department pages */
+    body.sf-guided .sf-pagehead { border-bottom: 0; padding-bottom: 6px; }
+    body.sf-guided.gd-has-guide .sf-conds, body.sf-guided.gd-has-guide .sf-pagehead .sf-sub { display: none; }
+    body.sf-guided .gd-guide:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; padding-bottom: 22px; border-bottom: 1px solid var(--joint); }
+    .gd-lead { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.015em; color: var(--ink); text-wrap: balance; }
+    .gd-sub { margin: 2px 0 12px; font-size: 12.5px; color: var(--ink-3); }
+    .gd-check { list-style: none; margin: 0; padding: 0; border: 1px solid var(--joint); border-radius: 12px; overflow: hidden; background: #FFFFFF; }
+    .gd-check li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--joint-soft); font-size: 13.5px; color: var(--ink-2); }
+    .gd-check li:last-child { border-bottom: 0; }
+    .gd-check li.is-todo { background: #FFFBEB; color: var(--ink); font-weight: 600; }
+    .gd-tick { width: 22px; height: 22px; flex: none; border-radius: 50%; display: grid; place-items: center; background: #ECFDF5; color: var(--verd); }
+    .gd-check li.is-todo .gd-tick { background: #FFFFFF; border: 2px dashed #D9A440; }
+    .gd-onpage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 14px; }
+    .gd-onpage > span { font-size: 12px; font-weight: 600; color: var(--ink-3); margin-right: 4px; }
+    .gd-onpage button { font-size: 12.5px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--joint); background: #FFFFFF; border-radius: 999px; padding: 5px 12px; transition: background-color .15s ease, border-color .15s ease; }
+    .gd-onpage button:hover { background: var(--panel); color: var(--ink); }
+    .gd-onpage button.is-open { border-color: #A7F3D0; background: #ECFDF5; color: var(--verd-deep); }
+    .gd-facts { background: var(--ground); border-radius: 12px; padding: 14px 16px; }
+    .gd-facts h4 { margin: 0 0 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+    .gd-facts div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 12.5px; color: var(--ink-3); }
+    .gd-facts strong { color: var(--ink); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+    @media (max-width: 900px) { body.sf-guided .gd-guide:not([hidden]) { grid-template-columns: 1fr; } }
+    @media (prefers-reduced-motion: reduce) { .gd-bar i, .gd-onpage button, .gd-mr11 { transition: none; } }
+    .gd-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    @media (max-width: 640px) { .gd-project-name .gd-chip:not(:first-of-type) { display: none; } .gd-project-name strong { font-size: 16px; } }
