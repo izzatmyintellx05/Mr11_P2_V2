@@ -1190,7 +1190,7 @@
       const tol = appState.rules.reconTolerancePct;
 
       $('recon-nca-m2').textContent = fmtNum(appState.ncaArea);
-      $('recon-nca-ver').textContent = `v${latestNca().version}`;
+      $('recon-nca-ver').textContent = latestNca() ? `v${latestNca().version}` : '—';
       $('recon-des-m2').textContent = fmtNum(design);
       $('recon-tol-label').textContent = fmtNum(tol, 1);
       $('recon-panel-m2').textContent = fmtNum(panelM2AtOrPast('PRODUCED'));
