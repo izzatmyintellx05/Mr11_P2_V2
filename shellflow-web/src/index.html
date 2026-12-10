@@ -1036,23 +1036,6 @@
               </div>
               <span class="mf-new">New</span>
             </div>
-            <!-- Parked (Aiteswar, 8 Dec 2026): adding panels by batch or by paste is not needed for now.
-                 Remove the "hidden" class on this div to bring both back; addPanelBatch() and importPanels() are kept in app.js. -->
-            <div id="pb-parked" class="hidden space-y-4">
-            <div class="grid grid-cols-3 sm:grid-cols-7 gap-2 text-xs">
-              <input type="text" id="pb-prefix" value="W-" aria-label="Code prefix" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="number" id="pb-from" placeholder="From" aria-label="From number" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="number" id="pb-to" placeholder="To" aria-label="To number" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="number" id="pb-m2" placeholder="m² each" aria-label="Area each" class="px-2 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="text" id="pb-series" placeholder="Series" aria-label="Series" class="px-2 py-2 border border-slate-300 rounded-lg">
-              <select id="pb-block" aria-label="Block" class="px-2 py-2 bg-white border border-slate-300 rounded-lg"></select>
-              <button onclick="addPanelBatch()" class="px-2 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add Batch</button>
-            </div>
-            <div class="flex gap-2 text-xs">
-              <textarea id="pb-paste" rows="2" placeholder="Paste from Planning: code, type, m², series, tower/block (one per line)" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg font-mono text-[11px]"></textarea>
-              <button onclick="importPanels()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg font-semibold">Import</button>
-            </div>
-            </div>
             <div id="panel-rollup" class="overflow-x-auto"></div>
             <div id="production-series" class="overflow-x-auto"></div>
             <div>

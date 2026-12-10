@@ -822,7 +822,7 @@
         if (appState.streams.includes(currentVal)) el.value = currentVal;
       });
 
-      const blockSelectIds = ['des-block-select', 'prod-block-select', 'log-block-select', 'site-block-select', 'pb-block'];
+      const blockSelectIds = ['des-block-select', 'prod-block-select', 'log-block-select', 'site-block-select'];
       blockSelectIds.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -1158,38 +1158,6 @@
     }
     function logFactoryBatch() {
       recordPanelActuals({ codesText: $('prod-serial-input').value, stage: $('prod-state-select').value, date: $('prod-date').value, sourceType: $('prod-source').value, evidence: $('prod-evidence').value, reason: $('prod-reason').value.trim(), source: 'Web' });
-    }
-    function addPanelBatch() {
-      if (!guard(['PLANNING'], 'add panels')) return;
-      const prefix = $('pb-prefix').value.trim(), from = parseInt($('pb-from').value, 10), to = parseInt($('pb-to').value, 10), m2 = parseFloat($('pb-m2').value);
-      if (!prefix || !(from >= 0) || !(to >= from) || !(m2 > 0)) { notify('Enter a prefix, a number range and the m² for each panel.', 'error'); return; }
-      let added = 0;
-      for (let n = from; n <= to; n++) {
-        const code = (prefix + String(n).padStart(3, '0')).toUpperCase();
-        if (appState.panels.some(p => p.code === code)) continue;
-        appState.panels.push({ code, type: 'Wall', m2, series: $('pb-series').value.trim(), block: $('pb-block').value, stage: 'DESIGNED', row: 'LIVE' });
-        added++;
-      }
-      logActivity(`Added ${added} panel(s) to the register`);
-      notify(`Added ${added} panel(s) as DESIGNED`, 'success');
-      refreshAll();
-    }
-    function importPanels() {
-      if (!guard(['PLANNING'], 'import panels')) return;
-      const lines = $('pb-paste').value.split('\n').map(l => l.trim()).filter(Boolean);
-      let added = 0, updated = 0, refused = 0;
-      lines.forEach(line => {
-        const [code, type, m2Text, series, block] = line.split(line.includes('\t') ? '\t' : ',').map(p => p.trim());
-        const m2 = parseFloat(m2Text);
-        if (!code || !(m2 > 0)) { refused++; return; }
-        const existing = appState.panels.find(p => p.code === code.toUpperCase());
-        if (existing) { Object.assign(existing, { type: type || existing.type, m2, series: series || existing.series, block: block || existing.block }); updated++; }
-        else { appState.panels.push({ code: code.toUpperCase(), type: type || 'Wall', m2, series: series || '', block: block || appState.blocks[0], stage: 'DESIGNED', row: 'LIVE' }); added++; }
-      });
-      $('pb-paste').value = '';
-      logActivity(`Imported panels: ${added} added, ${updated} updated`);
-      notify(`${added} added, ${updated} updated${refused ? `, ${refused} refused` : ''}`, refused ? 'error' : 'success');
-      refreshAll();
     }
     function renderPanels() {
       // Planning's register shows the stages up to Produced only (Aiteswar, 8 Dec 2026)

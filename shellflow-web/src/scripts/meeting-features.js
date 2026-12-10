@@ -1,12 +1,12 @@
     // =========================================================================
     // Requests from the 2 Dec 2026 department meetings.
     //   BD:        towers/blocks with estimated and actual NCA m², selling price by product type,
-    //              NCA documents, Country and PIC required, priority for Design
-    //   Finance:   several POs per project, cross-checks with other departments, payment slips and POs
+    //              Country and PIC required, priority for Design
+    //   Finance:   several POs per project, each with its PO document; cross-checks with other departments
     //   Design:    their own master table first (priority, Master Schedule forecast, 1 or 3 months),
-    //              buildings broken down into levels, drawings
+    //              buildings broken down into levels
     //   Planning:  Planning-only projects (Master Schedule only), release to Production, ongoing and
-    //              past projects, PO checks, comparison documents
+    //              past projects, PO checks
     //   Dispatch:  daily packaging output (m² and pieces; the pieces are saved as packs)
     //   Site:      Site Status, when each item is needed on site
     //   Everyone:  Ongoing / Past switch on MR11 and the department tables; the shell plan breakdown
@@ -77,9 +77,6 @@
         // The Ongoing / Past switch on MR11 and the department tables
         [9, 4, 5, 7].forEach(t => put(`step-panel-${t}`, `<div class="mf-viewbar" data-mf-viewbar></div>`, 'afterbegin'));
       }
-
-      // Attachment cards that were not requested, kept in the code but not shown (see mount)
-      var PARKED_ATTACH = { PLANNING: true };
 
       // =====================================================================
       // Ongoing and past projects, and Planning's release to Production
@@ -196,21 +193,6 @@
       const ATTACH_DEPTS = { BD: ['BD'], FINANCE: ['FINANCE'], PLANNING: ['PLANNING'], DESIGN: ['DESIGN', 'SHELLPLAN'] };
       const KINDS = { nca: 'NCA', payment: 'Payment slip', po: 'PO', comparison: 'Comparison', drawing: 'Drawing' };
       const mayAttach = dept => may(...(ATTACH_DEPTS[dept] || []));
-      const kb = n => (n >= 1048576 ? `${fmtNum(n / 1048576, 1)} MB` : `${fmtNum(Math.max(1, n / 1024), 0)} KB`);
-      function renderAttach(id, dept, kinds) {
-        const b = body(id);
-        if (!b) return;
-        const files = appState.attachFiles.filter(f => f.dept === dept && kinds.includes(f.kind));
-        const edit = mayAttach(dept);
-        const rows = files.map(f => `<tr><td>${HOSTED ? `<a href="/api/files/${encodeURIComponent(f.id)}" class="mf-link" download>${esc(f.name)}</a>` : esc(f.name)}</td><td>${esc(KINDS[f.kind] || f.kind)}</td><td>${kb(f.size)}</td><td>${esc(f.by || '')}</td><td>${esc(fmtD(String(f.at || '').slice(0, 10)))}</td><td>${esc(f.note || '')}</td>
-          <td class="mf-right">${edit && HOSTED ? btn(`data-mf="file-del" data-id="${esc(f.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
-        const form = !HOSTED ? '<p class="mf-note">Documents can be attached on the hosted site.</p>' : !edit ? readOnlyNote(dept === 'DESIGN' ? 'Design and Shell Plan' : ROLES[dept]) : `<form class="mf-form" data-mf-form="file-add" data-dept="${dept}">
-            ${kinds.length > 1 ? `<label>Kind<select name="kind" class="${inp}">${kinds.map(k => `<option value="${k}">${KINDS[k]}</option>`).join('')}</select></label>` : `<input type="hidden" name="kind" value="${kinds[0]}">`}
-            <label>File (PDF, picture, Excel, Word, CSV, DWG, DXF or ZIP; up to 3 MB)<input name="file" type="file" required class="${inp}" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.docx,.doc,.csv,.dwg,.dxf,.zip"></label>
-            <label>Note<input name="note" maxlength="300" class="${inp}"></label>
-            <div class="mf-form-go">${btn('type="submit"', 'Attach', 'mf-primary')}</div></form>`;
-        b.innerHTML = tbl(['File', 'Kind', 'Size', 'By', 'Date', 'Note', ''], rows) + form;
-      }
       async function uploadFile(form) {
         const dept = form.dataset.dept;
         const file = form.file.files[0];
