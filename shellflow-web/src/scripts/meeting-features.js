@@ -289,7 +289,7 @@
         const levels = {};
         appState.levels.forEach(l => (levels[l.block || '—'] = levels[l.block || '—'] || []).push(l));
         const lv = Object.entries(levels).map(([blk, ls]) => `<tr><td><strong>${esc(blk)}</strong></td><td>${ls.map(l => `${esc(l.level)}${l.m2 ? ` (${fmtNum(l.m2)} m²)` : ''}`).join(', ')}</td><td class="mf-num">${fmtNum(ls.reduce((a, l) => a + n0(l.m2), 0))}</td></tr>`);
-        return `<p class="text-[11px] font-semibold text-slate-600">${esc(appState.projectName)}</p>${tbl(['Stream', 'Lines in the stream', 'm²'], rows)}${lv.length ? `<p class="text-[11px] font-semibold text-slate-600 mt-2">Building levels</p>${tbl(['Building / block', 'Levels', 'm²'], lv)}` : ''}`;
+        return `${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}<p class="text-[11px] font-semibold text-slate-600${window.ncaMismatches && window.ncaMismatches().length ? ' mt-3' : ''}">${esc(appState.projectName)}</p>${tbl(['Stream', 'Lines in the stream', 'm²'], rows)}${lv.length ? `<p class="text-[11px] font-semibold text-slate-600 mt-2">Building levels</p>${tbl(['Building / block', 'Levels', 'm²'], lv)}` : ''}`;
       }
 
       // Country and PIC are required: the gate already counts them; the fields say so as you type
@@ -513,12 +513,14 @@
       const BY_TAB = {
         1: () => { renderBlocks(); renderPriceTypes(); setBody('mf-bd-breakdown', breakdownHtml()); markRequired(); },
         2: () => { renderPOs(); renderChecks(); },
-        3: () => { renderLevels(); },
+        3: () => { renderLevels(); ncaWarning('design-nca-warning'); },
         5: () => { renderPlanProjects(); renderPlanOwn(); renderPlanPOs(); setBody('mf-plan-breakdown', breakdownHtml()); },
         7: () => { renderPack(); },
         15: () => { renderCeoMonths(); },
         8: () => { renderSite(); }
       };
+      // The NCA mismatch warning (mr11-lines.js), shown only while there is one
+      function ncaWarning(id) { const w = $m(id); if (!w) return; w.innerHTML = window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''; w.hidden = !w.innerHTML; }
       function setBody(id, html) { const b = body(id); if (b) b.innerHTML = html; }
       function draw() {
         if (!appState.ready) return;

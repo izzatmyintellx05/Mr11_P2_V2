@@ -50,6 +50,7 @@
               <p class="text-xs text-slate-500">BD's line m² are estimates. Split each line into its streams: these m² are the actual NCA, and MR11, Production and Dispatch show one row per stream.</p></div>
             <span class="px-2.5 py-1 rounded-full text-xs font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-900 border border-amber-200'}">NCA ${fmtNum(actual)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split</span>
           </div>
+          ${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}
           <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="sf-line-k">Streams</span>
             ${names.length ? names.map(n => `<span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-semibold">${esc(n)}</span>`).join('') : '<span class="text-slate-500">None yet</span>'}
