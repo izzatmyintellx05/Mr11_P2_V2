@@ -32,7 +32,7 @@
 
       // ---- Small pieces of markup ----
       const card = (id, title, hint, extra = '') => `<div id="${id}" class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3 mf-card"${extra}>
-        <div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="text-sm font-bold text-slate-900">${title}</h3>${hint ? `<p class="text-[11px] text-slate-500 mt-0.5">${hint}</p>` : ''}</div><span class="mf-new">New</span></div>
+        <div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="text-sm font-bold text-slate-900">${title}</h3>${hint ? `<p class="text-[11px] text-slate-500 mt-0.5">${hint}</p>` : ''}</div></div>
         <div data-mf-body></div></div>`;
       const body = id => $m(id) && $m(id).querySelector('[data-mf-body]');
       const tbl = (heads, rows, foot = '') => `<div class="overflow-x-auto"><table class="mf-table"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${heads.length}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div>`;

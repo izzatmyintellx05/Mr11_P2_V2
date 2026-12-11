@@ -1041,11 +1041,9 @@
 .sf-steps .sf-tab-no { display: none !important; }
 .sf-steps .sf-tab { justify-content: center; text-align: center; }
 
-/* Business Development: numbered sections in working order, one label style, the value box in view */
+/* Business Development: sections in working order, one label style, the value box in view */
 .sf-bd-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--ink); }
-.sf-bd-title[data-no]::before { content: attr(data-no); display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 999px; background: var(--steel, #1c1d1a); color: #fff; font-size: 12px; font-weight: 700; }
 .sf-bd-hint { margin-top: 2px; font-size: 12.5px; color: var(--ink-3, #64748b); }
-.sf-bd-title[data-no] + .sf-bd-hint { padding-left: 34px; }
 .sf-bd-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2, #475569); }
 .sf-bd-card { padding: 22px 24px !important; }
 .sf-bd-card input:not([type=checkbox]):not([type=radio]), .sf-bd-card select { min-height: 38px; font-size: 13px; }
@@ -1190,7 +1188,6 @@
 
     /* ---- Requests from the 2 Dec 2026 department meetings (meeting-features.js) ---- */
     .sf-req { color: var(--oxide); font-weight: 700; }
-    .mf-new { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--verd-deep); background: var(--verd-tint); border-radius: 999px; padding: 2px 8px; }
     .mf-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .mf-table th { text-align: left; font-size: 11px; font-weight: 700; color: var(--ink-2); background: var(--panel); padding: 6px 8px; border-bottom: 1px solid var(--joint); white-space: nowrap; }
     .mf-table td { padding: 6px 8px; border-bottom: 1px solid var(--joint-soft); vertical-align: top; color: var(--ink); }
@@ -1687,7 +1684,7 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5 sf-bd-card">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-<h3 class="sf-bd-title" data-no="1">Project details</h3>
+<h3 class="sf-bd-title">Project details</h3>
                 <p class="sf-bd-hint">Name, country, PIC and state. Fields marked <span class="sf-req">*</span> are required. Every other page uses these.</p>
               </div>
               
@@ -1819,7 +1816,7 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5 sf-bd-card sf-bd-stream">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
-                <h3 class="sf-bd-title" data-no="2">Stream and commercial details</h3>
+                <h3 class="sf-bd-title">Stream and commercial details</h3>
                 <p class="sf-bd-hint">Each line is one stream with one formwork and product type, and has its own price, payment terms and monthly forecast.</p>
               </div>
             </div>
@@ -1952,7 +1949,7 @@
           <!-- Card: NCA Versioning & Change Gate -->
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4 sf-bd-card">
             <div class="border-b border-slate-100 pb-3">
-<div class="flex items-start justify-between gap-3"><div><h3 class="sf-bd-title" data-no="3">NCA versions</h3>
+<div class="flex items-start justify-between gap-3"><div><h3 class="sf-bd-title">NCA versions</h3>
                 <p class="sf-bd-hint">The NCA is the total of the MR11 lines: Shell Plan's actual m² for each line split into streams, BD's estimate for the rest. Every change to that total is logged here.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
             </div>
             <div id="nca-history" class="overflow-x-auto"></div>
@@ -2454,7 +2451,6 @@
                 <h3 class="text-sm font-bold text-slate-900">Panel Register</h3>
                 <p class="text-xs text-slate-500">Designed → Processed → Produced.</p>
               </div>
-              <span class="mf-new">New</span>
             </div>
             <div id="panel-rollup" class="overflow-x-auto"></div>
             <div id="production-series" class="overflow-x-auto"></div>
@@ -10539,7 +10535,7 @@
 
       // ---- Small pieces of markup ----
       const card = (id, title, hint, extra = '') => `<div id="${id}" class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3 mf-card"${extra}>
-        <div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="text-sm font-bold text-slate-900">${title}</h3>${hint ? `<p class="text-[11px] text-slate-500 mt-0.5">${hint}</p>` : ''}</div><span class="mf-new">New</span></div>
+        <div class="flex flex-wrap items-start justify-between gap-2"><div><h3 class="text-sm font-bold text-slate-900">${title}</h3>${hint ? `<p class="text-[11px] text-slate-500 mt-0.5">${hint}</p>` : ''}</div></div>
         <div data-mf-body></div></div>`;
       const body = id => $m(id) && $m(id).querySelector('[data-mf-body]');
       const tbl = (heads, rows, foot = '') => `<div class="overflow-x-auto"><table class="mf-table"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${heads.length}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div>`;
@@ -11313,7 +11309,7 @@
           <datalist id="ct-bookings">${known.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist></form>`;
         root.innerHTML = `<div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3 mf-card">
             <div class="flex flex-wrap items-start justify-between gap-2"><div><h2 class="text-sm font-bold text-slate-900">Containers</h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">Every container across projects, each linked to its shipment's freight booking reference. Kept by Dispatch, and opened from the Containers button on the Dispatch page.</p></div><span class="mf-new">New</span></div>
+            <p class="text-[11px] text-slate-500 mt-0.5">Every container across projects, each linked to its shipment's freight booking reference. Kept by Dispatch, and opened from the Containers button on the Dispatch page.</p></div></div>
             <div class="mf-stats">${stat('Containers', fmtNum(list.length, 0))}${stat('40ft', fmtNum(count('40ft'), 0))}${stat('20ft', fmtNum(count('20ft'), 0))}${stat('Freight bookings', fmtNum(bookings.length, 0))}${stat('m² loaded', fmtNum(list.reduce((a, c) => a + n0(c.m2), 0), 0))}</div>
             ${tbl(['Freight booking', 'Project', 'Container no.', 'Size', 'm²', 'Vessel', 'POD', 'ETD', 'Note', 'By', ''], rows)}
             ${form}</div>`;

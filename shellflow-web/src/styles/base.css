@@ -960,11 +960,9 @@
 .sf-steps .sf-tab-no { display: none !important; }
 .sf-steps .sf-tab { justify-content: center; text-align: center; }
 
-/* Business Development: numbered sections in working order, one label style, the value box in view */
+/* Business Development: sections in working order, one label style, the value box in view */
 .sf-bd-title { display: flex; align-items: center; gap: 10px; font-size: 15px; font-weight: 700; color: var(--ink); }
-.sf-bd-title[data-no]::before { content: attr(data-no); display: inline-grid; place-items: center; width: 24px; height: 24px; flex: none; border-radius: 999px; background: var(--steel, #1c1d1a); color: #fff; font-size: 12px; font-weight: 700; }
 .sf-bd-hint { margin-top: 2px; font-size: 12.5px; color: var(--ink-3, #64748b); }
-.sf-bd-title[data-no] + .sf-bd-hint { padding-left: 34px; }
 .sf-bd-label { display: block; margin-bottom: 4px; font-size: 12px; font-weight: 600; color: var(--ink-2, #475569); }
 .sf-bd-card { padding: 22px 24px !important; }
 .sf-bd-card input:not([type=checkbox]):not([type=radio]), .sf-bd-card select { min-height: 38px; font-size: 13px; }
@@ -1109,7 +1107,6 @@
 
     /* ---- Requests from the 2 Dec 2026 department meetings (meeting-features.js) ---- */
     .sf-req { color: var(--oxide); font-weight: 700; }
-    .mf-new { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--verd-deep); background: var(--verd-tint); border-radius: 999px; padding: 2px 8px; }
     .mf-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .mf-table th { text-align: left; font-size: 11px; font-weight: 700; color: var(--ink-2); background: var(--panel); padding: 6px 8px; border-bottom: 1px solid var(--joint); white-space: nowrap; }
     .mf-table td { padding: 6px 8px; border-bottom: 1px solid var(--joint-soft); vertical-align: top; color: var(--ink); }
