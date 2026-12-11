@@ -150,6 +150,45 @@
     window.liveLinesTotal = liveLinesTotal;
     // BD's estimates, before Shell Plan's split
     window.liveEstimateTotal = () => appState.mr11Lines.reduce((a, l) => a + (Number(l.m2) || 0), 0);
+    // Every place the project's NCA figures disagree. People enter these, so a mismatch is allowed:
+    // it only raises a warning (Aiteswar, 11 Dec 2026)
+    function ncaMismatches() {
+      const out = [];
+      const off = (a, b, tol) => Math.abs(a - b) > tol;
+      const lines = liveLinesTotal();
+      appState.mr11Lines.forEach((l, i) => {
+        if (!isSplit(l)) return;
+        const est = Number(l.m2) || 0, act = lineActual(l);
+        const what = [l.blocks, l.formwork].filter(Boolean).join(' · ');
+        if (off(act, est, 0.005)) out.push(`Line ${i + 1}${what ? ` (${esc(what)})` : ''}: Shell Plan's streams add up to ${fmtNum(act)} m²; BD estimated ${fmtNum(est)} m².`);
+      });
+      const last = typeof latestNca === 'function' ? latestNca() : null;
+      if (last && off(Number(last.qty) || 0, lines, 0.005)) out.push(`The latest NCA version (v${esc(last.version)}) is ${fmtNum(last.qty)} m²; the MR11 lines add up to ${fmtNum(lines)} m².`);
+      const blocks = appState.blockNca || [];
+      const has = v => v !== null && v !== undefined && v !== '';
+      const nca = Number(appState.ncaArea) || 0;
+      if (blocks.length) {
+        const est = blocks.reduce((a, x) => a + (Number(x.est) || 0), 0);
+        if (off(est, nca, 0.5)) out.push(`The towers / blocks' estimates add up to ${fmtNum(est)} m²; the project NCA is ${fmtNum(nca)} m².`);
+        if (blocks.every(x => has(x.actual))) {
+          const act = blocks.reduce((a, x) => a + (Number(x.actual) || 0), 0);
+          if (off(act, nca, 0.5)) out.push(`The towers / blocks' actual NCA adds up to ${fmtNum(act)} m²; the project NCA is ${fmtNum(nca)} m².`);
+        }
+      }
+      return out;
+    }
+    window.ncaMismatches = ncaMismatches;
+    // The warning box for those, or nothing when the figures agree
+    window.ncaMismatchHtml = () => {
+      const list = ncaMismatches();
+      if (!list.length) return '';
+      return `<div class="sf-nca-warn bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-4 flex items-start gap-3" role="status">
+          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-5 h-5 shrink-0 text-amber-600" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+          <div><h3 class="text-sm font-bold">The NCA figures don't match</h3>
+            <ul class="text-xs mt-1 space-y-0.5 list-disc pl-4">${list.map(m => `<li>${m}</li>`).join('')}</ul>
+            <p class="text-xs mt-1">Work can go ahead. Check with BD and Shell Plan which figure is right.</p></div>
+        </div>`;
+    };
 
     // ---- Each line's own monthly forecast ----
     // A line keeps its forecast in l.forecast as [{ month: 'YYYY-MM', value: m² }]. The user picks

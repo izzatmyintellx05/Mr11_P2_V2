@@ -466,7 +466,7 @@
       });
     });
     const admin = appState.roles.includes('ADMIN');
-    document.querySelectorAll('[onclick^="simulate"],[onclick^="setAdvance"],[onclick^="test"],[onclick^="restoreValid"],[onclick^="resetRecon"]').forEach(el => el.classList.toggle('hidden', !admin));
+    document.querySelectorAll('[onclick^="simulate"],[onclick^="test"],[onclick^="restoreValid"],[onclick^="resetRecon"]').forEach(el => el.classList.toggle('hidden', !admin));
   }
 
   // ----- Password -----

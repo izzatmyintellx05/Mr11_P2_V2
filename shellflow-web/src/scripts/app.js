@@ -527,7 +527,8 @@
         if (match.target.isAdvance) {
           appState.advanceReceived = line.amount;
           appState.advanceDate = line.date;
-          setAdvancePaymentCleared(true, true);
+          appState.advanceCleared = true;
+          applyDesignWarning();
         } else {
           appState.otherPaid[match.target.term.idx] = { amount: line.amount, date: line.date };
         }
@@ -625,28 +626,12 @@
       $('design-payment-warning').classList.toggle('hidden', !!appState.advanceCleared);
       const adv = advanceTerm();
       $('design-stop-text').textContent = `The ${fmtNum(adv.pct, 0)}% advance payment`;
-      const gateHeading = $('fin-gate-heading');
-      gateHeading.textContent = appState.advanceCleared ? 'Design: advance confirmed' : 'Design: advance not confirmed yet';
-      $('fin-gate-desc').innerHTML = appState.advanceCleared
-        ? `The ${fmtNum(adv.pct, 0)}% advance (<span id="fin-gate-m1-inline">${formatUSD(adv.amount)}</span>) is confirmed. Shellplan & Design can draft 2D/3D Shell Plans.`
-        : `The ${fmtNum(adv.pct, 0)}% advance (<span id="fin-gate-m1-inline">${formatUSD(adv.amount)}</span>) is not confirmed. Design is warned but can go ahead. It is re-checked when the next bank line lands.`;
-      $('fin-gate-box').className = appState.advanceCleared
-        ? 'bg-white rounded-xl border-2 border-emerald-500 shadow-xs p-6 text-center space-y-4'
-        : 'bg-amber-50/40 rounded-xl border-2 border-amber-400 shadow-xs p-6 text-center space-y-4';
       const headerPill = $('header-finance-pill');
       headerPill.textContent = appState.advanceCleared ? `CLEARED (${fmtNum(adv.pct, 0)}%)` : 'PENDING (AWAITING ADVANCE)';
       headerPill.dataset.state = appState.advanceCleared ? 'ok' : 'hold';
       const finTopPill = $('fin-top-pill');
       finTopPill.textContent = appState.advanceCleared ? 'Advance Cleared' : 'Awaiting Advance';
       finTopPill.className = `px-3 py-1 rounded-full text-xs font-bold shrink-0 ${appState.advanceCleared ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`;
-    }
-    function setAdvancePaymentCleared(isCleared, quiet) {
-      appState.advanceCleared = isCleared;
-      if (isCleared && !appState.advanceDate) appState.advanceDate = DEMO_TODAY;
-      if (!isCleared) { appState.advanceReceived = null; appState.advanceDate = ''; }
-      applyDesignWarning();
-      if (!quiet) notify(isCleared ? 'Advance payment confirmed.' : 'Payment marked pending. It is re-checked when the next bank line lands.', isCleared ? 'success' : 'error');
-      refreshAll();
     }
 
     function renderForecastInputs() {
