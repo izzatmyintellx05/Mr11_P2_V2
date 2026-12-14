@@ -550,27 +550,25 @@
     const first = $id('admin-new-dept');
     const options = `<option value="ADMIN">Full admin</option>${DEPARTMENT_KEYS.map(k => `<option value="${k}">${esc(deptName(k))}</option>`).join('')}`;
     if (first.dataset.filled !== '1') { first.innerHTML = options; first.dataset.filled = '1'; }
+    // The same sheet layout as the department tables (dept-tables.js): fields fill their cells
     const rows = appState.users.map((u, index) => {
       const locked = u.isProtected;
       const self = appState.me && u.id === appState.me.id;
-      const role = `<input type="text" maxlength="80" value="${esc(u.title || '')}" onchange="setUserTitle(${index}, this.value)" placeholder="e.g. Head of Stock" aria-label="Role of ${esc(u.name)}" class="w-40 px-2 py-1 bg-white border border-slate-300 rounded-lg">`;
-      const full = `<input type="checkbox" onchange="setUserFullAdmin(${index}, this.checked)" ${u.roles.includes('ADMIN') ? 'checked' : ''} ${locked || self ? 'disabled' : ''} aria-label="${esc(u.name)} is a full admin">`;
+      const role = `<td><input type="text" maxlength="80" value="${esc(u.title || '')}" onchange="setUserTitle(${index}, this.value)" placeholder="e.g. Head of Stock" aria-label="Role of ${esc(u.name)}" class="sf-dt-in sf-dt-text"></td>`;
+      const full = `<td class="sf-dt-check"><input type="checkbox" onchange="setUserFullAdmin(${index}, this.checked)" ${u.roles.includes('ADMIN') ? 'checked' : ''} ${locked || self ? 'disabled' : ''} aria-label="${esc(u.name)} is a full admin"></td>`;
       const depts = DEPARTMENT_KEYS.map(k => {
         const v = (u.headOf || []).includes(k) ? 'HEAD' : u.roles.includes(k) ? 'MEMBER' : '';
-        return `<select onchange="setUserDepartment(${index}, '${k}', this.value)" aria-label="${esc(u.name)} in ${esc(deptName(k))}" class="px-1.5 py-1 rounded-lg border text-[11px] font-bold ${v === 'HEAD' ? 'border-2 border-emerald-600 text-emerald-800' : v ? 'border-emerald-300 text-emerald-700' : 'border-slate-200 text-slate-400'}">
-          <option value="" ${v ? '' : 'selected'}>—</option><option value="MEMBER" ${v === 'MEMBER' ? 'selected' : ''}>Member</option><option value="HEAD" ${v === 'HEAD' ? 'selected' : ''}>Head</option></select>`;
+        return `<td><select onchange="setUserDepartment(${index}, '${k}', this.value)" aria-label="${esc(u.name)} in ${esc(deptName(k))}" class="sf-dt-in sf-dt-dept${v === 'HEAD' ? ' is-head' : v ? ' is-member' : ''}">
+          <option value="" ${v ? '' : 'selected'}>—</option><option value="MEMBER" ${v === 'MEMBER' ? 'selected' : ''}>Member</option><option value="HEAD" ${v === 'HEAD' ? 'selected' : ''}>Head</option></select></td>`;
       });
-      const state = u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose');
-      const action = locked
-        ? `<div class="flex flex-col gap-1 items-start">${pill('Protected System Account', 'amber')}<button onclick="resetUserPassword(${index})" class="text-[11px] font-semibold text-sky-700 hover:underline whitespace-nowrap">Reset Password</button></div>`
-        : `<div class="flex flex-col gap-1 items-start whitespace-nowrap">
-            <button onclick="resetUserPassword(${index})" class="text-[11px] font-semibold text-sky-700 hover:underline">Reset Password</button>
-            ${self ? '' : `<button onclick="toggleUserActive(${index})" class="text-[11px] font-semibold text-amber-700 hover:underline">${u.active ? 'Suspend Access' : 'Restore Access'}</button>
-            <button onclick="deleteUser(${index})" class="text-[11px] font-semibold text-rose-700 hover:underline">Delete User</button>`}
-          </div>`;
-      return [`<strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div>`, role, full, ...depts, state, action];
+      const state = `<td class="sf-dt-txt">${u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose')}</td>`;
+      const link = (run, text, tone) => `<button type="button" onclick="${run}" class="text-[11px] font-semibold ${tone} hover:underline">${text}</button>`;
+      const action = `<td class="sf-dt-txt"><div class="sf-dt-actions">${locked ? pill('Protected', 'amber') : ''}${link(`resetUserPassword(${index})`, 'Reset password', 'text-sky-700')}${locked || self ? '' : link(`toggleUserActive(${index})`, u.active ? 'Suspend' : 'Restore', 'text-amber-700') + link(`deleteUser(${index})`, 'Delete', 'text-rose-700')}</div></td>`;
+      return `<tr class="sf-dt-row"><td class="sf-dt-stick sf-dt-txt"><strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div></td>${role}${full}${depts.join('')}${state}${action}</tr>`;
     });
-    root.innerHTML = table(['User Account', 'Role', 'Full Admin', ...DEPARTMENT_KEYS.map(deptName), 'State', 'Action'], rows)
+    const SHORT = { BD: 'BD', CEO: 'Management' };
+    const head = `<tr><th class="sf-dt-stick">Person</th><th>Role</th><th class="sf-dt-check">Full admin</th>${DEPARTMENT_KEYS.map(k => `<th title="${esc(deptName(k))}">${esc(SHORT[k] || deptName(k))}</th>`).join('')}<th>State</th><th>Action</th></tr>`;
+    root.innerHTML = `<div class="sf-dt-wrap"><table class="sf-dt sf-dt-people"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table></div>`
       + '<p class="text-[11px] text-slate-500 mt-2">Departments: — not in it, Member, or Head. A head sees the people of the departments they head. A full admin opens every page whatever their departments.</p>'
       + `<div class="pt-4"><h3 class="text-sm font-bold text-slate-900 mb-2">What Each Department Can Open</h3>${table(['Department', 'Pages'], ACCESS_ROWS)}<p class="text-[11px] text-slate-500 mt-2">Shared pages: MR11 Master Schedule, Readiness Gate, Alerts, Approvals &amp; Log, Reports and Mobile App. The server enforces all of this, and a change applies straight away.</p></div>`
       + `<div class="pt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 mt-4"><span class="text-xs text-slate-500">Sample data can be restored for a demonstration. Users and passwords are not affected.</span><button onclick="resetSharedData()" class="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50">Reset Shared Data to Sample</button></div>`;

@@ -915,6 +915,16 @@
     .sf-dt-month input { height: 30px; padding: 0 8px; border: 1px solid var(--joint); border-radius: var(--radius); font-size: 12px; background: var(--face); }
     .sf-dt td.sf-dt-txt { padding: 6px 10px; color: var(--ink-2); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
     .sf-dt td.sf-dt-wide { max-width: 260px; }
+    /* Admin Permissions uses the same sheet: a centred tick, one Member / Head choice per department */
+    .sf-dt .sf-dt-check { text-align: center; vertical-align: middle; padding: 6px 10px; }
+    .sf-dt td.sf-dt-check input { display: block; margin: 0 auto; }
+    .sf-dt-people td { vertical-align: middle; }
+    .sf-dt-people .sf-dt-text { min-width: 190px; }
+    .sf-dt-people td.sf-dt-txt { max-width: none; }
+    .sf-dt .sf-dt-dept { min-width: 88px; color: var(--ink-3); }
+    .sf-dt .sf-dt-dept.is-member { color: var(--verd); font-weight: 600; }
+    .sf-dt .sf-dt-dept.is-head { color: var(--verd-deep); font-weight: 700; box-shadow: inset 0 0 0 2px var(--verd); }
+    .sf-dt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
     .sf-dt th { white-space: normal; min-width: 70px; vertical-align: bottom; line-height: 1.25; }
     .sf-dt th.sf-dt-dayh { min-width: 58px; text-align: right; }
     .sf-dt-in.sf-dt-day { min-width: 58px; padding: 0 6px; }
