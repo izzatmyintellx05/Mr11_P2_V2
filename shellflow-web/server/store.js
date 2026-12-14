@@ -5,7 +5,7 @@ const path = require('path');
 const userColumns = {
   name: 'name', email: 'email', passwordHash: 'password_hash', roles: 'roles', mustChangePassword: 'must_change_password',
   active: 'active', isProtected: 'is_protected', sessionVersion: 'session_version', failedLogins: 'failed_logins', lockedUntil: 'locked_until',
-  title: 'title', headOf: 'head_of'
+  title: 'title', headOf: 'head_of', alertsOff: 'alerts_off', alertsSeen: 'alerts_seen'
 };
 
 class FileStore {
@@ -111,6 +111,9 @@ class PgStore {
       -- Added 14 Dec 2026: a person's role (a job title, free text) and the departments they head
       ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS title text NOT NULL DEFAULT '';
       ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS head_of jsonb NOT NULL DEFAULT '[]';
+      -- Added 14 Dec 2026: the kinds of alert a head switched off for this person, and the alerts this person has seen
+      ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS alerts_off jsonb NOT NULL DEFAULT '[]';
+      ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS alerts_seen jsonb NOT NULL DEFAULT '[]';
       -- The first try at department admins (one department each) was replaced by head_of before it was used
       ALTER TABLE sf_users DROP COLUMN IF EXISTS department;
       ALTER TABLE sf_users DROP COLUMN IF EXISTS dept_admin;
@@ -145,7 +148,8 @@ class PgStore {
     return r && {
       id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, roles: r.roles, mustChangePassword: r.must_change_password,
       active: r.active, isProtected: r.is_protected, sessionVersion: r.session_version, failedLogins: r.failed_logins, lockedUntil: Number(r.locked_until),
-      title: r.title || '', headOf: Array.isArray(r.head_of) ? r.head_of : []
+      title: r.title || '', headOf: Array.isArray(r.head_of) ? r.head_of : [],
+      alertsOff: Array.isArray(r.alerts_off) ? r.alerts_off : [], alertsSeen: Array.isArray(r.alerts_seen) ? r.alerts_seen : []
     };
   }
   async listUsers() { return (await this.pool.query('SELECT * FROM sf_users ORDER BY created_at, email')).rows.map(r => this.row(r)); }
@@ -169,7 +173,7 @@ class PgStore {
     const keys = Object.keys(patch).filter(k => userColumns[k]);
     if (!keys.length) return this.getUserById(id);
     const sets = keys.map((k, i) => `${userColumns[k]} = $${i + 2}`).join(', ');
-    const values = keys.map(k => (k === 'roles' || k === 'headOf' ? JSON.stringify(patch[k]) : patch[k]));
+    const values = keys.map(k => (['roles', 'headOf', 'alertsOff', 'alertsSeen'].includes(k) ? JSON.stringify(patch[k]) : patch[k]));
     const { rows } = await this.pool.query(`UPDATE sf_users SET ${sets} WHERE id = $1 RETURNING *`, [id, ...values]);
     return this.row(rows[0]) || null;
   }

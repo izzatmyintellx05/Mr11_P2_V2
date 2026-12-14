@@ -8,6 +8,7 @@ const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const { createStore } = require('./store');
+const { ALERT_RULES, alertRuleDepts } = require('./alert-rules');
 const { MERGED_LISTS, ATTACH_DEPTS, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
 // Documents a department may attach: PDF, pictures, Office files, CSV and drawings, up to 3 MB each
 const FILE_TYPES = {
@@ -34,7 +35,11 @@ const BCRYPT_COST = 12;
 // Compared when an email is unknown, so a wrong email takes as long as a wrong password
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), BCRYPT_COST);
 
-const publicUser = u => ({ id: u.id, name: u.name, email: u.email, roles: u.roles, active: u.active, isProtected: u.isProtected, mustChangePassword: u.mustChangePassword, title: u.title || '', headOf: u.headOf || [] });
+const publicUser = u => ({ id: u.id, name: u.name, email: u.email, roles: u.roles, active: u.active, isProtected: u.isProtected, mustChangePassword: u.mustChangePassword, title: u.title || '', headOf: u.headOf || [], alertsOff: u.alertsOff || [] });
+// What a person gets about themselves: also the alerts they have marked seen
+const selfUser = u => ({ ...publicUser(u), alertsSeen: u.alertsSeen || [] });
+const ALERT_ID = /^[A-Za-z0-9_:. -]{1,120}$/;
+const SEEN_KEPT = 400;
 const cleanEmail = v => String(v || '').trim().toLowerCase();
 const validEmail = v => /^[^@\s'"<>]+@[^@\s'"<>]+\.[^@\s'"<>]+$/.test(v) && v.length <= 200;
 const validRoles = r => Array.isArray(r) && r.length > 0 && r.length <= ROLES.length && r.every(x => ROLES.includes(x));
@@ -206,7 +211,7 @@ function createApp(options = {}) {
       if (!user.active) return res.status(403).json({ error: 'This account is suspended. Ask your administrator.', code: 'SUSPENDED' });
       const fresh = await store.updateUser(user.id, { failedLogins: 0, lockedUntil: 0 });
       setSession(res, fresh);
-      return res.json({ user: publicUser(fresh) });
+      return res.json({ user: selfUser(fresh) });
     } catch (err) { return next(err); }
   });
 
@@ -239,7 +244,7 @@ function createApp(options = {}) {
       const fresh = await store.updateUser(account.id, { failedLogins: 0, lockedUntil: 0, ...(demoAdminAccount ? { mustChangePassword: false } : {}) });
       setSession(res, fresh);
       console.warn(`[shellflow] Demo quick login used for ${fresh.email}`);
-      return res.json({ user: publicUser(fresh) });
+      return res.json({ user: selfUser(fresh) });
     } catch (err) { return next(err); }
   });
 
@@ -248,7 +253,19 @@ function createApp(options = {}) {
     res.json({ ok: true });
   });
 
-  api.get('/me', authenticate, (req, res) => res.json({ user: publicUser(req.user) }));
+  api.get('/me', authenticate, (req, res) => res.json({ user: selfUser(req.user) }));
+
+  // Seen is each person's own: marking an alert seen does not hide it from anyone else
+  api.post('/me/alerts-seen', signedIn, async (req, res, next) => {
+    try {
+      const { id, seen } = req.body || {};
+      if (typeof id !== 'string' || !ALERT_ID.test(id) || typeof seen !== 'boolean') return res.status(400).json({ error: 'That alert could not be marked.' });
+      const list = (req.user.alertsSeen || []).filter(x => x !== id);
+      if (seen) list.unshift(id);
+      const fresh = await store.updateUser(req.user.id, { alertsSeen: list.slice(0, SEEN_KEPT) });
+      return res.json({ alertsSeen: fresh.alertsSeen });
+    } catch (err) { return next(err); }
+  });
 
   api.post('/change-password', authenticate, async (req, res, next) => {
     try {
@@ -260,7 +277,7 @@ function createApp(options = {}) {
       if (next_ === current) return res.status(400).json({ error: 'It cannot be the same as your current password.' });
       const fresh = await store.updateUser(req.user.id, { passwordHash: await bcrypt.hash(next_, BCRYPT_COST), mustChangePassword: false, sessionVersion: req.user.sessionVersion + 1 });
       setSession(res, fresh);
-      return res.json({ user: publicUser(fresh) });
+      return res.json({ user: selfUser(fresh) });
     } catch (err) { return next(err); }
   });
 
@@ -356,6 +373,27 @@ function createApp(options = {}) {
       const departments = req.user.headOf.map(code => ({ code, users: everyone.filter(u => u.roles.includes(code)).map(publicUser) }));
       res.json({ departments });
     } catch (err) { next(err); }
+  });
+
+  // Which kinds of alert a person gets. Everyone in a department gets its alerts unless switched off here.
+  // A full admin can change any of them; a head only the alerts of departments they head and the person is in.
+  api.put('/department/users/:id/alerts', signedIn, async (req, res, next) => {
+    try {
+      const admin = req.user.roles.includes('ADMIN');
+      if (!admin && !(req.user.headOf || []).length) return res.status(403).json({ error: 'Only a head of department can do this.', code: 'ACCESS_DENIED' });
+      const target = await store.getUserById(req.params.id);
+      if (!target) return res.status(404).json({ error: 'That user no longer exists.' });
+      const shared = admin ? null : req.user.headOf.filter(d => target.roles.includes(d));
+      if (shared && !shared.length) return res.status(403).json({ error: 'That person is not in a department you head.', code: 'ACCESS_DENIED' });
+      const off = req.body && req.body.off;
+      if (!Array.isArray(off) || !off.every(r => typeof r === 'string' && ALERT_RULES[r]) || new Set(off).size !== off.length) return res.status(400).json({ error: 'Choose alerts from the list.' });
+      const mayChange = rule => admin || alertRuleDepts(rule).some(d => shared.includes(d));
+      const current = target.alertsOff || [];
+      const changed = [...off.filter(r => !current.includes(r)), ...current.filter(r => !off.includes(r))];
+      if (!changed.every(mayChange)) return res.status(403).json({ error: 'You can only change the alerts of the departments you head.', code: 'ACCESS_DENIED' });
+      const fresh = await store.updateUser(target.id, { alertsOff: off });
+      return res.json({ user: publicUser(fresh) });
+    } catch (err) { return next(err); }
   });
 
   // ----- Shared data -----

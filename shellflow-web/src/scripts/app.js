@@ -1997,52 +1997,81 @@
     function computeAlerts() {
       const alerts = [];
       const rules = appState.rules;
-      const add = (rule, severity, key, dept, message, tab) => alerts.push({ id: `${rule}:${key}`, rule, severity, dept, message, tab });
+      // depts: department codes; null means the departments in server/alert-rules.js (ALERT_RULES)
+      const add = (rule, severity, key, depts, message, tab) => alerts.push({ id: `${rule}:${key}`, rule, severity, depts: depts || ALERT_RULES[rule].depts, message, tab });
+      const labelToCode = label => Object.keys(ROLES).find(k => ROLES[k] === label);
       const rows = allMr11Rows();
 
       capacityByMonth().forEach(m => {
-        if (m.plantPct > 100) add('PRODUCTION_OVER_CAPACITY', 'HIGH', m.key, 'BD & Planning', `${m.label}: ${fmtNum(m.plant, 0)} m² against ${fmtNum(rules.productionCapacity, 0)} m² plant capacity`, 3);
-        if (m.designPct > 100) add('DESIGN_OVER_CAPACITY', 'MEDIUM', m.key, 'Design', `${m.label}: ${fmtNum(m.design, 0)} weighted m² against ${fmtNum(rules.designCapacity, 0)} capacity`, 3);
+        if (m.plantPct > 100) add('PRODUCTION_OVER_CAPACITY', 'HIGH', m.key, null, `${m.label}: ${fmtNum(m.plant, 0)} m² against ${fmtNum(rules.productionCapacity, 0)} m² plant capacity`, 3);
+        if (m.designPct > 100) add('DESIGN_OVER_CAPACITY', 'MEDIUM', m.key, null, `${m.label}: ${fmtNum(m.design, 0)} weighted m² against ${fmtNum(rules.designCapacity, 0)} capacity`, 3);
       });
       allReminders().forEach(r => {
-        if (r.state === 'OVERDUE') add('REMINDER_OVERDUE', 'MEDIUM', r.id, ROLES[r.dept], `${r.title} (due ${r.date})`, 10);
-        if (r.state === 'SOON') add('REMINDER_SOON', 'LOW', r.id, ROLES[r.dept], `${r.title} (due ${r.date})`, 10);
+        if (r.state === 'OVERDUE') add('REMINDER_OVERDUE', 'MEDIUM', r.id, reminderDepts(r.dept), `${r.title} (due ${r.date})`, 10);
+        if (r.state === 'SOON') add('REMINDER_SOON', 'LOW', r.id, reminderDepts(r.dept), `${r.title} (due ${r.date})`, 10);
       });
       appState.lorries.forEach(l => {
-        if (activeLorry(l) && l.date < DEMO_TODAY) add('LORRY_LATE', 'MEDIUM', l.id, 'Dispatch', `${l.id} was due ${l.date} and has not left`, 7);
-        if (activeLorry(l) && !gateFor(l.row).ok) add('LORRY_GATE', 'HIGH', l.id, 'Dispatch', `${l.id} is booked for ${rowLabel(l.row)}, which is no longer green`, 6);
-        if (l.m2 > l.cap && l.status !== 'Cancelled') add('LORRY_OVERLOAD', 'MEDIUM', l.id, 'Dispatch', `${l.id} is loaded ${fmtNum(l.m2)} m² over its ${fmtNum(l.cap, 0)} m² capacity`, 7);
+        if (activeLorry(l) && l.date < DEMO_TODAY) add('LORRY_LATE', 'MEDIUM', l.id, null, `${l.id} was due ${l.date} and has not left`, 7);
+        if (activeLorry(l) && !gateFor(l.row).ok) add('LORRY_GATE', 'HIGH', l.id, null, `${l.id} is booked for ${rowLabel(l.row)}, which is no longer green`, 6);
+        if (l.m2 > l.cap && l.status !== 'Cancelled') add('LORRY_OVERLOAD', 'MEDIUM', l.id, null, `${l.id} is loaded ${fmtNum(l.m2)} m² over its ${fmtNum(l.cap, 0)} m² capacity`, 7);
       });
       rows.forEach(r => {
         const g = gateFor(r.key);
         const label = r.customerProject.trim();
-        if (r.shippedM2 > 0 && !g.green && !g.released) add('DISPATCH_NOT_READY', 'HIGH', r.key, 'Dispatch', `${label} was dispatched while its gate is not green (${g.failed.join(', ')})`, 6);
-        if (booked(r) > Math.max(0, r.producedM2 - r.shippedM2)) add('LORRY_STOCK_SHORT', 'HIGH', r.key, 'Dispatch', `${label}: booked loads exceed produced stock. Production may have been re-prioritised; re-plan.`, 7);
-        if (!/CLEARED/.test(r.advStatus) && stockWaiting(r) > 0) add('PAYMENT_HOLD', 'MEDIUM', r.key, 'Finance', `${label}: ${fmtNum(stockWaiting(r))} m² produced, waiting on the advance`, 2);
-        if (r.paymentOverdue) add('PAYMENT_OVERDUE', 'HIGH', r.key, 'Finance', `${label}: the advance is overdue`, 2);
+        if (r.shippedM2 > 0 && !g.green && !g.released) add('DISPATCH_NOT_READY', 'HIGH', r.key, null, `${label} was dispatched while its gate is not green (${g.failed.join(', ')})`, 6);
+        if (booked(r) > Math.max(0, r.producedM2 - r.shippedM2)) add('LORRY_STOCK_SHORT', 'HIGH', r.key, null, `${label}: booked loads exceed produced stock. Production may have been re-prioritised; re-plan.`, 7);
+        if (!/CLEARED/.test(r.advStatus) && stockWaiting(r) > 0) add('PAYMENT_HOLD', 'MEDIUM', r.key, null, `${label}: ${fmtNum(stockWaiting(r))} m² produced, waiting on the advance`, 2);
+        if (r.paymentOverdue) add('PAYMENT_OVERDUE', 'HIGH', r.key, null, `${label}: the advance is overdue`, 2);
         const recon = reconFor(r);
-        if (recon.status === 'VARIANCE') add('RECON_VARIANCE', 'HIGH', r.key, 'Planning & Logistics', `${label}: ${recon.issues.join('; ')}`, 6);
+        if (recon.status === 'VARIANCE') add('RECON_VARIANCE', 'HIGH', r.key, null, `${label}: ${recon.issues.join('; ')}`, 6);
         // Design final differing from the NCA is normal, so it raises no alert
       });
       const liveShipped = rows[0].shippedM2;
-      if (liveShipped > 0 && !$('sp-act-date').value) add('DISPATCH_BEFORE_SHELLPLAN', 'HIGH', 'LIVE', 'Shell Plan', `${appState.projectName} was dispatched with no shell-plan approval date`, 3);
-      if (appState.siteProgressM2 > liveShipped) add('SITE_DISPATCH_MISMATCH', 'HIGH', 'LIVE', 'Dispatch & Site', `Site progress ${fmtNum(appState.siteProgressM2)} m² is ahead of shipped ${fmtNum(liveShipped)} m²`, 8);
-      appState.bankLines.filter(l => l.source === 'Mobile' && l.status === 'OPEN').forEach(l => add('PAYMENT_REPORTED', 'HIGH', l.id, 'Finance', `Payment of ${formatUSD(l.amount)} reported from the field, not confirmed yet`, 2));
-      appState.items.filter(i => !itemDone(i) && slaOf(i).over).forEach(i => add('ACCESSORY_SLA', 'HIGH', i.id, 'Production & Logistics', `${i.name} on ${rowLabel(i.row)} is ${hhmm(slaOf(i).left)} past its ${rules.accessoriesSlaHours}h SLA`, 3));
+      if (liveShipped > 0 && !$('sp-act-date').value) add('DISPATCH_BEFORE_SHELLPLAN', 'HIGH', 'LIVE', null, `${appState.projectName} was dispatched with no shell-plan approval date`, 3);
+      if (appState.siteProgressM2 > liveShipped) add('SITE_DISPATCH_MISMATCH', 'HIGH', 'LIVE', null, `Site progress ${fmtNum(appState.siteProgressM2)} m² is ahead of shipped ${fmtNum(liveShipped)} m²`, 8);
+      appState.bankLines.filter(l => l.source === 'Mobile' && l.status === 'OPEN').forEach(l => add('PAYMENT_REPORTED', 'HIGH', l.id, null, `Payment of ${formatUSD(l.amount)} reported from the field, not confirmed yet`, 2));
+      appState.items.filter(i => !itemDone(i) && slaOf(i).over).forEach(i => add('ACCESSORY_SLA', 'HIGH', i.id, null, `${i.name} on ${rowLabel(i.row)} is ${hhmm(slaOf(i).left)} past its ${rules.accessoriesSlaHours}h SLA`, 3));
       appState.ncaVersions.forEach(v => {
-        if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, 'Design, Planning, Production, Dispatch', `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
+        if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, null, `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
-      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, 'Admin', `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
-      if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', 'BD', `${appState.projectName}: a product type has Variable LME with no contract LME rate`, 1);
+      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, null, `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
+      if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', null, `${appState.projectName}: a product type has Variable LME with no contract LME rate`, 1);
       appState.updates.forEach((u, i) => {
-        if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, u.who, `${u.kind} update on ${u.row} has no source`, 11);
-        if (u.urgent) add('URGENT_INPUT', 'HIGH', `${u.when}-${i}`, 'Finance', `Urgent ${u.kind} update on ${u.row}: ${u.detail}`, 11);
+        if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, labelToCode(u.who) ? reminderDepts(labelToCode(u.who)) : [], `${u.kind} update on ${u.row} has no source`, 11);
+        if (u.urgent) add('URGENT_INPUT', 'HIGH', `${u.when}-${i}`, null, `Urgent ${u.kind} update on ${u.row}: ${u.detail}`, 11);
       });
-      return alerts.map(a => ({ ...a, decision: appState.alertDecisions[a.id] || 'OPEN' }));
+      // Resolved is shared by everyone; seen is each person's own (appState.mySeen)
+      const seen = appState.mySeen || [];
+      return alerts.map(a => {
+        const depts = a.depts.length && a.severity === 'HIGH' ? [...a.depts, 'CEO'] : a.depts.slice();
+        const decision = appState.alertDecisions[a.id] === 'RESOLVED' ? 'RESOLVED' : seen.includes(a.id) ? 'SEEN' : 'OPEN';
+        return { ...a, depts, dept: depts.length ? depts.map(d => (d === 'CEO' ? 'Management' : ROLES[d] || d)).join(', ') : 'Administrators', decision, forMe: alertForMe(a.rule, depts) };
+      });
+    }
+    // A reminder or update for Design also goes to Shell Plan, as before
+    function reminderDepts(code) { return code === 'DESIGN' ? ['DESIGN', 'SHELLPLAN'] : code && code !== 'ADMIN' ? [code] : []; }
+    // Full admins get every alert. Everyone else gets the alerts of their departments,
+    // except the kinds a head (or an admin) switched off for them
+    function alertForMe(rule, depts) {
+      const roles = myRoles();
+      if (roles.includes('ADMIN')) return true;
+      const off = (appState.me && appState.me.alertsOff) || [];
+      return !off.includes(rule) && depts.some(d => roles.includes(d));
     }
     function booked(r) { return bookedM2(r.key); }
     function decideAlert(id, decision) {
-      if (decision === 'OPEN') delete appState.alertDecisions[id]; else appState.alertDecisions[id] = decision;
+      const seen = appState.mySeen = (appState.mySeen || []).filter(x => x !== id);
+      if (decision === 'SEEN') {
+        // Only for this person, so it is not logged or shared
+        seen.unshift(id);
+        if (typeof saveAlertSeen === 'function') saveAlertSeen(id, true);
+        refreshAll();
+        return;
+      }
+      if (decision === 'OPEN') {
+        delete appState.alertDecisions[id];
+        if (typeof saveAlertSeen === 'function') saveAlertSeen(id, false);
+      } else appState.alertDecisions[id] = decision;
       logActivity(`Alert ${id} marked ${decision.toLowerCase()}`);
       refreshAll();
     }
@@ -2050,7 +2079,7 @@
       const sev = $('alert-filter-sev').value, state = $('alert-filter-state').value;
       const order = { HIGH: 0, MEDIUM: 1, LOW: 2 };
       const tone = { HIGH: 'rose', MEDIUM: 'amber', LOW: 'slate' };
-      const all = computeAlerts().sort((a, b) => order[a.severity] - order[b.severity]);
+      const all = computeAlerts().filter(a => a.forMe).sort((a, b) => order[a.severity] - order[b.severity]);
       const list = all.filter(a => (!sev || a.severity === sev) && (state === 'ALL' || (state === 'RESOLVED' ? a.decision === 'RESOLVED' : a.decision !== 'RESOLVED')));
       $('alerts-list').innerHTML = list.length ? list.map(a => `<div class="p-3 rounded-lg border border-${tone[a.severity]}-200 bg-${tone[a.severity]}-50/40 flex flex-wrap items-center justify-between gap-2">
         <div><div class="flex items-center gap-1.5">${pill(a.severity, tone[a.severity])}<code class="font-mono font-bold text-slate-800">${a.rule}</code>${a.decision === 'SEEN' ? pill('SEEN', 'slate') : ''}</div>

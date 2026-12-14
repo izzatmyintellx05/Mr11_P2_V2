@@ -1654,7 +1654,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
           <div>
             <h2 class="text-base font-bold text-slate-900">Alerting Engine</h2>
-            <p class="text-xs text-slate-500">Alerts clear themselves once fixed.</p>
+            <p class="text-xs text-slate-500">The alerts for your departments. Alerts clear themselves once fixed; Seen is just for you, Resolve is for everyone.</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
             <select id="alert-filter-sev" onchange="renderAlerts()" aria-label="Severity filter" class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All levels</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select>
@@ -1839,6 +1839,7 @@
   <aside id="mr11-drawer" class="sf-drawer" role="dialog" aria-modal="false" aria-labelledby="mr11-drawer-title" hidden></aside>
   <div id="sf-print-root" class="sf-print"></div>
 
+  <script><!--@include ../server/alert-rules.js--></script>
   <script><!--@include scripts/app.js--></script>
   <script><!--@include scripts/features.js--></script>
   <script><!--@include scripts/mr11-lines.js--></script>

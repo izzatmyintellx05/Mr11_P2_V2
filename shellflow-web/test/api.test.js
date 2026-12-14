@@ -174,6 +174,40 @@ test('heads of department: several departments each, a free-text role, and only 
   for (const c of [rashid, prod, disp, fin]) await admin.call('DELETE', `/api/users/${c.id}`);
 });
 
+test('alerts: heads switch them per person for their own departments only, and seen is each person\'s own', async () => {
+  const head = await signedInUser('alert.head@example.com', ['DISPATCH', 'FINANCE']);
+  const both = await signedInUser('alert.both@example.com', ['DISPATCH', 'PLANNING']);
+  const other = await signedInUser('alert.other@example.com', ['BD']);
+  await admin.call('PATCH', `/api/users/${head.id}`, { headOf: ['DISPATCH'] });
+  const set = (who, id, off) => who.call('PUT', `/api/department/users/${id}/alerts`, { off });
+  // Members and people outside the departments they head are refused
+  assert.strictEqual((await set(both, head.id, ['LORRY_LATE'])).status, 403);
+  assert.strictEqual((await set(head, other.id, ['LME_NO_RATE'])).status, 403);
+  // Only known kinds of alert, each once
+  assert.strictEqual((await set(head, both.id, ['NOT_A_RULE'])).status, 400);
+  assert.strictEqual((await set(head, both.id, ['LORRY_LATE', 'LORRY_LATE'])).status, 400);
+  // A Dispatch alert can be switched off; a Planning-only alert cannot (they head Dispatch, not Planning)
+  const done = await set(head, both.id, ['LORRY_LATE']);
+  assert.strictEqual(done.status, 200);
+  assert.deepStrictEqual(done.data.user.alertsOff, ['LORRY_LATE']);
+  assert.strictEqual((await set(head, both.id, ['LORRY_LATE', 'PRODUCTION_OVER_CAPACITY'])).status, 403);
+  // An admin switched off a Planning alert: the head keeps it when changing their own departments' alerts
+  assert.strictEqual((await set(admin, both.id, ['LORRY_LATE', 'PRODUCTION_OVER_CAPACITY'])).status, 200);
+  assert.strictEqual((await set(head, both.id, ['PRODUCTION_OVER_CAPACITY'])).status, 200);
+  assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsOff, ['PRODUCTION_OVER_CAPACITY']);
+  // Seen belongs to the person who marked it
+  assert.strictEqual((await both.call('POST', '/api/me/alerts-seen', { id: '<script>', seen: true })).status, 400);
+  const seen = await both.call('POST', '/api/me/alerts-seen', { id: 'LORRY_LATE:L-1', seen: true });
+  assert.deepStrictEqual(seen.data.alertsSeen, ['LORRY_LATE:L-1']);
+  assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsSeen, ['LORRY_LATE:L-1']);
+  assert.deepStrictEqual((await head.call('GET', '/api/me')).data.user.alertsSeen, []);
+  assert.deepStrictEqual((await both.call('POST', '/api/me/alerts-seen', { id: 'LORRY_LATE:L-1', seen: false })).data.alertsSeen, []);
+  // Other people's seen lists are not handed out
+  const list = await head.call('GET', '/api/department/users');
+  assert.ok(!JSON.stringify(list.data).includes('alertsSeen'));
+  for (const c of [head, both, other]) await admin.call('DELETE', `/api/users/${c.id}`);
+});
+
 test('a password reset signs the person out and forces a new password', async () => {
   const u = await signedInUser('reset@example.com', ['BD']);
   await admin.call('PATCH', `/api/users/${u.id}`, { password: TEMP });

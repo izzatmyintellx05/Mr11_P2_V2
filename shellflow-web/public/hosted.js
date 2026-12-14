@@ -526,10 +526,44 @@
           <td class="sf-dt-txt">${esc(u.roles.filter(r => r !== 'ADMIN').map(deptName).join(', ') || '—')}</td>
           <td class="sf-dt-txt">${u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose')}</td></tr>`).join('');
       return `<div class="space-y-2"><h3 class="text-sm font-bold text-slate-900">${esc(deptName(d.code))}</h3>
-        <div class="sf-dt-wrap"><table class="sf-dt sf-dt-people"><thead><tr><th class="sf-dt-stick">Person</th><th>Role</th><th>Position</th><th>All their departments</th><th>State</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+        <div class="sf-dt-wrap"><table class="sf-dt sf-dt-people"><thead><tr><th class="sf-dt-stick">Person</th><th>Role</th><th>Position</th><th>All their departments</th><th>State</th></tr></thead><tbody>${rows}</tbody></table></div>
+        <h4 class="text-xs font-bold text-slate-700 pt-2">Who gets ${esc(deptName(d.code))}'s alerts</h4>${alertsTable(d.code, d.users)}</div>`;
     });
     root.innerHTML = `<p class="text-xs text-slate-600 mb-3">You head ${esc(headsOf().map(deptName).join(' and '))}. These are the people in ${headsOf().length > 1 ? 'those departments' : 'that department'}. An administrator adds people and decides who is in which department.</p><div class="space-y-5">${blocks.join('')}</div>`;
   }
+  // Who gets which alerts: the kinds of alert a department gets down the side, its people across.
+  // Everyone in a department gets its alerts until a head (or a full admin) switches one off for them.
+  function alertsTable(code, people) {
+    const rules = Object.keys(ALERT_RULES).filter(r => alertRuleDepts(r).includes(code));
+    if (!people.length) return '<p class="text-[11px] text-slate-500">Nobody is in this department yet.</p>';
+    const head = `<tr><th class="sf-dt-stick">Alert</th>${people.map(u => `<th class="sf-dt-check" title="${esc(u.email)}">${esc(u.name)}</th>`).join('')}</tr>`;
+    const rows = rules.map(r => `<tr class="sf-dt-row"><td class="sf-dt-stick sf-dt-txt">${esc(ALERT_RULES[r].name)}<div class="text-[11px] text-slate-500 font-mono">${esc(r)}</div></td>${people.map(u => {
+      const on = !(u.alertsOff || []).includes(r);
+      return `<td class="sf-dt-check"><input type="checkbox" ${on ? 'checked' : ''} onchange="setPersonAlert('${esc(u.id)}', '${r}', this.checked)" aria-label="${esc(u.name)} gets: ${esc(ALERT_RULES[r].name)}"></td>`;
+    }).join('')}</tr>`).join('');
+    return `<div class="sf-dt-wrap"><table class="sf-dt sf-dt-alerts"><thead>${head}</thead><tbody>${rows}</tbody></table></div>
+      <p class="text-[11px] text-slate-500 mt-1">Ticked: they get it on Alerts, My Work and the bell. ${code === 'CEO' ? 'Management gets the high alerts of every department.' : 'Some alerts also go to other departments; untick one and they stop getting it from any department.'}</p>`;
+  }
+  // The person's record, wherever this page loaded it from
+  const personById = id => (appState.users || []).find(u => u.id === id) || (appState.departments || []).flatMap(d => d.users).find(u => u.id === id);
+  window.setPersonAlert = async (id, rule, on) => {
+    const u = personById(id);
+    if (!u) return;
+    const off = on ? (u.alertsOff || []).filter(r => r !== rule) : [...new Set([...(u.alertsOff || []), rule])];
+    try {
+      await api(`/department/users/${id}/alerts`, { method: 'PUT', body: { off } });
+      logActivity(`${u.email} ${on ? 'gets' : 'no longer gets'} the alert "${ALERT_RULES[rule].name}"`);
+      notify('Saved. It applies the next time they open the page.', 'success');
+    } catch (err) { handleApiError(err); }
+    await reloadUsers();
+    // Your own alerts change at once
+    if (appState.me && id === appState.me.id) { try { appState.me = { ...appState.me, ...(await api('/me')).user }; refreshAll(); } catch {} }
+  };
+  window.saveAlertSeen = (id, seen) => {
+    api('/me/alerts-seen', { method: 'POST', body: { id, seen } })
+      .then(r => { if (appState.me) appState.me.alertsSeen = r.alertsSeen; })
+      .catch(err => handleApiError(err, 'Seen could not be saved. Please try again.'));
+  };
   window.renderAdminUsers = function () {
     const root = $id('admin-users');
     const form = $id('admin-form');
@@ -571,9 +605,18 @@
     const head = `<tr><th class="sf-dt-stick">Person</th><th>Role</th><th class="sf-dt-check">Full admin</th>${DEPARTMENT_KEYS.map(k => `<th title="${esc(deptName(k))}">${esc(SHORT[k] || deptName(k))}</th>`).join('')}<th>State</th><th>Action</th></tr>`;
     root.innerHTML = `<div class="sf-dt-wrap"><table class="sf-dt sf-dt-people"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table></div>`
       + '<p class="text-[11px] text-slate-500 mt-2">Departments: — not in it, Member, or Head. A head sees the people of the departments they head. A full admin opens every page whatever their departments.</p>'
+      + adminAlertsBlock()
       + `<div class="pt-4"><h3 class="text-sm font-bold text-slate-900 mb-2">What Each Department Can Open</h3>${table(['Department', 'Pages'], ACCESS_ROWS)}<p class="text-[11px] text-slate-500 mt-2">Shared pages: MR11 Master Schedule, Readiness Gate, Alerts, Approvals &amp; Log, Reports and Mobile App. The server enforces all of this, and a change applies straight away.</p></div>`
       + `<div class="pt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 mt-4"><span class="text-xs text-slate-500">Sample data can be restored for a demonstration. Users and passwords are not affected.</span><button onclick="resetSharedData()" class="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50">Reset Shared Data to Sample</button></div>`;
   };
+  // Full admins can set who gets which alerts in any department, one department at a time
+  function adminAlertsBlock() {
+    const code = DEPARTMENT_KEYS.includes(appState.alertDeptPick) ? appState.alertDeptPick : DEPARTMENT_KEYS[0];
+    const people = appState.users.filter(u => u.roles.includes(code));
+    return `<div class="pt-4"><div class="flex flex-wrap items-center gap-2 mb-2"><h3 class="text-sm font-bold text-slate-900">Who Gets Which Alerts</h3>
+        <select onchange="appState.alertDeptPick = this.value; renderAdminUsers()" aria-label="Department" class="px-2 py-1 rounded-lg border border-slate-300 text-xs font-semibold">${DEPARTMENT_KEYS.map(k => `<option value="${k}" ${k === code ? 'selected' : ''}>${esc(deptName(k))}</option>`).join('')}</select></div>
+      ${alertsTable(code, people)}<p class="text-[11px] text-slate-500 mt-1">Full admins get every alert. Heads of department can change this for their own departments on My Department.</p></div>`;
+  }
   async function adminCall(path, method, body, message) {
     try {
       await api(path, { method, body });
@@ -675,6 +718,7 @@
   }
   async function startSession(user, signedInNow) {
     appState.me = user;
+    appState.mySeen = (user.alertsSeen || []).slice();
     appState.roles = user.roles;
     appState.role = user.roles.includes('ADMIN') ? 'ADMIN' : user.roles[0];
     appState.currentUserEmail = user.email;

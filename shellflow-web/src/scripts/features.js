@@ -185,14 +185,6 @@
     }
 
     // ---------------- My Work ----------------
-    const DEPT_WORDS = { BD: ['bd'], FINANCE: ['finance'], SHELLPLAN: ['shell plan', 'design'], DESIGN: ['design'], PLANNING: ['planning'], PRODUCTION: ['production'], DISPATCH: ['dispatch', 'logistics', 'site'], ADMIN: ['admin'] };
-    function alertIsMine(a) {
-      const roles = myRoles();
-      if (roles.includes('ADMIN')) return true;
-      if (roles.includes('CEO') && a.severity === 'HIGH') return true;
-      const dept = String(a.dept || '').toLowerCase();
-      return roles.some(r => (DEPT_WORDS[r] || []).some(w => dept.includes(w)));
-    }
     function reminderIsMine(r) { const roles = myRoles(); return roles.includes('ADMIN') || roles.includes(r.dept) || (roles.includes('SHELLPLAN') && r.dept === 'DESIGN'); }
     function myWork(alerts) {
       const roles = myRoles();
@@ -210,7 +202,7 @@
         meta: `${l.source || 'Bank'} · ${fmtDate(l.date) || 'no date'} · match it to a payment line`,
         actions: [['Open Finance', 'switchTab(2)', true]]
       }));
-      const mine = alerts.filter(a => a.decision !== 'RESOLVED' && alertIsMine(a)).sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2 }[b.severity]));
+      const mine = alerts.filter(a => a.decision !== 'RESOLVED' && a.forMe).sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2 }[b.severity]));
       const due = allReminders().filter(r => (r.state === 'OVERDUE' || r.state === 'SOON') && reminderIsMine(r));
       const waiting = admin ? [] : appState.approvals.filter(a => a.status === 'PENDING' && roles.some(r => ROLES[r] === a.by));
       return { decisions, mine, due, waiting };
@@ -361,7 +353,7 @@
       }, `${r.buildingStream} ${r.po}`));
       if (tabAllowed(1)) appState.ncaVersions.forEach(v => add('NCA versions', 'ruler', `NCA v${v.version} · ${fmtNum(v.qty)} m²`, `${v.status === 'REJECTED' ? 'rejected · ' : ''}${fmtDate(v.date)}`, () => switchTab(1), 'nca'));
       appState.lorries.forEach(l => add('Lorries', 'truck', `${l.id} · ${l.ref || ''}`, `${l.status} · ${fmtDate(l.date)} · ${rowLabel(l.row)}`, () => switchTab(tabAllowed(7) ? 7 : 9), `lorry ${l.dest}`));
-      computeAlerts().filter(a => a.decision !== 'RESOLVED').forEach(a => add('Alerts', 'bell-ring', a.message, `${a.severity.toLowerCase()} · for ${a.dept}`, () => switchTab(tabAllowed(a.tab) ? a.tab : 10), `${a.rule} alert`));
+      computeAlerts().filter(a => a.decision !== 'RESOLVED' && a.forMe).forEach(a => add('Alerts', 'bell-ring', a.message, `${a.severity.toLowerCase()} · for ${a.dept}`, () => switchTab(tabAllowed(a.tab) ? a.tab : 10), `${a.rule} alert`));
       appState.approvals.filter(a => a.status === 'PENDING').forEach(a => add('Approvals', 'clipboard-check', `${rowLabel(a.row)}: ${a.type === 'DELETE' ? 'delete row' : MR11_FIELD_LABELS[a.field]}`, `Waiting · ${a.by}`, () => switchTab(11), 'approval pending'));
       return items;
     }
