@@ -685,6 +685,26 @@
     });
   };
 
+  // ----- Alert emails -----
+  // The server emails alerts, but they are worked out here, so the page reports its project's open
+  // (unresolved) alerts: a few seconds after a change, and again every 10 minutes while open
+  let reportTimer = null, lastReport = '', lastReportAt = 0;
+  function scheduleAlertReport() {
+    if (!appState.me || appState.me.mustChangePassword || saveTimer === null) return;
+    clearTimeout(reportTimer);
+    reportTimer = setTimeout(() => {
+      let alerts;
+      try { alerts = computeAlerts().filter(a => a.decision !== 'RESOLVED'); } catch { return; }
+      const list = alerts.map(a => ({ id: a.id, rule: a.rule, severity: a.severity, depts: a.depts.filter(d => d !== 'CEO'), message: a.message }));
+      const sig = PROJECT + JSON.stringify(list);
+      if (sig === lastReport && Date.now() - lastReportAt < 10 * 60000) return;
+      lastReport = sig; lastReportAt = Date.now();
+      api('/alerts/report', { method: 'POST', body: { project: PROJECT, projectName: appState.projectName || PROJECT, alerts: list } })
+        .catch(() => { lastReport = ''; });
+    }, 4000);
+  }
+  setInterval(() => { if (!document.hidden) scheduleAlertReport(); }, 10 * 60000);
+
   // ----- Start-up -----
   let baseRefreshAll = null;
   async function loadSharedData() {
@@ -707,6 +727,7 @@
     if (appState.roles.includes('ADMIN') || headsOf().length) await reloadUsers();
     baseRefreshAll();
     saveTimer = 0;
+    scheduleAlertReport();
     // The first admin sign-in stores the starting data, so the server can tell a new entry from an old one
     if (appState.roles.includes('ADMIN')) {
       const missing = Object.keys(sentSnapshot).filter(name => !state.sections[name]);
@@ -739,7 +760,7 @@
 
   window.addEventListener('DOMContentLoaded', async () => {
     baseRefreshAll = window.refreshAll;
-    window.refreshAll = function () { baseRefreshAll(); scheduleSave(); };
+    window.refreshAll = function () { baseRefreshAll(); scheduleSave(); scheduleAlertReport(); };
     // New ids start from the clock, so two people cannot create the same one
     appState.nextId = Math.floor(Date.now() / 1000);
     appState.roles = [];

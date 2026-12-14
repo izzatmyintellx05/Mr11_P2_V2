@@ -30,6 +30,10 @@ class Client {
   }
 }
 const admin = new Client();
+// Records emails instead of sending them; mode 'off' acts like a preview or a site with no SMTP
+const CRON_SECRET = crypto.randomBytes(24).toString('hex');
+const sentMail = [];
+const fakeMailer = { mode: 'on', why: '', allowOnly: [], async send(m) { if (this.mode === 'off') return 'off'; if (this.allowOnly.length && !this.allowOnly.includes(m.to)) return 'skipped'; sentMail.push(m); return 'sent'; } };
 
 async function signedInUser(email, roles) {
   const created = await admin.call('POST', '/api/users', { name: `Test ${email}`, email, password: TEMP, roles });
@@ -46,9 +50,9 @@ before(async () => {
   store = process.env.TEST_DATABASE_URL ? new PgStore(process.env.TEST_DATABASE_URL) : new FileStore(dir);
   if (process.env.TEST_DATABASE_URL) {
     await store.init();
-    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files');
+    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail');
   }
-  const app = createApp({ store, loginLimit: 1000, env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD } });
+  const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
   await app.locals.ready();
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -206,6 +210,71 @@ test('alerts: heads switch them per person for their own departments only, and s
   const list = await head.call('GET', '/api/department/users');
   assert.ok(!JSON.stringify(list.data).includes('alertsSeen'));
   for (const c of [head, both, other]) await admin.call('DELETE', `/api/users/${c.id}`);
+});
+
+test('alert emails: a new high alert goes once to the people it is for; the rest wait for the daily summary', async () => {
+  const disp = await signedInUser('mail.disp@example.com', ['DISPATCH']);
+  const fin = await signedInUser('mail.fin@example.com', ['FINANCE']);
+  const ceo = await signedInUser('mail.ceo@example.com', ['CEO']);
+  const quiet = await signedInUser('mail.quiet@example.com', ['DISPATCH']);
+  await admin.call('PUT', `/api/department/users/${quiet.id}/alerts`, { off: ['LORRY_GATE'] });
+  const report = (who, alerts, project = 'MAILTEST') => who.call('POST', '/api/alerts/report', { project, projectName: 'Mail Test Tower', alerts });
+  const gate = { id: 'LORRY_GATE:L-9', rule: 'LORRY_GATE', severity: 'HIGH', message: 'L-9 is booked on a row that is no longer green' };
+  const late = { id: 'LORRY_LATE:L-8', rule: 'LORRY_LATE', severity: 'MEDIUM', message: 'L-8 was due and has not left' };
+  // Only this test's people (earlier tests leave a few accounts behind)
+  const to = () => sentMail.map(m => m.to).filter(e => e.startsWith('mail.') || e === 'owner@example.com').sort();
+  // Refused: unknown kinds, ids that do not match their kind, a bad project, signed-out callers
+  assert.strictEqual((await report(fin, [{ ...gate, rule: 'NOT_A_RULE' }])).status, 400);
+  assert.strictEqual((await report(fin, [{ ...gate, id: 'PAYMENT_OVERDUE:x' }])).status, 400);
+  assert.strictEqual((await report(fin, [gate], '../x')).status, 400);
+  assert.strictEqual((await new Client().call('POST', '/api/alerts/report', { project: 'MAILTEST', alerts: [gate] })).status, 401);
+  // Off (a preview): nothing is sent or stored, so the live site still sends it later
+  fakeMailer.mode = 'off';
+  await report(fin, [gate, late]);
+  fakeMailer.mode = 'on';
+  assert.strictEqual(sentMail.length, 0);
+  // Reported by anyone's page: Dispatch, Management and the admin get the high one, the medium one waits
+  const first = await report(fin, [gate, late]);
+  assert.strictEqual(first.status, 200);
+  assert.deepStrictEqual(to(), ['mail.ceo@example.com', 'mail.disp@example.com', 'owner@example.com']);
+  assert.match(sentMail[0].subject, /High alert: .*Mail Test Tower/);
+  assert.ok(sentMail.every(m => m.html.includes('L-9 is booked')));
+  // Reported again: nobody is emailed twice
+  sentMail.length = 0;
+  await report(disp, [gate, late]);
+  assert.strictEqual(sentMail.length, 0);
+  // A page cannot raise a kind to high, or send a message as HTML
+  await report(fin, [gate, late, { id: 'PAYMENT_HOLD:x', rule: 'PAYMENT_HOLD', severity: 'HIGH', message: '<b>pay</b>' }]);
+  assert.strictEqual(sentMail.length, 0);
+  // The daily summary: only with the cron secret; each person's open alerts, minus what they marked seen
+  assert.strictEqual((await new Client().call('GET', '/api/cron/digest')).status, 401);
+  assert.strictEqual((await new Client().call('GET', '/api/cron/digest', undefined, { Authorization: 'Bearer wrong' })).status, 401);
+  await disp.call('POST', '/api/me/alerts-seen', { id: 'LORRY_LATE:L-8', seen: true });
+  const cron = () => new Client().call('GET', '/api/cron/digest', undefined, { Authorization: `Bearer ${CRON_SECRET}` });
+  assert.strictEqual((await cron()).status, 200);
+  const byTo = e => sentMail.find(m => m.to === e);
+  assert.ok(byTo('mail.disp@example.com').text.includes('L-9') && !byTo('mail.disp@example.com').text.includes('L-8'));
+  assert.ok(byTo('mail.quiet@example.com').text.includes('L-8') && !byTo('mail.quiet@example.com').text.includes('L-9'));
+  assert.ok(byTo('mail.fin@example.com').html.includes('&lt;b&gt;pay&lt;/b&gt;'));
+  assert.ok(!byTo('mail.ceo@example.com').text.includes('L-8'));
+  // Once a day only
+  const count = sentMail.length;
+  await cron();
+  assert.strictEqual(sentMail.length, count);
+  // A resolved alert drops off the open list
+  sentMail.length = 0;
+  await report(fin, []);
+  assert.ok(!(await store.listOpenAlerts()).some(a => a.project === 'MAILTEST'));
+  // The allow-list: people not on it are skipped and recorded, so removing the list sends no backlog
+  fakeMailer.allowOnly = ['mail.disp@example.com'];
+  await report(fin, [{ ...gate, id: 'LORRY_GATE:L-10' }]);
+  assert.deepStrictEqual(to(), ['mail.disp@example.com']);
+  fakeMailer.allowOnly = [];
+  await report(fin, [{ ...gate, id: 'LORRY_GATE:L-10' }]);
+  assert.deepStrictEqual(to(), ['mail.disp@example.com']);
+  await report(fin, []);
+  sentMail.length = 0;
+  for (const c of [disp, fin, ceo, quiet]) await admin.call('DELETE', `/api/users/${c.id}`);
 });
 
 test('a password reset signs the person out and forces a new password', async () => {

@@ -4,6 +4,7 @@
   "outputDirectory": "public",
   "regions": ["sin1"],
   "functions": { "api/index.js": { "maxDuration": 20 } },
+  "crons": [{ "path": "/api/cron/digest", "schedule": "0 0 * * *" }],
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
     { "source": "/config.js", "destination": "/api/index" },

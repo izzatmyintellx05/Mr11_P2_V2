@@ -9,6 +9,8 @@ const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const { createStore } = require('./store');
 const { ALERT_RULES, alertRuleDepts } = require('./alert-rules');
+const { createMailer } = require('./mailer');
+const { handleReport, sendDigest } = require('./alert-mail');
 const { MERGED_LISTS, ATTACH_DEPTS, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
 // Documents a department may attach: PDF, pictures, Office files, CSV and drawings, up to 3 MB each
 const FILE_TYPES = {
@@ -393,6 +395,30 @@ function createApp(options = {}) {
       if (!changed.every(mayChange)) return res.status(403).json({ error: 'You can only change the alerts of the departments you head.', code: 'ACCESS_DENIED' });
       const fresh = await store.updateUser(target.id, { alertsOff: off });
       return res.json({ user: publicUser(fresh) });
+    } catch (err) { return next(err); }
+  });
+
+  // ----- Alert emails (server/alert-mail.js) -----
+  const mailer = options.mailer || createMailer(env);
+  const siteUrl = req => env.SITE_URL || `${production || onVercel ? 'https' : req.protocol}://${req.get('x-forwarded-host') || req.get('host')}`;
+  const reportLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: options.reportLimit || 120, standardHeaders: true, legacyHeaders: false, message: { error: 'Too many alert reports. Please wait a little.' } });
+  // Each page reports its project's open alerts; new high alerts are emailed straight away
+  api.post('/alerts/report', reportLimiter, signedIn, async (req, res, next) => {
+    try {
+      const result = await handleReport({ store, mailer, body: req.body, reporter: req.user.name, site: siteUrl(req) });
+      if (result.error) return res.status(400).json({ error: result.error });
+      return res.json(result);
+    } catch (err) { return next(err); }
+  });
+  // The daily summary. Vercel Cron calls this with "Authorization: Bearer <CRON_SECRET>" (see vercel.json)
+  api.get('/cron/digest', async (req, res, next) => {
+    try {
+      const expected = Buffer.from(`Bearer ${env.CRON_SECRET || ''}`);
+      const given = Buffer.from(String(req.get('authorization') || ''));
+      if (!env.CRON_SECRET || given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) return res.status(401).json({ error: 'Not allowed.' });
+      // The day in Malaysia (UTC+8)
+      const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+      return res.json(await sendDigest({ store, mailer, site: siteUrl(req), today }));
     } catch (err) { return next(err); }
   });
 

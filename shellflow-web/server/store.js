@@ -77,6 +77,44 @@ class FileStore {
   putFile(file) { return this.locked(() => { (this.data.files = this.data.files || {})[file.id] = { ...file }; this.flush(); }); }
   async getFile(id) { const f = (this.data.files || {})[id]; return f ? { ...f } : null; }
   deleteFile(id) { return this.locked(() => { if (this.data.files) delete this.data.files[id]; this.flush(); }); }
+  // Open alerts, as last reported by a page of that project. Returns the ones that were not open before.
+  setOpenAlerts(project, alerts) {
+    return this.locked(() => {
+      const all = this.data.alerts = this.data.alerts || {};
+      const keep = new Set(alerts.map(a => a.key));
+      Object.keys(all).forEach(k => { if (all[k].project === project && !keep.has(k)) delete all[k]; });
+      const opened = [];
+      alerts.forEach(a => {
+        if (all[a.key]) Object.assign(all[a.key], { severity: a.severity, depts: a.depts, message: a.message, projectName: a.projectName });
+        else { all[a.key] = { ...a, openedAt: Date.now() }; opened.push({ ...all[a.key] }); }
+      });
+      this.flush();
+      return opened;
+    });
+  }
+  async listOpenAlerts() { return Object.values(this.data.alerts || {}).map(a => ({ ...a })); }
+  // Who has been emailed about what: true only for the first claim, so nobody gets the same email twice
+  claimMail(key, userId) {
+    return this.locked(() => {
+      const mail = this.data.alertMail = this.data.alertMail || {};
+      const k = `${key}\u0000${userId}`;
+      if (mail[k]) return false;
+      mail[k] = Date.now();
+      this.flush();
+      return true;
+    });
+  }
+  // Which of these alerts were already emailed to whom, as a set of key + NUL + user id
+  async mailedFor(keys) { const mail = this.data.alertMail || {}; return new Set(Object.keys(mail).filter(k => keys.includes(k.split('\u0000')[0]))); }
+  releaseMail(key, userId) { return this.locked(() => { if (this.data.alertMail) delete this.data.alertMail[`${key}\u0000${userId}`]; this.flush(); }); }
+  pruneMail(days) {
+    return this.locked(() => {
+      const cut = Date.now() - days * 86400000;
+      const mail = this.data.alertMail || {};
+      Object.keys(mail).forEach(k => { if (mail[k] < cut) delete mail[k]; });
+      this.flush();
+    });
+  }
 }
 
 class PgStore {
@@ -122,6 +160,19 @@ class PgStore {
         data jsonb NOT NULL,
         version integer NOT NULL,
         updated_at timestamptz NOT NULL DEFAULT now()
+      );
+      -- Added 14 Dec 2026 for alert emails: the open alerts pages last reported, and who was emailed about what
+      CREATE TABLE IF NOT EXISTS sf_alerts (
+        key text PRIMARY KEY,
+        project text NOT NULL,
+        data jsonb NOT NULL,
+        opened_at timestamptz NOT NULL DEFAULT now()
+      );
+      CREATE TABLE IF NOT EXISTS sf_alert_mail (
+        key text NOT NULL,
+        user_id text NOT NULL,
+        sent_at timestamptz NOT NULL DEFAULT now(),
+        PRIMARY KEY (key, user_id)
       );
       CREATE TABLE IF NOT EXISTS sf_files (
         id text PRIMARY KEY,
@@ -210,6 +261,44 @@ class PgStore {
     }
   }
   async clearSections() { await this.pool.query('DELETE FROM sf_sections'); }
+  async setOpenAlerts(project, alerts) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM sf_alerts WHERE project = $1 AND NOT (key = ANY($2::text[]))', [project, alerts.map(a => a.key)]);
+      const opened = [];
+      for (const a of alerts) {
+        // xmax = 0 only for a row this statement inserted, so it tells new alerts from ones already open
+        const { rows } = await client.query(
+          `INSERT INTO sf_alerts (key, project, data) VALUES ($1, $2, $3)
+           ON CONFLICT (key) DO UPDATE SET data = sf_alerts.data || EXCLUDED.data - 'by'
+           RETURNING data, (xmax = 0) AS inserted, extract(epoch from opened_at) * 1000 AS opened`,
+          [a.key, project, JSON.stringify(a)]);
+        if (rows[0].inserted) opened.push({ ...rows[0].data, openedAt: Number(rows[0].opened) });
+      }
+      await client.query('COMMIT');
+      return opened;
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+  async listOpenAlerts() {
+    const { rows } = await this.pool.query('SELECT data, extract(epoch from opened_at) * 1000 AS opened FROM sf_alerts');
+    return rows.map(r => ({ ...r.data, openedAt: Number(r.opened) }));
+  }
+  async claimMail(key, userId) {
+    const { rowCount } = await this.pool.query('INSERT INTO sf_alert_mail (key, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [key, userId]);
+    return rowCount === 1;
+  }
+  async mailedFor(keys) {
+    const { rows } = await this.pool.query('SELECT key, user_id FROM sf_alert_mail WHERE key = ANY($1::text[])', [keys]);
+    return new Set(rows.map(r => `${r.key}\u0000${r.user_id}`));
+  }
+  async releaseMail(key, userId) { await this.pool.query('DELETE FROM sf_alert_mail WHERE key = $1 AND user_id = $2', [key, userId]); }
+  async pruneMail(days) { await this.pool.query("DELETE FROM sf_alert_mail WHERE sent_at < now() - make_interval(days => $1)", [days]); }
   close() { return this.pool.end(); }
 }
 
