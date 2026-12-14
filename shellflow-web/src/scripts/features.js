@@ -4,6 +4,7 @@
     // command search (Ctrl K) and A4 printing. Reads the same appState as the
     // rest of the page; nothing here stores data of its own.
     // =========================================================================
+    const onlyDeptAdmin = () => !!(appState.me && appState.me.deptAdmin && appState.me.department && !(appState.roles || []).includes('ADMIN'));
     const PAGES = {
       1: { step: 1, name: 'Business Development', purpose: 'Project entry, NCA versions and pricing', icon: 'briefcase' },
       2: { step: 2, name: 'Finance', purpose: 'Payment lines and bank-line matching', icon: 'landmark' },
@@ -24,7 +25,12 @@
       13: { name: 'Mobile App', purpose: 'The phone version of this site: key in and approve', icon: 'smartphone' },
       14: { name: 'Rules', purpose: 'Capacities, tolerances, clocks and gate checks (administrators)', icon: 'sliders-horizontal' },
       15: { name: 'CEO Executive Hub', purpose: 'Progress, cash and risk across every project', icon: 'line-chart' },
-      16: { name: 'Admin Permissions', purpose: 'Who can sign in and what each person can open', icon: 'users' },
+      // A department admin who is not an administrator sees this page as their department (hosted.js)
+      16: {
+        get name() { return onlyDeptAdmin() ? 'My Department' : 'Admin Permissions'; },
+        get purpose() { return onlyDeptAdmin() ? 'The people in the department you look after' : 'Who can sign in and what each person can open'; },
+        icon: 'users'
+      },
       17: { name: 'Department Workbooks', purpose: "Each department's Excel workbook, read and written here", icon: 'table' }
     };
     const STEP_TABS = [1, 2, 3, 4, 6, 7, 8, 9];

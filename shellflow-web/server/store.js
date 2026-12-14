@@ -4,7 +4,8 @@ const path = require('path');
 
 const userColumns = {
   name: 'name', email: 'email', passwordHash: 'password_hash', roles: 'roles', mustChangePassword: 'must_change_password',
-  active: 'active', isProtected: 'is_protected', sessionVersion: 'session_version', failedLogins: 'failed_logins', lockedUntil: 'locked_until'
+  active: 'active', isProtected: 'is_protected', sessionVersion: 'session_version', failedLogins: 'failed_logins', lockedUntil: 'locked_until',
+  department: 'department', deptAdmin: 'dept_admin'
 };
 
 class FileStore {
@@ -107,6 +108,9 @@ class PgStore {
         locked_until bigint NOT NULL DEFAULT 0,
         created_at timestamptz NOT NULL DEFAULT now()
       );
+      -- Added 14 Dec 2026: the department a person belongs to, and whether they are its department admin
+      ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS department text NOT NULL DEFAULT '';
+      ALTER TABLE sf_users ADD COLUMN IF NOT EXISTS dept_admin boolean NOT NULL DEFAULT false;
       CREATE TABLE IF NOT EXISTS sf_sections (
         name text PRIMARY KEY,
         data jsonb NOT NULL,
@@ -137,7 +141,8 @@ class PgStore {
   row(r) {
     return r && {
       id: r.id, name: r.name, email: r.email, passwordHash: r.password_hash, roles: r.roles, mustChangePassword: r.must_change_password,
-      active: r.active, isProtected: r.is_protected, sessionVersion: r.session_version, failedLogins: r.failed_logins, lockedUntil: Number(r.locked_until)
+      active: r.active, isProtected: r.is_protected, sessionVersion: r.session_version, failedLogins: r.failed_logins, lockedUntil: Number(r.locked_until),
+      department: r.department || '', deptAdmin: !!r.dept_admin
     };
   }
   async listUsers() { return (await this.pool.query('SELECT * FROM sf_users ORDER BY created_at, email')).rows.map(r => this.row(r)); }
@@ -147,9 +152,9 @@ class PgStore {
   async createUser(u) {
     try {
       const { rows } = await this.pool.query(
-        `INSERT INTO sf_users (id, name, email, password_hash, roles, must_change_password, active, is_protected, session_version, failed_logins, locked_until)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *`,
-        [u.id, u.name, u.email, u.passwordHash, JSON.stringify(u.roles), u.mustChangePassword, u.active, u.isProtected, u.sessionVersion, u.failedLogins, u.lockedUntil]
+        `INSERT INTO sf_users (id, name, email, password_hash, roles, must_change_password, active, is_protected, session_version, failed_logins, locked_until, department, dept_admin)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+        [u.id, u.name, u.email, u.passwordHash, JSON.stringify(u.roles), u.mustChangePassword, u.active, u.isProtected, u.sessionVersion, u.failedLogins, u.lockedUntil, u.department || '', !!u.deptAdmin]
       );
       return this.row(rows[0]);
     } catch (err) {
