@@ -517,15 +517,16 @@
   }
   // My Department: one list for each department the person heads
   function renderMyDepartments(root) {
+    // The same sheet layout as Admin Permissions; Position says whether each person heads it or is a member
     const blocks = (appState.departments || []).map(d => {
-      const rows = d.users.map(u => [
-        `<strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div>`,
-        esc(u.title || '—'),
-        esc(u.roles.filter(r => r !== 'ADMIN').map(deptName).join(', ') || '—'),
-        (u.headOf || []).includes(d.code) ? pill('Head', 'emerald') : '',
-        u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose')
-      ]);
-      return `<div class="space-y-2"><h3 class="text-sm font-bold text-slate-900">${esc(deptName(d.code))}</h3>${table(['Person', 'Role', 'Departments', '', 'State'], rows)}</div>`;
+      const rows = d.users.map(u => `<tr class="sf-dt-row">
+          <td class="sf-dt-stick sf-dt-txt"><strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div></td>
+          <td class="sf-dt-txt">${esc(u.title || '—')}</td>
+          <td class="sf-dt-txt">${(u.headOf || []).includes(d.code) ? pill('Head', 'emerald') : pill('Member', 'slate')}</td>
+          <td class="sf-dt-txt">${esc(u.roles.filter(r => r !== 'ADMIN').map(deptName).join(', ') || '—')}</td>
+          <td class="sf-dt-txt">${u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose')}</td></tr>`).join('');
+      return `<div class="space-y-2"><h3 class="text-sm font-bold text-slate-900">${esc(deptName(d.code))}</h3>
+        <div class="sf-dt-wrap"><table class="sf-dt sf-dt-people"><thead><tr><th class="sf-dt-stick">Person</th><th>Role</th><th>Position</th><th>All their departments</th><th>State</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
     });
     root.innerHTML = `<p class="text-xs text-slate-600 mb-3">You head ${esc(headsOf().map(deptName).join(' and '))}. These are the people in ${headsOf().length > 1 ? 'those departments' : 'that department'}. An administrator adds people and decides who is in which department.</p><div class="space-y-5">${blocks.join('')}</div>`;
   }
