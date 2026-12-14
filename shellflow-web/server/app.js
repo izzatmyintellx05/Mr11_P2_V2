@@ -18,10 +18,13 @@ const FILE_TYPES = {
 };
 const FILE_MAX = 3 * 1024 * 1024;
 
+// What a person may open and change. On screen these are "departments" (CEO shows as Management) and
+// ADMIN is "Full admin"; the code keeps the name roles. A person's "role" on screen is their title:
+// free text that gives no access.
 const ROLES = ['ADMIN', 'CEO', 'BD', 'FINANCE', 'SHELLPLAN', 'DESIGN', 'PLANNING', 'PRODUCTION', 'DISPATCH', 'SITE'];
-// The departments a person can belong to. A department admin (head of department) looks after the
-// people in their own department; only administrators decide who is in which department.
-const DEPARTMENTS = ['BD', 'FINANCE', 'SHELLPLAN', 'DESIGN', 'PLANNING', 'PRODUCTION', 'DISPATCH', 'SITE'];
+// Every role except ADMIN is a department, and a department can have any number of heads. A head
+// sees the people in the departments they head; only administrators manage accounts.
+const DEPARTMENTS = ROLES.filter(r => r !== 'ADMIN');
 const COOKIE = 'sf_session';
 const SESSION_HOURS = 12;
 const MAX_FAILED_LOGINS = 10;
@@ -31,12 +34,14 @@ const BCRYPT_COST = 12;
 // Compared when an email is unknown, so a wrong email takes as long as a wrong password
 const DUMMY_HASH = bcrypt.hashSync(crypto.randomBytes(16).toString('hex'), BCRYPT_COST);
 
-const publicUser = u => ({ id: u.id, name: u.name, email: u.email, roles: u.roles, active: u.active, isProtected: u.isProtected, mustChangePassword: u.mustChangePassword, department: u.department || '', deptAdmin: !!u.deptAdmin });
+const publicUser = u => ({ id: u.id, name: u.name, email: u.email, roles: u.roles, active: u.active, isProtected: u.isProtected, mustChangePassword: u.mustChangePassword, title: u.title || '', headOf: u.headOf || [] });
 const cleanEmail = v => String(v || '').trim().toLowerCase();
 const validEmail = v => /^[^@\s'"<>]+@[^@\s'"<>]+\.[^@\s'"<>]+$/.test(v) && v.length <= 200;
 const validRoles = r => Array.isArray(r) && r.length > 0 && r.length <= ROLES.length && r.every(x => ROLES.includes(x));
 const validName = v => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= 120;
-const validDepartment = v => v === '' || DEPARTMENTS.includes(v);
+const validTitle = v => typeof v === 'string' && v.trim().length <= 80 && !/[<>]/.test(v);
+// The departments someone heads: departments they are in, each once
+const validHeadOf = (h, roles) => Array.isArray(h) && h.every(d => DEPARTMENTS.includes(d) && roles.includes(d)) && new Set(h).size === h.length;
 
 function createApp(options = {}) {
   const env = options.env || process.env;
@@ -93,7 +98,7 @@ function createApp(options = {}) {
           id: crypto.randomUUID(), name: 'Main Administrator', email, passwordHash: await bcrypt.hash(password, BCRYPT_COST), roles: ['ADMIN'],
           // The live-demo administrator's password is random and unknown, so it cannot be asked to change it
           mustChangePassword: !(demoAdmin && !env.ADMIN_PASSWORD), active: true, isProtected: true, sessionVersion: 1, failedLogins: 0, lockedUntil: 0,
-          department: '', deptAdmin: false
+          title: '', headOf: []
         }).catch(err => { if (err.code !== 'DUPLICATE') throw err; });
       })().catch(err => { readyPromise = null; throw err; });
     }
@@ -174,9 +179,9 @@ function createApp(options = {}) {
     if (!req.user.roles.includes('ADMIN')) return res.status(403).json({ error: 'Only an administrator can do this.', code: 'ACCESS_DENIED' });
     return next();
   };
-  // A department admin: flagged by an administrator, and only while they belong to a department
-  const requireDeptAdmin = (req, res, next) => {
-    if (!req.user.deptAdmin || !req.user.department) return res.status(403).json({ error: 'Only a department admin can do this.', code: 'ACCESS_DENIED' });
+  // A head of department: an administrator made them head of at least one department
+  const requireHead = (req, res, next) => {
+    if (!(req.user.headOf || []).length) return res.status(403).json({ error: 'Only a head of department can do this.', code: 'ACCESS_DENIED' });
     return next();
   };
   const signedIn = [authenticate, requirePasswordChanged];
@@ -225,8 +230,7 @@ function createApp(options = {}) {
           const name = `${role.charAt(0)}${role.slice(1).toLowerCase()} demo`.replace('Bd demo', 'BD demo').replace('Ceo demo', 'CEO demo').replace('Shellplan demo', 'Shell Plan demo');
           account = await store.createUser({
             id: crypto.randomUUID(), name, email, passwordHash: await bcrypt.hash(crypto.randomBytes(32).toString('hex'), BCRYPT_COST), roles: [role],
-            mustChangePassword: false, active: true, isProtected: false, sessionVersion: 1, failedLogins: 0, lockedUntil: 0,
-            department: DEPARTMENTS.includes(role) ? role : '', deptAdmin: false
+            mustChangePassword: false, active: true, isProtected: false, sessionVersion: 1, failedLogins: 0, lockedUntil: 0, title: '', headOf: []
           }).catch(async err => { if (err.code === 'DUPLICATE') return store.getUserByEmail(email); throw err; });
         }
         if (!account.active) return res.status(403).json({ error: 'An administrator has switched this demo account off.' });
@@ -270,19 +274,18 @@ function createApp(options = {}) {
   api.post('/users', adminOnly, async (req, res, next) => {
     try {
       const { name, password, roles } = req.body;
-      const department = req.body.department === undefined ? '' : req.body.department;
-      const deptAdmin = req.body.deptAdmin === undefined ? false : req.body.deptAdmin;
+      const title = req.body.title === undefined ? '' : req.body.title;
+      const headOf = req.body.headOf === undefined ? [] : req.body.headOf;
       const email = cleanEmail(req.body.email);
       if (!validName(name)) return res.status(400).json({ error: "Enter the person's full name." });
       if (!validEmail(email)) return res.status(400).json({ error: 'Enter a valid corporate email address.' });
       if (typeof password !== 'string' || password.length < MIN_PASSWORD || password.length > 200) return res.status(400).json({ error: `The temporary password needs at least ${MIN_PASSWORD} characters.` });
-      if (!validRoles(roles)) return res.status(400).json({ error: 'Choose at least one valid role.' });
-      if (!validDepartment(department)) return res.status(400).json({ error: 'Choose a valid department.' });
-      if (typeof deptAdmin !== 'boolean') return res.status(400).json({ error: 'Department admin must be true or false.' });
-      if (deptAdmin && !department) return res.status(400).json({ error: 'A department admin needs a department.' });
+      if (!validRoles(roles)) return res.status(400).json({ error: 'Choose at least one department, or full admin.' });
+      if (!validTitle(title)) return res.status(400).json({ error: 'The role can be up to 80 characters.' });
+      if (!validHeadOf(headOf, roles)) return res.status(400).json({ error: 'A person can only head departments they are in.' });
       const user = await store.createUser({
         id: crypto.randomUUID(), name: name.trim(), email, passwordHash: await bcrypt.hash(password, BCRYPT_COST), roles,
-        mustChangePassword: true, active: true, isProtected: false, sessionVersion: 1, failedLogins: 0, lockedUntil: 0, department, deptAdmin
+        mustChangePassword: true, active: true, isProtected: false, sessionVersion: 1, failedLogins: 0, lockedUntil: 0, title: title.trim(), headOf
       });
       return res.status(201).json({ user: publicUser(user) });
     } catch (err) {
@@ -296,13 +299,13 @@ function createApp(options = {}) {
       const target = await store.getUserById(req.params.id);
       if (!target) return res.status(404).json({ error: 'That user no longer exists.' });
       const patch = {};
-      const { name, roles, active, password, department, deptAdmin } = req.body;
+      const { name, roles, active, password, title, headOf } = req.body;
       if (name !== undefined) {
         if (!validName(name)) return res.status(400).json({ error: "Enter the person's full name." });
         patch.name = name.trim();
       }
       if (roles !== undefined) {
-        if (!validRoles(roles)) return res.status(400).json({ error: 'Choose at least one valid role.' });
+        if (!validRoles(roles)) return res.status(400).json({ error: 'A person needs at least one department, or full admin.' });
         if (target.isProtected && !roles.includes('ADMIN')) return res.status(400).json({ error: 'The main administrator must keep the administrator role.' });
         if (target.id === req.user.id && !roles.includes('ADMIN')) return res.status(400).json({ error: 'You cannot remove your own administrator role.' });
         patch.roles = roles;
@@ -313,17 +316,16 @@ function createApp(options = {}) {
         if (target.id === req.user.id && !active) return res.status(400).json({ error: 'You cannot suspend your own account.' });
         patch.active = active;
       }
-      if (department !== undefined) {
-        if (!validDepartment(department)) return res.status(400).json({ error: 'Choose a valid department.' });
-        patch.department = department;
+      if (title !== undefined) {
+        if (!validTitle(title)) return res.status(400).json({ error: 'The role can be up to 80 characters.' });
+        patch.title = title.trim();
       }
-      if (deptAdmin !== undefined) {
-        if (typeof deptAdmin !== 'boolean') return res.status(400).json({ error: 'Department admin must be true or false.' });
-        patch.deptAdmin = deptAdmin;
-      }
-      // Leaving a department also ends being its department admin
-      if (patch.department === '') patch.deptAdmin = false;
-      else if (patch.deptAdmin && !(patch.department ?? target.department)) return res.status(400).json({ error: 'A department admin needs a department.' });
+      // Heads only of departments the person is in: leaving a department also ends heading it
+      const nextRoles = patch.roles || target.roles;
+      if (headOf !== undefined) {
+        if (!validHeadOf(headOf, nextRoles)) return res.status(400).json({ error: 'A person can only head departments they are in.' });
+        patch.headOf = headOf;
+      } else if (patch.roles) patch.headOf = (target.headOf || []).filter(d => nextRoles.includes(d));
       if (password !== undefined) {
         if (typeof password !== 'string' || password.length < MIN_PASSWORD || password.length > 200) return res.status(400).json({ error: `The temporary password needs at least ${MIN_PASSWORD} characters.` });
         patch.passwordHash = await bcrypt.hash(password, BCRYPT_COST);
@@ -347,11 +349,12 @@ function createApp(options = {}) {
     } catch (err) { return next(err); }
   });
 
-  // ----- Department admins: the people in their own department -----
-  api.get('/department/users', [...signedIn, requireDeptAdmin], async (req, res, next) => {
+  // ----- Heads of department: the people in the departments they head -----
+  api.get('/department/users', [...signedIn, requireHead], async (req, res, next) => {
     try {
-      const people = (await store.listUsers()).filter(u => u.department === req.user.department);
-      res.json({ department: req.user.department, users: people.map(publicUser) });
+      const everyone = await store.listUsers();
+      const departments = req.user.headOf.map(code => ({ code, users: everyone.filter(u => u.roles.includes(code)).map(publicUser) }));
+      res.json({ departments });
     } catch (err) { next(err); }
   });
 

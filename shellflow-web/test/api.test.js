@@ -130,43 +130,48 @@ test('role changes, suspension and deletion apply at once', async () => {
   await store.clearSections();
 });
 
-test('department admins: only administrators set them, and they see only their own department', async () => {
-  // Administrators set the department and the department admin flag; bad values are refused
-  assert.strictEqual((await admin.call('POST', '/api/users', { name: 'Bad', email: 'bad.dept@example.com', password: TEMP, roles: ['DESIGN'], department: 'MARKETING' })).status, 400);
-  assert.strictEqual((await admin.call('POST', '/api/users', { name: 'Bad', email: 'bad.dept@example.com', password: TEMP, roles: ['DESIGN'], deptAdmin: true })).status, 400);
-  assert.strictEqual((await admin.call('POST', '/api/users', { name: 'Bad', email: 'bad.dept@example.com', password: TEMP, roles: ['DESIGN'], department: 'DESIGN', deptAdmin: 'yes' })).status, 400);
-  const head = await signedInUser('head.design@example.com', ['DESIGN']);
-  const member = await signedInUser('member.design@example.com', ['DESIGN']);
-  const other = await signedInUser('member.finance@example.com', ['FINANCE']);
-  // Not a department admin yet
-  assert.strictEqual((await head.call('GET', '/api/department/users')).status, 403);
-  const made = await admin.call('PATCH', `/api/users/${head.id}`, { department: 'DESIGN', deptAdmin: true });
+test('heads of department: several departments each, a free-text role, and only their own departments\' people', async () => {
+  // Administrators set the role (a job title) and who heads which department; bad values are refused
+  assert.strictEqual((await admin.call('POST', '/api/users', { name: 'Bad', email: 'bad.head@example.com', password: TEMP, roles: ['DESIGN'], headOf: ['FINANCE'] })).status, 400);
+  assert.strictEqual((await admin.call('POST', '/api/users', { name: 'Bad', email: 'bad.head@example.com', password: TEMP, roles: ['ADMIN'], headOf: ['ADMIN'] })).status, 400);
+  assert.strictEqual((await admin.call('POST', '/api/users', { name: 'Bad', email: 'bad.head@example.com', password: TEMP, roles: ['DESIGN'], title: 'x'.repeat(81) })).status, 400);
+  const rashid = await signedInUser('rashid.head@example.com', ['PRODUCTION']);
+  const prod = await signedInUser('member.prod@example.com', ['PRODUCTION']);
+  const disp = await signedInUser('member.disp@example.com', ['DISPATCH']);
+  const fin = await signedInUser('member.fin@example.com', ['FINANCE']);
+  // Not a head yet
+  assert.strictEqual((await rashid.call('GET', '/api/department/users')).status, 403);
+  // Heading a department needs being in it
+  assert.strictEqual((await admin.call('PATCH', `/api/users/${rashid.id}`, { headOf: ['DISPATCH'] })).status, 400);
+  assert.strictEqual((await admin.call('PATCH', `/api/users/${rashid.id}`, { headOf: ['PRODUCTION', 'PRODUCTION'] })).status, 400);
+  const made = await admin.call('PATCH', `/api/users/${rashid.id}`, { roles: ['PRODUCTION', 'DISPATCH'], headOf: ['PRODUCTION', 'DISPATCH'], title: '  Head of Stock / Warehouse ' });
   assert.strictEqual(made.status, 200);
-  assert.strictEqual(made.data.user.department, 'DESIGN');
-  assert.strictEqual(made.data.user.deptAdmin, true);
-  await admin.call('PATCH', `/api/users/${member.id}`, { department: 'DESIGN' });
-  await admin.call('PATCH', `/api/users/${other.id}`, { department: 'FINANCE' });
-  assert.strictEqual((await admin.call('PATCH', `/api/users/${member.id}`, { department: 'NOPE' })).status, 400);
-  assert.strictEqual((await admin.call('PATCH', `/api/users/${other.id}`, { deptAdmin: 1 })).status, 400);
-  // The department admin sees only their own department, and nothing from the user list
-  const list = await head.call('GET', '/api/department/users');
+  assert.strictEqual(made.data.user.title, 'Head of Stock / Warehouse');
+  assert.deepStrictEqual(made.data.user.headOf, ['PRODUCTION', 'DISPATCH']);
+  // A department can have more than one head
+  assert.strictEqual((await admin.call('PATCH', `/api/users/${prod.id}`, { headOf: ['PRODUCTION'] })).status, 200);
+  // The head sees the people of each department they head, and nobody else
+  const list = await rashid.call('GET', '/api/department/users');
   assert.strictEqual(list.status, 200);
-  assert.strictEqual(list.data.department, 'DESIGN');
-  assert.deepStrictEqual(list.data.users.map(u => u.email).sort(), ['head.design@example.com', 'member.design@example.com']);
-  assert.ok(list.data.users.every(u => !('passwordHash' in u)));
+  const emails = code => list.data.departments.find(d => d.code === code).users.map(u => u.email).sort();
+  assert.deepStrictEqual(list.data.departments.map(d => d.code), ['PRODUCTION', 'DISPATCH']);
+  assert.deepStrictEqual(emails('PRODUCTION'), ['member.prod@example.com', 'rashid.head@example.com']);
+  assert.deepStrictEqual(emails('DISPATCH'), ['member.disp@example.com', 'rashid.head@example.com']);
+  assert.ok(!JSON.stringify(list.data).includes('member.fin@example.com'));
+  assert.ok(!JSON.stringify(list.data).includes('passwordHash'));
   // ...and still cannot manage accounts
-  assert.strictEqual((await head.call('GET', '/api/users')).status, 403);
-  assert.strictEqual((await head.call('PATCH', `/api/users/${member.id}`, { department: 'FINANCE' })).status, 403);
-  assert.strictEqual((await head.call('PATCH', `/api/users/${head.id}`, { roles: ['ADMIN'] })).status, 403);
-  // A plain member of the department is not a department admin
-  assert.strictEqual((await member.call('GET', '/api/department/users')).status, 403);
-  // Leaving the department ends being its department admin, at once
-  const moved = await admin.call('PATCH', `/api/users/${head.id}`, { department: '' });
-  assert.strictEqual(moved.data.user.deptAdmin, false);
-  assert.strictEqual((await head.call('GET', '/api/department/users')).status, 403);
-  // A department admin with no department cannot be made
-  assert.strictEqual((await admin.call('PATCH', `/api/users/${head.id}`, { deptAdmin: true })).status, 400);
-  for (const c of [head, member, other]) await admin.call('DELETE', `/api/users/${c.id}`);
+  assert.strictEqual((await rashid.call('GET', '/api/users')).status, 403);
+  assert.strictEqual((await rashid.call('PATCH', `/api/users/${disp.id}`, { roles: ['FINANCE'] })).status, 403);
+  assert.strictEqual((await rashid.call('PATCH', `/api/users/${rashid.id}`, { roles: ['ADMIN'] })).status, 403);
+  // A plain member is not a head
+  assert.strictEqual((await disp.call('GET', '/api/department/users')).status, 403);
+  // Leaving a department ends heading it, at once
+  const left = await admin.call('PATCH', `/api/users/${rashid.id}`, { roles: ['PRODUCTION'] });
+  assert.deepStrictEqual(left.data.user.headOf, ['PRODUCTION']);
+  assert.deepStrictEqual((await rashid.call('GET', '/api/department/users')).data.departments.map(d => d.code), ['PRODUCTION']);
+  await admin.call('PATCH', `/api/users/${rashid.id}`, { headOf: [] });
+  assert.strictEqual((await rashid.call('GET', '/api/department/users')).status, 403);
+  for (const c of [rashid, prod, disp, fin]) await admin.call('DELETE', `/api/users/${c.id}`);
 });
 
 test('a password reset signs the person out and forces a new password', async () => {

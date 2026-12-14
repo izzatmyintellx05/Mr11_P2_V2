@@ -443,9 +443,9 @@
     notify(`Your account cannot ${what}. Ask your administrator for access.`, 'error');
     return false;
   };
-  // A department admin also opens Admin Permissions (16), where they see only their own department
+  // A head of department also opens Admin Permissions (16), shown as My Department
   window.tabAllowed = tab => appState.roles.includes('ADMIN') || COMMON_TABS.includes(tab) || appState.roles.some(r => (ROLE_TABS[r] || []).includes(tab))
-    || (tab === 16 && !!(appState.me && appState.me.deptAdmin && appState.me.department));
+    || (tab === 16 && !!(appState.me && (appState.me.headOf || []).length));
   window.allowedWorkbookDepts = () => {
     if (appState.roles.includes('ADMIN')) return Object.keys(WORKBOOK_DEPTS);
     const mapped = appState.roles.map(r => (r === 'SHELLPLAN' ? 'DESIGN' : r)).filter(r => WORKBOOK_DEPTS[r]);
@@ -500,29 +500,34 @@
   };
 
   // ----- Admin Permissions -----
-  const PRESET_LABELS = { ADMIN: 'System Administrator', CEO: 'CEO', BD: 'Business Development', FINANCE: 'Finance', SHELLPLAN: 'Shell Plan', DESIGN: 'Design', PLANNING: 'Planning', PRODUCTION: 'Production', DISPATCH: 'Dispatch', SITE: 'Site' };
-  const ACCESS_ROWS = [['System Administrator', 'Every page, including Rules and Admin Permissions'], ['CEO', 'CEO Executive Hub, plus the shared pages'], ['Business Development', 'Step 1 and its workbook, plus the shared pages'], ['Finance', 'Step 2 and its workbook, plus the shared pages'], ['Shell Plan or Design', 'Step 3 and the combined workbook, plus the shared pages'], ['Planning or Production', 'Step 4 and its workbook, plus the shared pages'], ['Dispatch', 'Steps 6 and 7 and its workbooks, plus the shared pages'], ['Site', 'Site Receiving, plus the shared pages'], ['Department admin', 'Their own role\'s pages, plus this page showing the people in their department']];
-  const presetOfRoles = roles => (roles.length === 1 ? roles[0] : roles.includes('ADMIN') ? 'ADMIN' : 'CUSTOM');
-  // A department admin (head of department) gets their own department's people instead of every account
-  const isDeptAdmin = () => !!(appState.me && appState.me.deptAdmin && appState.me.department);
-  const deptLabel = d => (d ? ROLES[d] || d : '');
+  // On screen, the roles a person holds are their departments (what they can open and change); ADMIN is
+  // "Full admin", and CEO shows as Management. A person's "role" is their title: free text, no access.
+  // Each department they are in, they can also head; a head sees that department's people (My Department).
+  const DEPARTMENT_KEYS = [...DEPT_KEYS, 'CEO'];
+  const DEPARTMENT_LABELS = { CEO: 'Management', BD: 'Business Development', FINANCE: 'Finance', SHELLPLAN: 'Shell Plan', DESIGN: 'Design', PLANNING: 'Planning', PRODUCTION: 'Production', DISPATCH: 'Dispatch', SITE: 'Site' };
+  const deptName = code => DEPARTMENT_LABELS[code] || ROLES[code] || code;
+  const ACCESS_ROWS = [['Full admin', 'Every page, including Rules and Admin Permissions'], ['Management', 'CEO Executive Hub, plus the shared pages'], ['Business Development', 'Step 1 and its workbook, plus the shared pages'], ['Finance', 'Step 2 and its workbook, plus the shared pages'], ['Shell Plan or Design', 'Step 3 and the combined workbook, plus the shared pages'], ['Planning or Production', 'Step 4 and its workbook, plus the shared pages'], ['Dispatch', 'Steps 6 and 7 and its workbooks, plus the shared pages'], ['Site', 'Site Receiving, plus the shared pages'], ['Head of a department', 'Also My Department: the people in each department they head']];
+  const headsOf = () => (appState.me && appState.me.headOf) || [];
   async function reloadUsers() {
     try {
       if (appState.roles.includes('ADMIN')) appState.users = (await api('/users')).users;
-      else if (isDeptAdmin()) appState.users = (await api('/department/users')).users;
-      else appState.users = [];
+      else if (headsOf().length) appState.departments = (await api('/department/users')).departments;
       renderAdminUsers();
     } catch (err) { handleApiError(err); }
   }
-  window.mr11ReloadUsers = reloadUsers;
-  function renderDepartmentPeople(root) {
-    const rows = appState.users.map(u => [
-      `<strong>${esc(u.name)}</strong>${u.deptAdmin ? ` ${pill('Department admin', 'sky')}` : ''}<div class="text-[11px] text-slate-500">${esc(u.email)}</div>`,
-      esc(u.roles.map(r => PRESET_LABELS[r] || r).join(', ')),
-      u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose')
-    ]);
-    root.innerHTML = `<p class="text-xs text-slate-600 mb-3">You are the department admin for <strong>${esc(deptLabel(appState.me.department))}</strong>. These are the people in your department. An administrator adds people and decides who is in which department.</p>`
-      + table(['Person', 'Roles', 'State'], rows);
+  // My Department: one list for each department the person heads
+  function renderMyDepartments(root) {
+    const blocks = (appState.departments || []).map(d => {
+      const rows = d.users.map(u => [
+        `<strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div>`,
+        esc(u.title || '—'),
+        esc(u.roles.filter(r => r !== 'ADMIN').map(deptName).join(', ') || '—'),
+        (u.headOf || []).includes(d.code) ? pill('Head', 'emerald') : '',
+        u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose')
+      ]);
+      return `<div class="space-y-2"><h3 class="text-sm font-bold text-slate-900">${esc(deptName(d.code))}</h3>${table(['Person', 'Role', 'Departments', '', 'State'], rows)}</div>`;
+    });
+    root.innerHTML = `<p class="text-xs text-slate-600 mb-3">You head ${esc(headsOf().map(deptName).join(' and '))}. These are the people in ${headsOf().length > 1 ? 'those departments' : 'that department'}. An administrator adds people and decides who is in which department.</p><div class="space-y-5">${blocks.join('')}</div>`;
   }
   window.renderAdminUsers = function () {
     const root = $id('admin-users');
@@ -531,37 +536,29 @@
     if (!appState.roles.includes('ADMIN')) {
       form.classList.add('hidden');
       $id('admin-matrix-head').classList.add('hidden');
-      if (isDeptAdmin()) {
+      if (headsOf().length) {
         if (title) title.textContent = 'My Department';
+        if (hint) hint.textContent = 'The people in the departments you head.';
         const navLabel = $id('tab-btn-16') && $id('tab-btn-16').querySelector('span');
         if (navLabel) navLabel.textContent = 'My Department';
-        if (hint) hint.textContent = 'The people in the department you look after.';
-        renderDepartmentPeople(root);
+        renderMyDepartments(root);
       } else root.innerHTML = '<p class="text-sm text-slate-600">Admin Permissions opens for administrators only.</p>';
       return;
     }
-    if (title) title.textContent = 'Admin Permissions';
-    if (hint) hint.textContent = 'Who can sign in, what they can open, and which department they belong to.';
     form.classList.remove('hidden');
     $id('admin-matrix-head').classList.remove('hidden');
-    const presetSelect = $id('admin-new-preset');
-    if (!presetSelect.options.length) presetSelect.innerHTML = Object.entries(PRESET_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-    const deptSelect = $id('admin-new-dept');
-    if (!deptSelect.options.length) {
-      deptSelect.innerHTML = `<option value="">No department</option>${DEPT_KEYS.map(k => `<option value="${k}">${esc(ROLES[k])}</option>`).join('')}`;
-      // A new person's department starts as their role's department; it can still be changed
-      const follow = () => { deptSelect.value = DEPT_KEYS.includes(presetSelect.value) ? presetSelect.value : ''; };
-      presetSelect.addEventListener('change', follow);
-      follow();
-    }
+    const first = $id('admin-new-dept');
+    const options = `<option value="ADMIN">Full admin</option>${DEPARTMENT_KEYS.map(k => `<option value="${k}">${esc(deptName(k))}</option>`).join('')}`;
+    if (first.dataset.filled !== '1') { first.innerHTML = options; first.dataset.filled = '1'; }
     const rows = appState.users.map((u, index) => {
-      const current = presetOfRoles(u.roles);
       const locked = u.isProtected;
       const self = appState.me && u.id === appState.me.id;
-      const preset = `<select onchange="setUserPreset(${index}, this.value)" ${locked ? 'disabled' : ''} aria-label="Primary role for ${esc(u.name)}" class="px-2 py-1 bg-white border border-slate-300 rounded-lg font-semibold disabled:bg-slate-100">${Object.entries(PRESET_LABELS).map(([k, v]) => `<option value="${k}" ${current === k ? 'selected' : ''}>${v}</option>`).join('')}<option value="CUSTOM" ${current === 'CUSTOM' ? 'selected' : ''} disabled>Custom Permissions</option></select>`;
-      const depts = DEPT_KEYS.map(k => {
-        const on = u.roles.includes('ADMIN') || u.roles.includes(k);
-        return `<button onclick="toggleUserDept(${index}, '${k}')" ${locked || u.roles.includes('ADMIN') ? 'disabled' : ''} class="px-2 py-0.5 rounded text-[10px] font-bold ${on ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">${on ? 'Enabled' : 'Hidden'}</button>`;
+      const role = `<input type="text" maxlength="80" value="${esc(u.title || '')}" onchange="setUserTitle(${index}, this.value)" placeholder="e.g. Head of Stock" aria-label="Role of ${esc(u.name)}" class="w-40 px-2 py-1 bg-white border border-slate-300 rounded-lg">`;
+      const full = `<input type="checkbox" onchange="setUserFullAdmin(${index}, this.checked)" ${u.roles.includes('ADMIN') ? 'checked' : ''} ${locked || self ? 'disabled' : ''} aria-label="${esc(u.name)} is a full admin">`;
+      const depts = DEPARTMENT_KEYS.map(k => {
+        const v = (u.headOf || []).includes(k) ? 'HEAD' : u.roles.includes(k) ? 'MEMBER' : '';
+        return `<select onchange="setUserDepartment(${index}, '${k}', this.value)" aria-label="${esc(u.name)} in ${esc(deptName(k))}" class="px-1.5 py-1 rounded-lg border text-[11px] font-bold ${v === 'HEAD' ? 'border-2 border-emerald-600 text-emerald-800' : v ? 'border-emerald-300 text-emerald-700' : 'border-slate-200 text-slate-400'}">
+          <option value="" ${v ? '' : 'selected'}>—</option><option value="MEMBER" ${v === 'MEMBER' ? 'selected' : ''}>Member</option><option value="HEAD" ${v === 'HEAD' ? 'selected' : ''}>Head</option></select>`;
       });
       const state = u.active ? pill('ACTIVE', 'emerald') : pill('SUSPENDED', 'rose');
       const action = locked
@@ -571,12 +568,11 @@
             ${self ? '' : `<button onclick="toggleUserActive(${index})" class="text-[11px] font-semibold text-amber-700 hover:underline">${u.active ? 'Suspend Access' : 'Restore Access'}</button>
             <button onclick="deleteUser(${index})" class="text-[11px] font-semibold text-rose-700 hover:underline">Delete User</button>`}
           </div>`;
-      const dept = `<select onchange="setUserDepartment(${index}, this.value)" aria-label="Department of ${esc(u.name)}" class="px-2 py-1 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">None</option>${DEPT_KEYS.map(k => `<option value="${k}" ${u.department === k ? 'selected' : ''}>${esc(ROLES[k])}</option>`).join('')}</select>`;
-      const head = `<label class="inline-flex items-center gap-1.5 text-[11px] font-semibold whitespace-nowrap"><input type="checkbox" onchange="setUserDeptAdmin(${index}, this.checked)" ${u.deptAdmin ? 'checked' : ''} ${u.department ? '' : 'disabled'} aria-label="${esc(u.name)} is the department admin">${u.department ? 'Dept admin' : 'Needs a department'}</label>`;
-      return [`<strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div>`, preset, dept, head, pill('Enabled', 'emerald'), ...depts, state, action];
+      return [`<strong>${esc(u.name)}</strong><div class="text-[11px] text-slate-500">${esc(u.email)}</div>`, role, full, ...depts, state, action];
     });
-    root.innerHTML = table(['User Account', 'Primary Role', 'Department', 'Department Admin', 'Global MR11', ...DEPT_KEYS.map(k => ROLES[k]), 'State', 'Action'], rows)
-      + `<div class="pt-4"><h3 class="text-sm font-bold text-slate-900 mb-2">What Each Role Can Open</h3>${table(['Role', 'Pages'], ACCESS_ROWS)}<p class="text-[11px] text-slate-500 mt-2">Shared pages: MR11 Master Schedule, Readiness Gate, Alerts, Approvals &amp; Log, Reports and Mobile App. The server enforces all of this, and a change applies straight away.</p></div>`
+    root.innerHTML = table(['User Account', 'Role', 'Full Admin', ...DEPARTMENT_KEYS.map(deptName), 'State', 'Action'], rows)
+      + '<p class="text-[11px] text-slate-500 mt-2">Departments: — not in it, Member, or Head. A head sees the people of the departments they head. A full admin opens every page whatever their departments.</p>'
+      + `<div class="pt-4"><h3 class="text-sm font-bold text-slate-900 mb-2">What Each Department Can Open</h3>${table(['Department', 'Pages'], ACCESS_ROWS)}<p class="text-[11px] text-slate-500 mt-2">Shared pages: MR11 Master Schedule, Readiness Gate, Alerts, Approvals &amp; Log, Reports and Mobile App. The server enforces all of this, and a change applies straight away.</p></div>`
       + `<div class="pt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 mt-4"><span class="text-xs text-slate-500">Sample data can be restored for a demonstration. Users and passwords are not affected.</span><button onclick="resetSharedData()" class="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-700 text-xs font-semibold hover:bg-rose-50">Reset Shared Data to Sample</button></div>`;
   };
   async function adminCall(path, method, body, message) {
@@ -587,30 +583,29 @@
     } catch (err) { handleApiError(err); await reloadUsers(); }
   }
   window.createUser = function () {
-    adminCall('/users', 'POST', { name: $id('admin-new-name').value, email: $id('admin-new-email').value, password: $id('admin-new-password').value, roles: [$id('admin-new-preset').value], department: $id('admin-new-dept').value }, 'Account created. They must change the temporary password when they first sign in.')
-      .then(() => { $id('admin-new-name').value = ''; $id('admin-new-email').value = ''; $id('admin-new-password').value = ''; });
+    adminCall('/users', 'POST', { name: $id('admin-new-name').value, email: $id('admin-new-email').value, password: $id('admin-new-password').value, title: $id('admin-new-title').value, roles: [$id('admin-new-dept').value] }, 'Account created. They must change the temporary password when they first sign in. Add more departments in the table.')
+      .then(() => { ['admin-new-name', 'admin-new-email', 'admin-new-password', 'admin-new-title'].forEach(id => { $id(id).value = ''; }); });
   };
-  window.setUserPreset = (i, preset) => {
+  window.setUserTitle = (i, value) => {
     const u = appState.users[i];
-    logActivity(`Set ${u.email} to ${PRESET_LABELS[preset]}`);
-    adminCall(`/users/${u.id}`, 'PATCH', { roles: [preset] }, 'Saved. It applies straight away.');
+    logActivity(`Set the role of ${u.email} to "${value.trim()}"`);
+    adminCall(`/users/${u.id}`, 'PATCH', { title: value }, 'Saved.');
   };
-  window.setUserDepartment = (i, department) => {
+  window.setUserFullAdmin = (i, on) => {
     const u = appState.users[i];
-    logActivity(`Set the department of ${u.email} to ${deptLabel(department) || 'none'}`);
-    adminCall(`/users/${u.id}`, 'PATCH', { department }, department ? 'Saved. It applies straight away.' : 'Saved. They are no longer in a department, so not its department admin either.');
-  };
-  window.setUserDeptAdmin = (i, on) => {
-    const u = appState.users[i];
-    logActivity(`${on ? 'Made' : 'Removed'} ${u.email} ${on ? 'the' : 'as'} department admin for ${deptLabel(u.department)}`);
-    adminCall(`/users/${u.id}`, 'PATCH', { deptAdmin: on }, 'Saved. It applies straight away.');
-  };
-  window.toggleUserDept = (i, dept) => {
-    const u = appState.users[i];
-    const roles = u.roles.includes(dept) ? u.roles.filter(r => r !== dept) : [...u.roles, dept];
-    if (!roles.length) { notify('A user needs at least one role. To stop their access, use Suspend Access.', 'error'); return; }
-    logActivity(`${roles.includes(dept) ? 'Enabled' : 'Hid'} ${ROLES[dept]} for ${u.email}`);
+    const roles = on ? [...u.roles, 'ADMIN'] : u.roles.filter(r => r !== 'ADMIN');
+    if (!roles.length) { notify('Give them a department first: everyone needs at least one department, or full admin.', 'error'); renderAdminUsers(); return; }
+    logActivity(`${on ? 'Made' : 'Removed'} ${u.email} ${on ? 'a' : 'as'} full admin`);
     adminCall(`/users/${u.id}`, 'PATCH', { roles }, 'Saved. It applies straight away.');
+  };
+  // '' = not in the department, MEMBER, or HEAD (which also makes them a member)
+  window.setUserDepartment = (i, dept, value) => {
+    const u = appState.users[i];
+    const roles = value ? [...new Set([...u.roles, dept])] : u.roles.filter(r => r !== dept);
+    const headOf = value === 'HEAD' ? [...new Set([...(u.headOf || []), dept])] : (u.headOf || []).filter(d => d !== dept);
+    if (!roles.length) { notify('Everyone needs at least one department, or full admin. To stop their access, use Suspend Access.', 'error'); renderAdminUsers(); return; }
+    logActivity(`${u.email}: ${deptName(dept)} set to ${value === 'HEAD' ? 'head' : value ? 'member' : 'not in it'}`);
+    adminCall(`/users/${u.id}`, 'PATCH', { roles, headOf }, 'Saved. It applies straight away.');
   };
   window.toggleUserActive = i => {
     const u = appState.users[i];
@@ -667,7 +662,7 @@
       else if (tabAllowed(after.page)) switchTab(after.page);
     }, 300);
     applyOwnership();
-    if (appState.roles.includes('ADMIN') || isDeptAdmin()) await reloadUsers();
+    if (appState.roles.includes('ADMIN') || headsOf().length) await reloadUsers();
     baseRefreshAll();
     saveTimer = 0;
     // The first admin sign-in stores the starting data, so the server can tell a new entry from an old one

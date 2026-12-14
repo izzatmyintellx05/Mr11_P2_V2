@@ -2859,7 +2859,7 @@
       }
       $('admin-form').classList.remove('hidden');
       const presetOptions = Object.entries(ADMIN_PRESETS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
-      $('admin-new-preset').innerHTML = $('admin-new-preset').innerHTML || presetOptions;
+      $('admin-new-dept').innerHTML = $('admin-new-dept').innerHTML || presetOptions;
       root.innerHTML = table(['User Account', 'Primary Role (Auto-Config)', 'Global MR11', ...DEPT_KEYS.map(k => ROLES[k]), 'State', 'Action'], appState.users.map(u => {
         const protectedUser = u.email === MAIN_ADMIN;
         const current = presetOf(u.roles);
@@ -2882,7 +2882,7 @@
       if (appState.users.some(u => u.email === email)) { notify('That email address already has an account.', 'error'); return; }
       const temporary = $('admin-new-password').value;
       if (temporary.length < 8) { notify('The temporary password needs at least 8 characters.', 'error'); return; }
-      appState.users.push({ name, email, roles: [$('admin-new-preset').value], password: temporary, usingDefault: true });
+      appState.users.push({ name, email, roles: [$('admin-new-dept').value], password: temporary, usingDefault: true });
       $('admin-new-name').value = ''; $('admin-new-email').value = ''; $('admin-new-password').value = '';
       logActivity(`Created user ${email} as ${ADMIN_PRESETS[appState.users[appState.users.length - 1].roles[0]]}`);
       notify(`Account created for ${name}. They change the starting password when they first sign in.`, 'success');

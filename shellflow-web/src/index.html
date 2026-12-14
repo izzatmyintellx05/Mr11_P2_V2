@@ -1764,18 +1764,18 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
         <div class="border-b border-slate-100 pb-3">
           <h2 id="admin-page-title" class="text-base font-bold text-slate-900">Admin Permissions</h2>
-          <p id="admin-page-hint" class="text-xs text-slate-500">Who can sign in and what they can open.</p>
+          <p id="admin-page-hint" class="text-xs text-slate-500">Who can sign in, their role, and the departments they are in or head.</p>
         </div>
         <div id="admin-form" class="grid grid-cols-1 sm:grid-cols-6 gap-2 text-xs">
           <input type="text" id="admin-new-name" placeholder="Full name" class="px-2.5 py-2 border border-slate-300 rounded-lg">
           <input type="email" id="admin-new-email" placeholder="Corporate email" class="px-2.5 py-2 border border-slate-300 rounded-lg">
           <input type="password" id="admin-new-password" autocomplete="new-password" placeholder="Temporary password" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-          <select id="admin-new-preset" aria-label="Primary role preset" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
-          <select id="admin-new-dept" aria-label="Department" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
+          <input type="text" id="admin-new-title" maxlength="80" placeholder="Role, e.g. Design Engineer" class="px-2.5 py-2 border border-slate-300 rounded-lg">
+          <select id="admin-new-dept" aria-label="First department" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"></select>
           <button onclick="createUser()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Provision New User</button>
         </div>
         <div id="admin-matrix-head" class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold text-slate-900">User Department Provisioning Matrix</h3>
+          <h3 class="text-sm font-bold text-slate-900">People, Roles and Departments</h3>
           <button onclick="renderAdminUsers(); notify('User list refreshed.', 'info')" class="px-2.5 py-1 rounded-lg border border-slate-300 text-xs font-semibold hover:bg-slate-50">Refresh</button>
         </div>
         <div id="admin-users" class="overflow-x-auto"></div>
