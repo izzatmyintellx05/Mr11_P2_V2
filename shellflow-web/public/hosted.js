@@ -228,7 +228,13 @@
   };
   window.mr11SwitchProject = async (id, after) => {
     clearTimeout(saveTimer);
+    // Let a save that is already on its way finish, then save what is left
+    for (let i = 0; saving && i < 100; i++) await new Promise(done => setTimeout(done, 100));
     await saveNow();
+    // Opening the other project reloads the page, so a change that did not save would be lost
+    const now = snapshotStrings();
+    const unsaved = Object.keys(now).some(n => mayWrite(n) && now[n] !== sentSnapshot[n]);
+    if (unsaved && !window.confirm('Your last change to this project could not be saved. Open the other project anyway and lose that change?')) return;
     try { localStorage.setItem('mr11.project', id); if (after) sessionStorage.setItem('mr11.afterSwitch', JSON.stringify(after)); } catch {}
     location.reload();
   };

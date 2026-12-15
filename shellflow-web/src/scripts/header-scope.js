@@ -40,10 +40,12 @@
       function renderHeaderScope() {
         const rows = allMr11Rows();
         if (SCOPE.project && !rows.some(r => r.key === SCOPE.project)) SCOPE.project = '';
-        const proj = rows.find(r => r.key === (SCOPE.project || 'LIVE')) || rows[0];
+        // BD and Finance work on the open project alone, so the header's figures are that project's there
+        const open = [1, 2].includes(appState.activeTab) ? mr11RowsKeepLive().find(r => r.isLive) : null;
+        const proj = open || rows.find(r => r.key === (SCOPE.project || 'LIVE')) || rows[0];
         if (!proj) return;
         // "All projects" covers every project; otherwise the chosen one
-        const all = !SCOPE.project && rows.length > 1;
+        const all = !open && !SCOPE.project && rows.length > 1;
         const inView = all ? rows : [proj];
         const lines = mr11Lines(inView);
         const streams = uniq(lines.map(r => r._line && r._line.stream));
@@ -94,4 +96,9 @@
         if (appState.ready) renderHeaderScope();
         return out;
       })(window.refreshAll);
+      window.switchTab = (orig => function () {
+        const out = orig.apply(this, arguments);
+        if (appState.ready) renderHeaderScope();
+        return out;
+      })(window.switchTab);
     })();

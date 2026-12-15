@@ -30,6 +30,10 @@
       steps.setAttribute('aria-label', 'Project steps');
       nav.prepend(steps);
       nav.prepend(project);
+      // The project picker (project-picker.js) sits beside this line, so it is drawn in its own element
+      const projectLine = document.createElement('div');
+      projectLine.className = 'gd-project-line';
+      project.appendChild(projectLine);
       const guide = document.createElement('section');
       guide.className = 'gd-guide';
       guide.setAttribute('aria-label', 'What is left on this page');
@@ -56,7 +60,7 @@
       function renderProject() {
         const html = `<div class="gd-project-name"><strong>${esc(text('ctx-project') || 'Project')}</strong></div>
           <button type="button" class="gd-mr11${appState.activeTab === 9 ? ' is-on' : ''}" data-gd-tab="9"${appState.activeTab === 9 ? ' aria-current="page"' : ''}>Master Schedule</button>`;
-        if (project.innerHTML !== html) project.innerHTML = html;
+        if (projectLine.innerHTML !== html) projectLine.innerHTML = html;
       }
 
       function renderSteps() {
