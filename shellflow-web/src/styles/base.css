@@ -1415,3 +1415,21 @@
     .sf-dc-warn h3 { margin: 0; font-size: 14px; font-weight: 700; }
     .sf-dc-warn p { margin: 2px 0 0; font-size: 12px; }
     .sf-dc-warn svg { width: 20px; height: 20px; flex: none; color: #D97706; }
+
+/* Department table tools (dept-tools.js): the Master Schedule's drawer, for Design, Planning,
+   Production and Dispatch */
+@media (min-width: 1024px) { body.sf-dtools-open { padding-right: 300px; } }
+body.sf-dtools-open .sf-top { right: 320px; }
+.sf-dt-card:fullscreen.sf-has-tools { padding-right: 320px; }
+.sf-dt.is-unfrozen td.sf-dt-stick { position: static; }
+.sf-dt.is-unfrozen th.sf-dt-stick { left: auto; }
+.sf-dt-2h.is-unfrozen th.sf-dt-stick { position: static; }
+.sf-dt.is-compact { font-size: 11px; }
+.sf-dt.is-compact th { padding-top: 4px; padding-bottom: 4px; }
+.sf-dt.is-compact td.sf-dt-num, .sf-dt.is-compact td.sf-dt-txt, .sf-dt.is-compact td.sf-dt-stick, .sf-dt.is-compact .sf-dt-total td { padding-top: 2px; padding-bottom: 2px; }
+.sf-dt.is-compact .sf-dt-in { height: 24px; }
+.sf-dt th .sf-th-btn { align-items: flex-end; }
+.sf-dt th.text-right .sf-th-btn { justify-content: flex-end; text-align: right; }
+.sf-dt-side-panel { border: 1px solid var(--joint); border-radius: var(--radius); background: var(--face); font-size: 12px; }
+.sf-dt-side-sum { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--joint-soft); font-size: 11.5px; color: var(--ink-2); }
+.sf-dt-pp-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; }

@@ -184,7 +184,7 @@
       const designEditable = r => !!(r.isLive || r._otherProject);
       function designCols() {
         return [
-          { label: 'Priority (BD)', type: 'show', text: true, value: r => r.priority || 'Not set' },
+          { label: 'Priority (BD)', type: 'show', text: true, filter: true, value: r => r.priority || 'Not set' },
           { label: 'Project', type: 'show', stick: true, wide: true, html: r => `<strong>${esc(r.customerProject.trim())}</strong>${r.shortName ? ` <span class="sf-dt-muted">${esc(r.shortName)}</span>` : ''}`, text: true, value: r => r.customerProject.trim() },
           { label: 'Formwork', type: 'show', text: true, value: r => r.formworkSystem || '' },
           { label: 'NCA m²', type: 'show', value: r => r.ncaQty, sum: true },
@@ -269,20 +269,27 @@
         if (t.modes) rows = rows.filter(r => modeOf(r) === view.mode);
         // A project shows in Production only after Planning releases it (meeting-features.js)
         if (t.id === 'lineProduction' && typeof window.mfReleased === 'function') rows = rows.filter(window.mfReleased);
+        const before = rows.length;
         if (q) rows = rows.filter(r => [r.customerProject, r.projectNo, r.shortName, r.country, r.formworkSystem, r._line?.stream, r._line?.blocks, r._line?.formwork].some(x => String(x ?? '').toLowerCase().includes(q)));
-        const cols = t.cols();
+        // The tools drawer (dept-tools.js) filters, sorts and hides columns; typing in a cell still saves the same way
+        const tools = window.sfDtTools;
+        let cols = t.cols();
+        if (tools) ({ rows, cols } = tools.shape(t, rows, cols, (c, r) => (c.get ? c.get(r) : valueOf(t, c, r)), before));
+        const sorted = !!(tools && tools.sorted(t.id));
+        const label = c => (tools ? tools.head(t.id, c) : esc(c.label));
         const projects = new Set(rows.map(r => (r.isLive ? 'LIVE' : r.key)));
         const sum = (c, list) => list.reduce((a, r) => a + n0(valueOf(t, c, r)), 0);
         const thCls = c => [c.stick ? 'sf-dt-stick' : '', c.type === 'number' || (c.type === 'show' && !c.text) ? 'text-right' : '', c.day ? 'sf-dt-dayh' : ''].join(' ');
         const grouped = cols.some(c => c.group);
         // A workbook with grouped columns (Dispatch over Pack / Not Pack) gets its two header rows
-        const head = !grouped ? `<tr>${cols.map(c => `<th class="${thCls(c)}">${esc(c.label)}</th>`).join('')}</tr>`
-          : `<tr>${cols.map((c, i) => (!c.group ? `<th rowspan="2" class="${thCls(c)}">${esc(c.label)}</th>` : cols[i - 1]?.group === c.group ? '' : `<th colspan="${cols.filter(x => x.group === c.group).length}" class="sf-dt-grouph">${esc(c.group)}</th>`)).join('')}</tr>`
-            + `<tr>${cols.filter(c => c.group).map(c => `<th class="${thCls(c)}">${esc(c.label)}</th>`).join('')}</tr>`;
+        const head = !grouped ? `<tr>${cols.map(c => `<th class="${thCls(c)}">${label(c)}</th>`).join('')}</tr>`
+          : `<tr>${cols.map((c, i) => (!c.group ? `<th rowspan="2" class="${thCls(c)}">${label(c)}</th>` : cols[i - 1]?.group === c.group ? '' : `<th colspan="${cols.filter(x => x.group === c.group).length}" class="sf-dt-grouph">${esc(c.group)}</th>`)).join('')}</tr>`
+            + `<tr>${cols.filter(c => c.group).map(c => `<th class="${thCls(c)}">${label(c)}</th>`).join('')}</tr>`;
         let lastProject = null;
         const body = rows.map(r => {
           const k = r.isLive ? 'LIVE' : r.key;
-          const first = k !== lastProject;
+          // Sorted, a project's lines can be apart, so every line shows its project
+          const first = sorted || k !== lastProject;
           lastProject = k;
           return `<tr class="sf-dt-row ${first ? 'sf-dt-first' : ''}">${cols.map(c => cell(t, c, r, editable, first)).join('')}</tr>`;
         }).join('');
@@ -295,16 +302,18 @@
             <div class="flex flex-wrap items-center gap-2">
               ${t.tools ? t.tools() : ''}
               ${t.noMonth ? '' : `<label class="sf-dt-month">Month <input type="month" data-dt-month value="${esc(view.month)}"></label>`}
-              <input type="search" data-dt-q="${t.id}" value="${esc(view.q[t.id] || '')}" placeholder="Find a project" aria-label="Find a project" class="sf-dt-search">
               ${t.id === 'lineProduction' ? window.sfProductionSheet.button() : ''}
-              <button type="button" class="sf-btn sf-btn-sm" data-dt-full="${t.id}">Full screen</button></div></div>
-          <div class="sf-dt-wrap"><table class="sf-dt${grouped ? ' sf-dt-2h' : ''}"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${cols.length}" class="text-slate-500 sf-dt-txt">No ${t.modes ? view.mode.toLowerCase() + ' ' : ''}project${q ? ' matches' : ' yet'}.</td></tr>`}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>${cols.filter(c => c.suggest).map(c => `<datalist id="sf-dl-${t.id}-${c.f}">${c.suggest().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>`).join('')}`;
+              ${tools ? tools.button(t.id) : ''}</div></div>
+          <div class="sf-dt-wrap"${tools ? tools.wrapStyle(t.id) : ''}><table class="sf-dt${grouped ? ' sf-dt-2h' : ''}${tools ? tools.tableClass(t.id) : ''}"><thead>${head}</thead><tbody>${body || `<tr><td colspan="${cols.length}" class="text-slate-500 sf-dt-txt">No ${t.modes ? view.mode.toLowerCase() + ' ' : ''}project${q || tools?.narrowed(t.id) ? ' matches' : ' yet'}.</td></tr>`}</tbody>${foot ? `<tfoot>${foot}</tfoot>` : ''}</table></div>${cols.filter(c => c.suggest).map(c => `<datalist id="sf-dl-${t.id}-${c.f}">${c.suggest().map(o => `<option value="${esc(o)}"></option>`).join('')}</datalist>`).join('')}`;
         if (keep) { const s = box.querySelector('[data-dt-q]'); s.focus(); s.setSelectionRange(s.value.length, s.value.length); }
+        tools?.after(t.id);
         return true;
       }
       // Line tracking draws this sheet in place of the one-project tracker on these two pages
       window.renderAllProjectTable = (t, box) => (TABLES[t.key] ? render({ id: t.key, ...TABLES[t.key] }, box) : false);
       const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id]) render({ id, ...TABLES[id] }, box); };
+      // For the tools drawer (dept-tools.js)
+      window.sfDeptTables = { tables: TABLES, view, redraw };
 
       // ---- The dispatch-readiness gate is part of Dispatch now, not a step of its own ----
       const gate = $('step-panel-6'), dispatchPanel = $('step-panel-7');
