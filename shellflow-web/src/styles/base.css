@@ -1224,7 +1224,7 @@
     body.sf-guided .sf-bar .sf-wrap { min-height: 58px; padding-top: 8px; padding-bottom: 8px; }
     body.sf-guided .sf-brand { color: var(--ink); }
     body.sf-guided .sf-brand-name { font-size: 18px; }
-    body.sf-guided .sf-brand-tag, body.sf-guided #header-capacity-badge, body.sf-guided .sf-chip, body.sf-guided #header-user { display: none !important; }
+    body.sf-guided .sf-brand-tag, body.sf-guided .sf-chip, body.sf-guided #header-user { display: none !important; }
     body.sf-guided .sf-logo { height: 34px; width: auto; }
     body.sf-guided .sf-search { background: var(--panel); color: var(--ink-3); border-color: transparent; }
     body.sf-guided .sf-search:hover { border-color: var(--joint); color: var(--ink); }
@@ -1244,7 +1244,6 @@
     body.sf-guided .gd-project { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     .gd-project-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
     .gd-project-name strong { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: var(--ink); }
-    .gd-chip { font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--panel); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
     .gd-mr11 { font-size: 13px; font-weight: 600; color: var(--ink-2); border: 1px solid var(--joint); border-radius: 999px; padding: 5px 14px; background: #FFFFFF; transition: background-color .15s ease, color .15s ease; }
     .gd-mr11:hover { background: var(--panel); color: var(--ink); }
     .gd-mr11.is-on { background: var(--steel); border-color: var(--steel); color: #FFFFFF; }
@@ -1297,8 +1296,7 @@
     .gd-facts strong { color: var(--ink); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
     @media (max-width: 900px) { body.sf-guided .gd-guide:not([hidden]) { grid-template-columns: 1fr; } }
     @media (prefers-reduced-motion: reduce) { .gd-bar i, .gd-onpage button, .gd-mr11 { transition: none; } }
-    .gd-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-    @media (max-width: 640px) { .gd-project-name .gd-chip:not(:first-of-type) { display: none; } .gd-project-name strong { font-size: 16px; } }
+    @media (max-width: 640px) { .gd-project-name strong { font-size: 16px; } }
 
     /* =====================================================================
        MOBILE APP (mobile-app.js): the phone version of the site

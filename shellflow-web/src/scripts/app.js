@@ -66,7 +66,6 @@
       formworkType: 'MIVAN/MONOLITIC FORMWORK',
       productType: 'MFE New',
       ncaArea: 850,
-      simOrderArea: null,
       basePrice: 145.00,
       propsAcc: 12.00,
       aluminium: 0,
@@ -80,8 +79,6 @@
       lmeAdjM2: 12.685,
       finalUnitRate: 176.23,
       totalContractValue: 149795.50,
-      existingPlantLoad: 74200,
-      plantCapacityCap: 110000,
       advanceCleared: true,
       advanceReceived: null,
       advanceDate: '2026-10-20',
@@ -115,7 +112,6 @@
       planningSeries: [{ series: 'S1 to S3', building: 'Tower A', area: 850, processed: 850, date: '2026-11-10', pack: 'Pack', stock: 'New Stock', status: 'Released', reason: '' }],
       confirmOver: false,
       yardEvidence: [{ name: 'IMG_YARD_BAY4_PALLET_01.jpg', type: 'Photo' }],
-      simFail: {},
       freightRef: 'MAERSK-88120',
       etdLog: [{ date: '2026-11-16', reason: 'Initial lorry allocation', who: 'Logistics PIC', baseline: true }],
       releases: [],
@@ -405,66 +401,6 @@
       reasonModalState.onOk(text);
     }
 
-    function updatePlantCapacitySimulation(orderArea) {
-      const base = appState.existingPlantLoad;
-      const cap = appState.plantCapacityCap;
-      const projected = base + orderArea;
-      const pct = Math.min(100, (projected / cap) * 100);
-
-      document.getElementById('cap-this-order').textContent = `+${orderArea.toLocaleString()} m²`;
-      document.getElementById('cap-projected-total').textContent = `${projected.toLocaleString()} / ${cap.toLocaleString()} m²`;
-      document.getElementById('header-plant-load').textContent = `${projected.toLocaleString()} / ${cap.toLocaleString()} m²`;
-      document.getElementById('prod-cap-label').textContent = `${projected.toLocaleString()} / ${cap.toLocaleString()} m²`;
-
-      const barFill = document.getElementById('cap-bar-fill');
-      const prodBar = document.getElementById('prod-cap-bar');
-      const pctText = document.getElementById('cap-pct-text');
-      const card = document.getElementById('bd-capacity-card');
-      const pill = document.getElementById('cap-pill');
-      const breachBanner = document.getElementById('cap-breach-banner');
-      const headerBadge = document.getElementById('header-capacity-badge');
-
-      barFill.style.width = `${pct.toFixed(1)}%`;
-      if ($('header-load-fill')) $('header-load-fill').style.width = `${pct.toFixed(1)}%`;
-      if (prodBar) prodBar.style.width = `${pct.toFixed(1)}%`;
-      pctText.textContent = `${((projected / cap) * 100).toFixed(1)}% Utilized`;
-
-      if (projected > cap) {
-        const excess = projected - cap;
-        card.className = 'bg-white rounded-xl border-2 border-rose-600 shadow-xs p-5 space-y-4 transition-all';
-        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800';
-        pill.textContent = 'CAPACITY BREACHED';
-        barFill.className = 'h-full bg-rose-600 transition-all duration-300';
-        document.getElementById('cap-projected-total').className = 'font-mono font-extrabold text-rose-600';
-        breachBanner.classList.remove('hidden');
-        document.getElementById('cap-breach-msg').textContent =
-          `Order of ${orderArea.toLocaleString()} m² takes plant load to ${projected.toLocaleString()} m² (${excess.toLocaleString()} m² over the ${cap.toLocaleString()} m² capacity). BD and Planning must re-plan. The order is not blocked.`;
-        if (headerBadge) headerBadge.dataset.state = 'over';
-      } else {
-        card.className = 'bg-white rounded-xl border-2 border-emerald-500 shadow-xs p-5 space-y-4 transition-all';
-        pill.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800';
-        pill.textContent = 'WITHIN CAP';
-        barFill.className = 'h-full bg-emerald-500 transition-all duration-300';
-        document.getElementById('cap-projected-total').className = 'font-mono font-extrabold text-emerald-700';
-        breachBanner.classList.add('hidden');
-        if (headerBadge) headerBadge.dataset.state = 'ok';
-      }
-    }
-
-    function simulateCapacityBreach(shouldBreach) {
-      appState.simOrderArea = shouldBreach ? 36500 : null;
-      // The whole order lands in one month, so that month goes over the plant capacity
-      $('bd-forecast-months').value = shouldBreach ? 1 : 3;
-      recalculateCommercial();
-      renderForecastInputs();
-      refreshAll();
-      if (shouldBreach) {
-        notify('ALERT raised: an order of 36,500 m² takes the month over plant capacity. It is not blocked.', 'error');
-      } else {
-        notify('Restored standard order and cleared the capacity alert', 'success');
-      }
-    }
-
     // =========================================================================
     // PAYMENT TERMS & FINANCE LINES
     // =========================================================================
@@ -572,13 +508,6 @@
       });
       $('bank-paste').value = '';
       notify(`${added} line(s) matched${refused ? `, ${refused} refused (date must be YYYY-MM-DD and not in the future; amount must be a number)` : ''}.`, refused ? 'error' : 'success');
-      refreshAll();
-    }
-    function simulateMailboxAdvice() {
-      const open = openFinanceLines()[0];
-      if (!open) { notify('Every Finance line is already paid.', 'info'); return; }
-      const line = addBankLine({ date: DEMO_TODAY, ref: 'HSBC-ADVICE-7742', amount: open.amount, desc: `${open.project.toUpperCase()} ${open.projectNo} ${open.type.toUpperCase()}`, source: 'Mailbox' });
-      notify(line.status === 'CONFIRMED' ? 'Bank advice arrived and was auto-confirmed (score ≥ 90).' : 'Bank advice arrived from the Finance mailbox. Auto-confirm is off, so Finance confirms it.', 'info');
       refreshAll();
     }
     function renderFinance() {
@@ -818,7 +747,7 @@
       // The NCA is the total of the MR11 lines (Shell Plan's actuals, else BD's estimates); a project
       // with no lines yet keeps its last logged NCA
       const linesM2 = typeof window.liveLinesTotal === 'function' && (appState.mr11Lines || []).length ? window.liveLinesTotal() : 0;
-      const area = appState.simOrderArea ?? (linesM2 > 0 ? Math.round(linesM2 * 100) / 100 : (latestNca()?.qty || 0));
+      const area = (linesM2 > 0 ? Math.round(linesM2 * 100) / 100 : (latestNca()?.qty || 0));
       $('bd-nca-area').value = area;
       // Selling prices are per MR11 line, in USD (mr11-lines.js). The hidden project price is the one
       // saved before that (in its old currency, converted at the sample rate), and lines saved with no
@@ -864,7 +793,6 @@
       appState.lmeAdjM2 = lmeAdj;
       appState.finalUnitRate = finalUnitRate;
       appState.totalContractValue = totalContract;
-      appState.plantCapacityCap = appState.rules.productionCapacity;
 
       // Update Step 1 Summary
       document.getElementById('summary-area').textContent = area.toFixed(2) + ' m²';
@@ -895,7 +823,6 @@
       document.getElementById('fin-table-header-total').textContent = formatUSD(totalContract);
       applyDesignWarning();
 
-      updatePlantCapacitySimulation(area);
 
       validateForecastSum();
       recalculateDCF();
@@ -1001,27 +928,13 @@
     function validateDesignSchedule() {
       const s = $('des-start-date').value, e = $('des-est-date').value, a = $('des-act-date').value;
       if (!designDatesValid()) {
-        setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>REFUSED (NO 1900-01-29 BUG):</strong> Completion must be on or after the Start Date.');
+        setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>REFUSED:</strong> Completion must be on or after the Start Date.');
       } else if ($('des-status').value === 'Completed' && !a) {
         setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>REFUSED:</strong> A completion date is required before status can be Completed.');
       } else {
         setDateBanner('des-validation-banner', 'des-validation-text', true, `Dates valid: design duration calculated as <strong>${calcBusinessDays(s, a || e)} business days</strong>.`);
       }
       refreshAll();
-    }
-
-    function simulateInvalidDesignDate() {
-      document.getElementById('des-start-date').value = '2026-11-14';
-      document.getElementById('des-est-date').value = '2026-11-02';
-      validateDesignSchedule();
-      notify('Simulated a negative date sequence and refused it. The gate turns red until fixed.', 'error');
-    }
-
-    function restoreValidDesignDate() {
-      document.getElementById('des-start-date').value = '2026-11-04';
-      document.getElementById('des-est-date').value = '2026-11-14';
-      validateDesignSchedule();
-      notify('Restored valid design dates', 'success');
     }
 
     function designWeight() { return $('des-dcf-multiplier').value === 'Complex' ? appState.rules.complexWeight : 1; }
@@ -1267,7 +1180,7 @@
       };
       const checks = GATE_DEFS.map(d => {
         const off = !appState.rules.gateChecks[d.id];
-        return { ...d, off, pass: off || (raw[d.id] && !(live && appState.simFail[d.id])) };
+        return { ...d, off, pass: off || !!raw[d.id] };
       });
       const green = checks.every(c => c.pass);
       const released = appState.releases.some(x => x.row === key && x.active);
@@ -1282,7 +1195,6 @@
         return `<div class="p-4 rounded-xl border-2 border-${tone}-${chk.off ? '300' : '500'} bg-${tone}-50/60 text-${tone}-950 transition space-y-2">
           <div class="flex items-center justify-between gap-1">
             <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-${tone}-600 text-white">${chk.off ? 'OFF' : chk.pass ? 'GREEN' : 'RED'}</span>
-            <button onclick="toggleGateCheck('${chk.id}')" class="text-[10px] text-slate-500 hover:underline">${appState.simFail[chk.id] ? 'End simulation' : 'Simulate fail'}</button>
           </div>
           <div class="font-bold text-xs">${chk.name}</div>
           <div class="text-[11px] text-slate-600">${chk.pass ? `Required: ${chk.need}` : esc(chk.impact)}</div>
@@ -1309,10 +1221,6 @@
           g.green ? '' : g.released ? `<button onclick="endRelease('${r.key}')" class="text-[11px] text-slate-600 hover:underline">End release</button>` : `<button onclick="openReleaseModal('${r.key}')" class="text-[11px] font-bold text-amber-700 hover:underline">Release</button>`];
       }));
       $('gate-release-log').innerHTML = appState.releases.map(x => `<div class="p-2.5 rounded bg-amber-50 border border-amber-200 flex justify-between gap-2"><span><strong>${esc(rowLabel(x.row))}</strong> released: ${esc(x.reason)}${x.active ? '' : ' (ended)'}</span><span class="font-mono text-amber-800">${esc(x.who)} • ${esc(x.when)}</span></div>`).join('');
-    }
-    function toggleGateCheck(id) {
-      appState.simFail[id] = !appState.simFail[id];
-      refreshAll();
     }
     function saveFreightRef() {
       if (!guard(['DISPATCH'], 'confirm freight')) return;
@@ -1552,7 +1460,7 @@
         projectNo: appState.projectNo,
         country: appState.countryName,
         pic: appState.picName,
-        status: (appState.existingPlantLoad + appState.ncaArea > appState.plantCapacityCap) ? 'Over Capacity (Alert)' : appState.projectStatus,
+        status: appState.projectStatus,
         product: appState.productType,
         // Finance keeps the POs now (several per project); a project with none yet shows its old BD PO
         po: (appState.purchaseOrders || []).length ? appState.purchaseOrders.map(p => p.no).join(', ') : appState.poNo,
@@ -1931,9 +1839,8 @@
         ['Step 1', 'Business Development', 'Project / Building / Streams / Blocks', `${appState.projectName} — ${appState.buildingName} (${appState.streams.join(', ')})`, 'Propagated to Steps 2–8'],
         ['Step 1', 'Business Development', 'Formwork & Product Type', `${appState.formworkType} | ${appState.productType}`, 'Validated'],
         ['Step 1', 'Business Development', 'Total Contract Value', formatUSD(appState.totalContractValue), `${appState.ncaArea} m² × ${formatUSD(appState.finalUnitRate)}/m²`],
-        ['Step 1', 'Business Development', 'Plant Capacity Load', `${(appState.existingPlantLoad + appState.ncaArea).toLocaleString()} / ${appState.plantCapacityCap.toLocaleString()} m²`, (appState.existingPlantLoad + appState.ncaArea <= appState.plantCapacityCap) ? 'WITHIN CAPACITY' : 'PRODUCTION_OVER_CAPACITY ALERT'],
         ['Step 2', 'Finance', 'Payment Terms', liveRow.paymentTerm, appState.advanceCleared ? 'ADVANCE CLEARED' : 'AWAITING ADVANCE'],
-        ['Step 3', 'Shellplan & Design', 'Shell Plan & Design Completion', `Shell: ${liveRow.shellDate} | Design: ${liveRow.designDate}`, `No 1900-01-29 Bug; ${designWeight()}x DCF Weight`],
+        ['Step 3', 'Shellplan & Design', 'Shell Plan & Design Completion', `Shell: ${liveRow.shellDate} | Design: ${liveRow.designDate}`, `Dates checked; ${designWeight()}x DCF Weight`],
         ['Step 5', 'Production', 'Produced Area Logged', `${liveRow.producedM2.toFixed(2)} m²`, 'Panel Register & Evidence'],
         ['Step 6', 'Dispatch Readiness', '4-Way Recon (Shipped vs Produced)', `Shipped: ${liveRow.shippedM2.toFixed(2)} m² ≤ Produced: ${liveRow.producedM2.toFixed(2)} m²`, '4-Way Check'],
         ['Step 6', 'Dispatch Readiness', '5-Point Readiness Gate', `${gateFor('LIVE').checks.filter(c => c.pass).length} / 5 Checks Green`, gateFor('LIVE').released ? 'Admin Release Logged' : 'Gate Active'],

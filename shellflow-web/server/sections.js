@@ -233,8 +233,7 @@ const VALIDATORS = {
     });
     if (list(d, 'levels').length > 500) fail('There are too many levels');
   },
-  // Finance: the project's POs (several, and they can come after delivery) and the cross-checks
-  // made with other departments after a payment
+  // Finance: the project's POs (several, and they can come after delivery)
   finance(d) {
     const pos = list(d, 'purchaseOrders');
     if (pos.length > 200) fail('There are too many POs');
@@ -244,12 +243,6 @@ const VALIDATORS = {
       // The shipments a PO goes in: not one to one (2 POs in 1 shipment, or 1 PO in 2 shipments)
       if (p.shipments !== undefined && (!Array.isArray(p.shipments) || p.shipments.length > 20
         || p.shipments.some(x => typeof x !== 'string' || !x.trim() || x.length > 80) || new Set(p.shipments).size !== p.shipments.length)) fail('A PO is not valid');
-    });
-    const checks = list(d, 'crossChecks');
-    if (checks.length > 500) fail('There are too many cross-checks');
-    checks.forEach(c => {
-      if (!c || !SAFE_KEY.test(String(c.id || '')) || !['BD', 'PLANNING', 'DESIGN', 'PRODUCTION', 'DISPATCH'].includes(c.dept) || !DATE.test(String(c.date || ''))
-        || !['MATCH', 'MISMATCH'].includes(c.result) || !isText(c.payment, 120) || !isText(c.note, 500) || !isText(c.by, 120)) fail('A cross-check is not valid');
     });
   },
   planning(d) {

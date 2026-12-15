@@ -109,9 +109,7 @@
         case 4: return [
           check('Production series released', () => appState.planningSeries.some(s => s.status === 'Released'), 'No production series released yet'),
           check('Panels produced', () => panelM2AtOrPast('PRODUCED') > 0, 'No panels produced yet'),
-          check('Yard evidence attached', () => appState.yardEvidence.length > 0, 'No yard evidence attached'),
-          check('Plant load inside capacity', () => appState.existingPlantLoad + appState.ncaArea <= appState.plantCapacityCap,
-            () => `Plant load ${fmtNum(appState.existingPlantLoad + appState.ncaArea - appState.plantCapacityCap)} m² over capacity`)
+          check('Yard evidence attached', () => appState.yardEvidence.length > 0, 'No yard evidence attached')
         ];
         case 6: {
           const g = gateFor('LIVE');

@@ -2,7 +2,7 @@
     // Requests from the 2 Dec 2026 department meetings.
     //   BD:        towers/blocks with estimated and actual NCA m², selling price by product type,
     //              Country and PIC required, priority for Design
-    //   Finance:   several POs per project, each with its PO document; cross-checks with other departments
+    //   Finance:   several POs per project, each with its PO document
     //   Design:    their own master table first (priority, Master Schedule forecast, 1 or 3 months),
     //              buildings broken down into levels
     //   Planning:  Planning-only projects (Master Schedule only), release to Production, ongoing and
@@ -27,7 +27,7 @@
       const fmtD = v => (typeof fmtDate === 'function' ? fmtDate(v) : v);
 
       // ---- Starting values (saved data replaces them when it loads) ----
-      ['purchaseOrders', 'crossChecks', 'levels', 'packLog', 'blockNca', 'attachFiles', 'planningProjects', 'siteItems'].forEach(k => { if (!Array.isArray(appState[k])) appState[k] = []; });
+      ['purchaseOrders', 'levels', 'packLog', 'blockNca', 'attachFiles', 'planningProjects', 'siteItems'].forEach(k => { if (!Array.isArray(appState[k])) appState[k] = []; });
       ['planProduction', 'planPast', 'poChecks'].forEach(k => { if (!appState[k] || typeof appState[k] !== 'object' || Array.isArray(appState[k])) appState[k] = {}; });
 
       // ---- Small pieces of markup ----
@@ -55,8 +55,7 @@
           + card('mf-bd-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks this project down: streams, the lines in each, and the building levels.'), 'beforeend', '.sf-bd-stream');
         // Finance
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
-        put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. POs and shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments. Planning ticks each PO once checked.')
-          + card('mf-fin-checks', 'Cross-checks after a payment', 'After a payment, Finance checks the figures with the other departments and records the result.'));
+        put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. POs and shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments. Planning ticks each PO once checked.'));
         // Design & Shell Plan: their master table is a sheet (dept-tables.js)
         put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.'));
         // Planning
@@ -366,22 +365,6 @@
         return `<h4 class="text-xs font-bold text-slate-700 mt-3">By shipment</h4>` + tbl(['Shipment', 'From Dispatch', 'POs in it', ''], rows) + (none ? `<p class="mf-note">${plural(none, 'PO')} not linked to a shipment yet.</p>` : '');
       }
 
-      const CHECK_DEPTS = { BD: 'BD', PLANNING: 'Planning', DESIGN: 'Design & Shell Plan', PRODUCTION: 'Production', DISPATCH: 'Dispatch' };
-      function renderChecks() {
-        const b = body('mf-fin-checks');
-        if (!b) return;
-        const edit = may('FINANCE');
-        const list = [...appState.crossChecks].sort((a, b) => String(b.date).localeCompare(String(a.date)));
-        const latest = Object.keys(CHECK_DEPTS).map(d => { const c = list.find(x => x.dept === d); return `<span class="mf-chip">${esc(CHECK_DEPTS[d])}: ${c ? (c.result === 'MATCH' ? pill(`matches, ${fmtD(c.date)}`, 'ok') : pill(`does not match, ${fmtD(c.date)}`, 'bad')) : '<span class="mf-muted">not checked</span>'}</span>`; }).join('');
-        const rows = list.map(c => `<tr><td>${esc(fmtD(c.date))}</td><td>${esc(c.payment || '')}</td><td>${esc(CHECK_DEPTS[c.dept] || c.dept)}</td><td>${c.result === 'MATCH' ? pill('Matches', 'ok') : pill('Does not match', 'bad')}</td><td>${esc(c.note || '')}</td><td>${esc(c.by || '')}</td><td class="mf-right">${edit ? btn(`data-mf="chk-del" data-id="${esc(c.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
-        const pays = (typeof termsList === 'function' ? termsList() : []).map(t => `${t.type} ${fmtNum(t.pct, 0)}%`);
-        const form = !edit ? readOnlyNote('Finance') : `<form class="mf-form" data-mf-form="chk-add"><label>Payment *<input name="payment" list="mf-pay-dl" required maxlength="120" class="${inp}"></label><datalist id="mf-pay-dl">${pays.map(p => `<option value="${esc(p)}">`).join('')}</datalist>
-          <label>Checked with<select name="dept" class="${inp}">${Object.entries(CHECK_DEPTS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}</select></label>
-          <label>Result<select name="result" class="${inp}"><option value="MATCH">Figures match</option><option value="MISMATCH">Figures do not match</option></select></label>
-          <label>Date<input name="date" type="date" value="${today()}" required class="${inp}"></label><label>Note<input name="note" maxlength="500" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Record cross-check', 'mf-primary')}</div></form>`;
-        b.innerHTML = `<div class="mf-chips">${latest}</div>` + tbl(['Date', 'Payment', 'Checked with', 'Result', 'Note', 'By', ''], rows) + form;
-      }
-
       function renderPlanPOs() {
         const b = body('mf-plan-pos');
         if (!b) return;
@@ -512,7 +495,7 @@
       // =====================================================================
       const BY_TAB = {
         1: () => { renderBlocks(); renderPriceTypes(); setBody('mf-bd-breakdown', breakdownHtml()); markRequired(); },
-        2: () => { renderPOs(); renderChecks(); },
+        2: () => { renderPOs(); },
         3: () => { renderLevels(); ncaWarning('design-nca-warning'); },
         5: () => { renderPlanProjects(); renderPlanOwn(); renderPlanPOs(); setBody('mf-plan-breakdown', breakdownHtml()); },
         7: () => { renderPack(); },
@@ -588,9 +571,6 @@
               }
             });
           }
-          case 'chk-del':
-            if (!guard(['FINANCE'], 'remove cross-checks')) return;
-            return change('Removed a cross-check', () => { appState.crossChecks = appState.crossChecks.filter(x => x.id !== id); });
           case 'blk-del': {
             if (!guard(['BD'], 'change blocks')) return;
             const x = appState.blockNca.find(y => y.id === id);
@@ -644,11 +624,6 @@
             if (!guard(['FINANCE'], 'add POs')) return;
             if (appState.purchaseOrders.some(p => p.no.toLowerCase() === val('no').toLowerCase())) return notify('That PO is already listed.', 'error');
             return change(`Added PO ${val('no')}`, () => { appState.purchaseOrders = [...appState.purchaseOrders, { id: uid('po'), no: val('no').slice(0, 60), date: val('date'), amount: num(val('amount')), note: val('note').slice(0, 300), shipments: cleanShips(val('ships')) }]; });
-          case 'chk-add':
-            if (!guard(['FINANCE'], 'record cross-checks')) return;
-            return change(`Cross-check with ${CHECK_DEPTS[val('dept')]}: ${val('result') === 'MATCH' ? 'figures match' : 'figures do not match'}`, () => {
-              appState.crossChecks = [...appState.crossChecks, { id: uid('cc'), payment: val('payment').slice(0, 120), dept: val('dept'), result: val('result') === 'MISMATCH' ? 'MISMATCH' : 'MATCH', date: val('date') || today(), note: val('note').slice(0, 500), by: byName() }];
-            });
           case 'lvl-add': {
             if (!guard(['SHELLPLAN', 'DESIGN'], 'change building levels')) return;
             const block = val('block').slice(0, 80);

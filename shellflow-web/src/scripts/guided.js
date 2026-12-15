@@ -54,9 +54,7 @@
       }
 
       function renderProject() {
-        const country = text('ctx-country-pic').split('/')[0].replace(/\s*\([A-Za-z]{2,3}\)\s*$/, '').trim();
-        const bits = [country, text('ctx-formwork'), text('ctx-area')].filter(Boolean);
-        const html = `<div class="gd-project-name"><strong>${esc(text('ctx-project') || 'Project')}</strong>${bits.map(b => `<span class="gd-chip">${esc(b)}</span>`).join('')}</div>
+        const html = `<div class="gd-project-name"><strong>${esc(text('ctx-project') || 'Project')}</strong></div>
           <button type="button" class="gd-mr11${appState.activeTab === 9 ? ' is-on' : ''}" data-gd-tab="9"${appState.activeTab === 9 ? ' aria-current="page"' : ''}>Master Schedule</button>`;
         if (project.innerHTML !== html) project.innerHTML = html;
       }
@@ -77,7 +75,7 @@
 
       // ---- What is left on a department page ----
       function sections() {
-        // Cards drawn after the page's last pass (POs, cross-checks ...) become foldable here too
+        // Cards drawn after the page's last pass (POs ...) become foldable here too
         if (typeof enhanceCollapsibles === 'function') enhanceCollapsibles();
         const panel = $g(`step-panel-${appState.activeTab}`);
         // The Design card's pop-up (design-card.js) is not a section of the page

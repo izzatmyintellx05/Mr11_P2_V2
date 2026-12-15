@@ -727,7 +727,7 @@ test('meeting requests: POs, Planning records, Site Status and packaging follow 
   const bd = await signedInUser('bd.meeting@example.com', ['BD']);
   const dispatch = await signedInUser('dispatch.pack@example.com', ['DISPATCH']);
   const po = { id: 'po-1', no: 'PO-1', date: '2026-12-01', amount: 1000, note: '' };
-  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'finance@P8': { baseVersion: 0, data: { purchaseOrders: [po], crossChecks: [{ id: 'cc-1', dept: 'PLANNING', date: '2026-12-02', result: 'MATCH', payment: 'Advance', note: '', by: 'F' }] } } } })).data.saved, ['finance@P8']);
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'finance@P8': { baseVersion: 0, data: { purchaseOrders: [po] } } } })).data.saved, ['finance@P8']);
   const badPo = await finance.call('PUT', '/api/state', { changes: { 'finance@P8': { baseVersion: 1, data: { purchaseOrders: [{ ...po, amount: -5 }] } } } });
   assert.ok((badPo.data.invalid || []).length);
   const rec = { planProduction: { P8: { state: 'released', date: '2026-12-03', by: 'P' } }, planPast: {}, poChecks: { 'P8:po-1': { date: '2026-12-03', by: 'P' } },
@@ -774,9 +774,9 @@ test('Finance update: POs link to shipments in any mix, and a PO document names 
   const bd = await signedInUser('bd.ship@example.com', ['BD']);
   // 2 POs in 1 shipment, and PO-B split over 2 shipments
   const pos = [{ id: 'po-a', no: 'PO-A', date: '', amount: null, note: '', shipments: ['MAERSK-1'] }, { id: 'po-b', no: 'PO-B', date: '', amount: 10, note: '', shipments: ['MAERSK-1', 'LORRY-03'] }];
-  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'finance@P7': { baseVersion: 0, data: { purchaseOrders: pos, crossChecks: [] } } } })).data.saved, ['finance@P7']);
+  assert.deepStrictEqual((await finance.call('PUT', '/api/state', { changes: { 'finance@P7': { baseVersion: 0, data: { purchaseOrders: pos } } } })).data.saved, ['finance@P7']);
   for (const shipments of [['MAERSK-1', 'MAERSK-1'], [''], 'MAERSK-1', ['x'.repeat(81)]]) {
-    const res = await finance.call('PUT', '/api/state', { changes: { 'finance@P7': { baseVersion: 1, data: { purchaseOrders: [{ ...pos[0], shipments }], crossChecks: [] } } } });
+    const res = await finance.call('PUT', '/api/state', { changes: { 'finance@P7': { baseVersion: 1, data: { purchaseOrders: [{ ...pos[0], shipments }] } } } });
     assert.ok((res.data.invalid || []).length, JSON.stringify(shipments));
   }
   const file = { id: 'f-' + 'a'.repeat(24), dept: 'FINANCE', kind: 'po', po: 'po-a', name: 'PO-A.pdf', size: 100, type: 'application/pdf', by: 'F', at: '2026-12-08T10:00:00', note: '' };

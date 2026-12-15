@@ -136,10 +136,6 @@
           <button type="button" onclick="openPasswordModal()" id="header-key-btn" class="sf-hbtn" title="Change password" aria-label="Change password"><i data-lucide="key-round" class="w-4 h-4"></i></button>
           <button type="button" onclick="signOut()" class="sf-hbtn" title="Sign out" aria-label="Sign out"><i data-lucide="log-out" class="w-4 h-4"></i></button>
           <div class="sf-chip hidden 2xl:flex"><span>Finance</span><strong id="header-finance-pill">CLEARED (20%)</strong></div>
-          <div id="header-capacity-badge" class="sf-load hidden lg:flex">
-            <span>Plant load <strong id="header-plant-load">75,050 / 110,000 m²</strong></span>
-            <span class="sf-loadbar" aria-hidden="true"><i id="header-load-fill" style="width: 68%"></i></span>
-          </div>
           <button type="button" onclick="resetAllDemoData()" class="sf-hbtn" title="Reset the prototype to its sample data"><i data-lucide="rotate-ccw" class="w-4 h-4"></i><span class="hidden sm:inline">Reset</span></button>
           <button type="button" onclick="exportMR11Workbook()" class="sf-hbtn sf-primary" title="Export the MR11 workbook (.xlsx)" aria-label="Export MR11 workbook"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span class="hidden 2xl:inline">Export MR11</span></button>
           <button type="button" onclick="downloadStandaloneHTML()" class="sf-hbtn" title="Download this page as one HTML file" aria-label="Download standalone HTML"><i data-lucide="download" class="w-4 h-4"></i></button>
@@ -486,74 +482,9 @@
             </div>
             <div id="nca-history" class="overflow-x-auto"></div>
           </div>
-
-        
-          <!-- Plant Capacity Ceiling Simulator (74,200 m² Base vs 110,000 m² Cap) -->
-          <div id="bd-capacity-card" class="bg-white rounded-xl border-2 border-emerald-500 shadow-xs p-5 space-y-4 transition-all">
-            <div class="flex items-center justify-between">
-              <div class="flex items-center gap-2">
-                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="factory" aria-hidden="true" class="lucide lucide-factory w-4 h-4 text-sky-600"><path d="M12 16h.01"></path><path d="M16 16h.01"></path><path d="M3 19a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8.5a.5.5 0 0 0-.769-.422l-4.462 2.844A.5.5 0 0 1 15 10.5v-2a.5.5 0 0 0-.769-.422L9.77 10.922A.5.5 0 0 1 9 10.5V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2z"></path><path d="M8 16h.01"></path></svg>
-                <h3 class="text-sm font-bold text-slate-900" title="An alert only; it never stops work">Plant capacity</h3>
-              </div>
-              <span id="cap-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">WITHIN CAP</span>
-            </div>
-
-            <p class="text-xs text-slate-600 leading-relaxed">
-              Plant capacity: <strong>110,000 m²</strong> a month. Going over raises an alert.
-            </p>
-
-            <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 space-y-2 text-xs">
-              <div class="flex justify-between">
-                <span class="text-slate-500">Existing Committed Plant Load:</span>
-                <span class="font-mono font-bold text-slate-800">74,200 m²</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-500">Remaining Available Capacity:</span>
-                <span class="font-mono font-bold text-emerald-700">35,800 m²</span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-500">This Order NCA Scope:</span>
-                <span class="font-mono font-bold text-sky-700" id="cap-this-order">+850 m²</span>
-              </div>
-              <div class="border-t border-slate-200 pt-1.5 flex justify-between text-sm">
-                <span class="font-bold text-slate-900">Projected Cumulative Load:</span>
-                <span class="font-mono font-extrabold text-emerald-700" id="cap-projected-total">75,050 / 110,000 m²</span>
-              </div>
-            </div>
-
-            <!-- Progress Bar -->
-            <div class="space-y-1">
-              <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
-                <div id="cap-bar-fill" class="h-full bg-emerald-500 transition-all duration-300" style="width: 68.2%;"></div>
-              </div>
-              <div class="flex justify-between text-[10px] font-mono text-slate-500">
-                <span>Base: 74,200 m²</span>
-                <span id="cap-pct-text">68.2% Utilized</span>
-                <span>Cap: 110,000 m²</span>
-              </div>
-            </div>
-
-            <!-- Over-Capacity Alert Banner (Hidden by default) -->
-            <div id="cap-breach-banner" class="hidden p-3 rounded-lg bg-rose-50 border border-rose-300 text-xs text-rose-900 space-y-1">
-              <div class="font-extrabold text-rose-700 flex items-center gap-1.5">
-                <i data-lucide="octagon-alert" class="w-4 h-4"></i> ALERT: PRODUCTION_OVER_CAPACITY
-              </div>
-              <p class="text-[11px] leading-relaxed" id="cap-breach-msg"></p>
-            </div>
-
-            <!-- Interactive Simulation Buttons -->
-            <div class="pt-1 grid grid-cols-1 gap-2">
-              <button onclick="simulateCapacityBreach(true)" class="w-full py-2 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-300 text-rose-800 font-bold text-xs transition cursor-pointer">
-                Simulate Over Capacity (&gt;110,000 m² — Set Order 36,500 m²)
-              </button>
-              <button onclick="simulateCapacityBreach(false)" class="w-full py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-semibold text-xs transition cursor-pointer">
-                Restore Standard Order (850 m² — Total 75,050 m²)
-              </button>
-            </div>
-          </div>
         </div>
 
-        <!-- Right Column: Live Contract Summary & Plant Capacity Ceiling Simulator -->
+        <!-- Right Column: Live Contract Summary -->
         <div class="space-y-6 sf-bd-side">
           
           <!-- Live Pricing Box ($149,795.50 Default) -->
@@ -674,7 +605,6 @@
               <textarea id="bank-paste" rows="4" placeholder="A bank advice email, an SMS or a statement line, for example: Credit advice. USD 29,959.10 received on 16 Nov 2026 from Skyline Tower Phase 2, Ref HSBC-TT-4471, advance payment. Several payments? Leave a blank line between them."></textarea>
               <div class="flex flex-wrap gap-2">
                 <button type="button" onclick="readPastedPayments()" class="sf-btn sf-primary">Read the payment</button>
-                <button type="button" onclick="simulateMailboxAdvice()" class="sf-btn">Try a sample bank advice</button>
               </div>
               <p class="sf-step-label"><span class="sf-step-no">2</span>Check what was read, then confirm</p>
               <div id="pay-paste-preview" class="space-y-3"><p class="text-xs text-slate-500">What the site reads appears here.</p></div>
@@ -792,10 +722,6 @@
             <div>
               <h3 class="text-base font-bold text-slate-900">2. Design Release &amp; Design Complexity Factor (DCF)</h3>
               <p class="text-xs text-slate-500">Set a completion date before marking it Completed.</p>
-            </div>
-            <div class="flex items-center gap-2">
-              <button onclick="simulateInvalidDesignDate()" class="px-2.5 py-1 rounded border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition cursor-pointer">Test 1900-01-29 Date Error</button>
-              <button onclick="restoreValidDesignDate()" class="px-2.5 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold transition cursor-pointer">Reset Valid Dates</button>
             </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
@@ -938,20 +864,8 @@
           </div>
         </div>
 
-        <!-- Right 7 Cols: Capacity and Yard Evidence -->
+        <!-- Right 7 Cols: Yard Evidence -->
         <div class="lg:col-span-7 space-y-6">
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-            <div class="flex items-center justify-between">
-              <div>
-                <h3 class="text-sm font-bold text-slate-900">Plant Monthly Capacity</h3>
-                <p class="text-xs text-slate-500">Alert at 110,000 m²/month (not complexity-weighted); it does not stop work</p>
-              </div>
-              <span class="font-mono text-xs font-bold text-emerald-700" id="prod-cap-label">75,050 / 110,000 m²</span>
-            </div>
-            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
-              <div id="prod-cap-bar" class="h-full bg-sky-600 rounded-full" style="width: 68.2%;"></div>
-            </div>
-          </div>
 
         <div class="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
           <div class="flex items-center justify-between">

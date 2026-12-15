@@ -25,7 +25,7 @@
   // ----- Which part of the shared data each piece of the page belongs to -----
   const FORM_PATTERNS = { form_bd: /^(bd-|pt-)/, form_design: /^(sp-|des-(start|est|act|status|level|final|dcf))/, form_gate: /^(recon-|freight-ref$)/ };
   const SECTION_KEYS = {
-    finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid', 'purchaseOrders', 'crossChecks'],
+    finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid', 'purchaseOrders'],
     bankLines: ['bankLines'],
     nca: ['ncaVersions'],
     shell: ['shellRevisions', 'levels'],
@@ -145,7 +145,7 @@
     appState.streamPlan = { names: [], split: {} };
     appState.typePricing = {};
     ['lineFinance', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
-    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, approvals: [], purchaseOrders: [], crossChecks: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
+    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, approvals: [], purchaseOrders: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
     appState.shellRevisions = [{ rev: 0, status: 'Draft', date: DEMO_TODAY, remarks: 'New project' }];
     propagateBDData();
     recalculateCommercial();
@@ -453,7 +453,6 @@
   };
   window.logActivity = what => { appState.activity.unshift({ who: appState.me ? appState.me.name : '', when: nowStamp(), what }); };
   window.setRole = () => {};
-  window.toggleGateCheck = id => { if (guard(['ADMIN'], 'simulate gate failures')) { appState.simFail[id] = !appState.simFail[id]; baseRefreshAll(); } };
   window.currentUser = () => appState.me;
   window.renderUserChip = () => {
     if (appState.me) $id('header-user').textContent = appState.me.name;
@@ -467,8 +466,6 @@
         if (pattern.test(el.id) && el.id !== 'bd-nca-area') el.disabled = !allowed;
       });
     });
-    const admin = appState.roles.includes('ADMIN');
-    document.querySelectorAll('[onclick^="simulate"],[onclick^="test"],[onclick^="restoreValid"],[onclick^="resetRecon"]').forEach(el => el.classList.toggle('hidden', !admin));
   }
 
   // ----- Password -----
