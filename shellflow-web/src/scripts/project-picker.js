@@ -1,8 +1,8 @@
     // =========================================================================
     // Project picker on the BD and Finance pages (Aiteswar, 15 Dec 2026). These two work on one
     // project at a time and have no table, so the project is chosen here instead of going back to
-    // the Master Schedule and pressing Edit. Choosing one saves this project, opens the other one
-    // and stays on the same page. It sits where the project's name is in the guided layout, and
+    // the Master Schedule and pressing Edit. Choosing one saves this project and puts the other one
+    // on the same page, without loading the site again (swapProject in hosted.js). It sits where the project's name is in the guided layout, and
     // above the page title in the classic one.
     // =========================================================================
     (function () {
@@ -58,7 +58,7 @@
         if (!show) setOpen(false);
         box.hidden = !show;
         document.body.classList.toggle('pp-on', show);
-        btn.querySelector('strong').textContent = appState.projectName || 'Choose a project';
+        if (!switching) btn.querySelector('strong').textContent = appState.projectName || 'Choose a project';
       }
 
       btn.addEventListener('click', () => setOpen(pop.hidden));
@@ -70,10 +70,25 @@
         setOpen(false);
         btn.focus({ preventScroll: true });
         if (id === activeId()) return;
+        const main = document.querySelector('.sf-main');
         switching = true;
         btn.disabled = true;
-        notify('Opening that project…', 'info');
-        try { await window.mr11SwitchProject(id, { page: appState.activeTab }); } finally { switching = false; btn.disabled = false; }
+        btn.setAttribute('aria-busy', 'true');
+        // The page stays up, dimmed and not editable, until the other project is on it
+        btn.querySelector('strong').textContent = item.querySelector('strong').textContent;
+        if (main) main.inert = true;
+        document.body.classList.add('pp-switching');
+        // Let the dimming finish, so the figures change while they are faint
+        await new Promise(done => setTimeout(done, 160));
+        try { await window.mr11SwitchProject(id, { page: appState.activeTab, inPlace: true }); } finally {
+          switching = false;
+          btn.disabled = false;
+          btn.removeAttribute('aria-busy');
+          if (main) main.inert = false;
+          document.body.classList.remove('pp-switching');
+          place();
+          btn.focus({ preventScroll: true });
+        }
       });
       // Up and down move through the list, Enter in the search opens the only or first match, Escape closes
       pop.addEventListener('keydown', e => {

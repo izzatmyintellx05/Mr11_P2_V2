@@ -1456,4 +1456,10 @@ body:not(.sf-guided) .pp { width: fit-content; margin-bottom: 12px; }
 .pp-item[aria-current="true"] { background: #ECFDF5; }
 .pp-item[aria-current="true"] strong { color: var(--verd-deep); }
 .pp-none { margin: 0; padding: 10px; font-size: 12.5px; color: var(--ink-3); }
+.sf-main, .gd-steps { transition: opacity .16s ease; }
+body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
+.pp-btn[aria-busy="true"] { opacity: 1; }
+.pp-btn[aria-busy="true"] svg { animation: pp-pulse .7s ease-in-out infinite alternate; }
+@keyframes pp-pulse { to { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .sf-main, .gd-steps { transition: none; } .pp-btn[aria-busy="true"] svg { animation: none; } }
 @media print { .pp { display: none !important; } }

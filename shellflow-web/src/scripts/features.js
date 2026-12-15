@@ -146,6 +146,8 @@
     const holes = conds => conds.map(c => `<span class="sf-hole${c.met ? ' is-met' : ''}"></span>`).join('');
     const condList = conds => conds.map(c => `<span class="sf-cond" data-met="${c.met}" title="${esc(c.label)}"><span class="sf-hole${c.met ? ' is-met' : ''}" aria-hidden="true"></span>${esc(c.met || !c.miss ? c.label : c.miss)}<span class="sr-only">${c.met ? ': done' : ': still to do'}</span></span>`).join('');
     const lastMet = {};
+    // Another project's conditions are not "just met"
+    window.addEventListener('mr11:project', () => { Object.keys(lastMet).forEach(k => { delete lastMet[k]; }); });
     function renderTies(alerts) {
       STEP_TABS.forEach(tab => {
         const box = $(`sf-ties-${tab}`), tip = $(`sf-tip-${tab}`);

@@ -46,6 +46,8 @@
       return { text, date: readDate(text) || DEMO_TODAY, ref: readRef(text) || 'NO-REF', amount: readAmount(text), desc: desc.slice(0, 300) };
     }
     let pasteDrafts = [];
+    // Payments read but not confirmed stay with the project they were pasted on
+    window.addEventListener('mr11:project', () => { pasteDrafts = []; clearTimeout(window.__payTimer); renderPaymentPaste(); });
 
     function renderPaymentPaste() {
       const box = $('pay-paste-preview');

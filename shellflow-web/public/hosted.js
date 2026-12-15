@@ -235,9 +235,90 @@
     const now = snapshotStrings();
     const unsaved = Object.keys(now).some(n => mayWrite(n) && now[n] !== sentSnapshot[n]);
     if (unsaved && !window.confirm('Your last change to this project could not be saved. Open the other project anyway and lose that change?')) return;
+    // The project picker swaps the project on the page; anything else, or a swap that cannot be done, loads the page again
+    if (after && after.inPlace && await swapProject(id)) return;
     try { localStorage.setItem('mr11.project', id); if (after) sessionStorage.setItem('mr11.afterSwitch', JSON.stringify(after)); } catch {}
     location.reload();
   };
+
+  // ----- Opening another project without loading the page again -----
+  // The page as it was before any project's data went in: what a reload would start from. Every field
+  // and list that belongs to one project goes back to this first, so nothing is left from the last one.
+  let pristine = null;
+  let swapping = false;
+  let swaps = 0;
+  const DEPT_PANELS = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `#step-panel-${n}`);
+  const inPanels = what => [...document.querySelectorAll(DEPT_PANELS.map(p => `${p} ${what}`).join(','))];
+  const copyOf = v => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+  function takePristine() {
+    if (pristine) return;
+    const lists = {};
+    Object.entries(SECTION_KEYS).forEach(([name, keys]) => { if (SCOPED.has(name)) keys.forEach(k => { lists[k] = copyOf(appState[k]); }); });
+    const fields = {};
+    inPanels(':is(input, select, textarea)[id]').forEach(el => { if (el.type !== 'file' && el.type !== 'password') fields[el.id] = { value: el.value, checked: el.checked }; });
+    pristine = { lists, fields };
+  }
+  function backToPristine() {
+    inPanels('form').forEach(f => f.reset());
+    inPanels('input[type="file"]').forEach(el => { el.value = ''; });
+    Object.entries(pristine.fields).forEach(([id, was]) => {
+      const el = $id(id);
+      if (!el) return;
+      if (el.type === 'checkbox' || el.type === 'radio') el.checked = was.checked; else el.value = was.value;
+    });
+    Object.entries(pristine.lists).forEach(([k, v]) => { if (v === undefined) delete appState[k]; else appState[k] = copyOf(v); });
+    const fr = $id('freight-ref');
+    appState.freightRef = fr ? fr.value.trim() : '';
+  }
+  // True when there is nothing more to do; false when the page has to load again instead
+  async function swapProject(id) {
+    if (!pristine || swapping) return false;
+    swapping = true;
+    let started = false;
+    try {
+      const state = await api('/state');
+      // A project with nothing saved yet gets its clean start from a normal load (startNewProject)
+      if (!state.sections[id === 'P1' ? 'form_bd' : `form_bd@${id}`]) return false;
+      for (let i = 0; saving && i < 100; i++) await new Promise(done => setTimeout(done, 100));
+      if (saving) return false;
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      clearTimeout(saveTimer);
+      clearTimeout(reportTimer);
+      // From here to the end nothing waits, so no save can run while two projects are half mixed
+      started = true;
+      applying = true;
+      swaps++;
+      PROJECT = id;
+      window.MR11_ACTIVE_PROJECT = id;
+      try { localStorage.setItem('mr11.project', id); } catch {}
+      window.MR11_OTHERS = {};
+      [OTHER_TRACK, OTHER_FORM, seen, versions].forEach(o => Object.keys(o).forEach(k => { delete o[k]; }));
+      let mine;
+      (window.sfBatch || (work => work()))(() => {
+        backToPristine();
+        mine = localize(state.sections);
+        window.dispatchEvent(new CustomEvent('mr11:project', { detail: { id } }));
+        applyAll(mine);
+      });
+      sentSnapshot = snapshotStrings();
+      resetDemoGateFigures(mine);
+      applyOwnership();
+      baseRefreshAll();
+      applying = false;
+      saveTimer = 0;
+      scheduleAlertReport();
+      return true;
+    } catch (err) {
+      // Nothing was changed yet: stay on this project and say why
+      if (!started) { handleApiError(err, 'The other project could not be opened. Please check your connection.'); return true; }
+      // Half way through, saving stays off (applying) and the page loads again
+      clearTimeout(saveTimer);
+      console.error('[shellflow] Could not open the project in place:', err);
+      return false;
+    } finally {
+      swapping = false;
+    }
+  }
 
   function collect() {
     const out = {};
@@ -330,7 +411,7 @@
   let saving = false;
   let dirtyAgain = false;
   function scheduleSave() {
-    if (applying || !appState.me || appState.me.mustChangePassword) return;
+    if (applying || swapping || !appState.me || appState.me.mustChangePassword) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(saveNow, 700);
   }
@@ -372,9 +453,12 @@
 
   // ----- Other people's changes -----
   async function poll() {
-    if (!appState.me || appState.me.mustChangePassword || document.hidden || saving || saveTimer === null) return;
+    if (!appState.me || appState.me.mustChangePassword || document.hidden || saving || swapping || saveTimer === null) return;
+    const during = swaps;
     try {
       const res = await api('/state/versions');
+      // Another project was opened while this was on its way, so it no longer fits the page
+      if (swapping || during !== swaps) return;
       const changedKeys = Object.keys(res.versions).filter(n => res.versions[n] !== seen[n]);
       const removed = Object.keys(seen).some(n => !(n in res.versions));
       if (removed) { location.reload(); return; }
@@ -382,6 +466,7 @@
       const now = snapshotStrings();
       if (Object.keys(now).some(n => mayWrite(n) && now[n] !== sentSnapshot[n])) return;
       const state = await api('/state');
+      if (swapping || during !== swaps) return;
       const fresh = {};
       changedKeys.forEach(k => { if (state.sections[k]) fresh[k] = state.sections[k]; });
       const mine = localize(fresh);
@@ -712,6 +797,7 @@
   let baseRefreshAll = null;
   async function loadSharedData() {
     const state = await api('/state');
+    takePristine();
     const mine = localize(state.sections);
     if (Object.keys(mine).length) applySections(mine);
     const isNew = PROJECT !== 'P1' && !mine.form_bd;

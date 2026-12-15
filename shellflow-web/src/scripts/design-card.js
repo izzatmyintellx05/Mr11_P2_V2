@@ -20,6 +20,7 @@
       // The project this browser works on (hosted.js reads the same choice when it starts, after this)
       let activeNow = 'P1';
       try { activeNow = localStorage.getItem('mr11.project') || 'P1'; } catch {}
+      window.addEventListener('mr11:project', e => { activeNow = e.detail.id; });
       if (pending && pending.id !== activeNow) pending = null;
       try { sessionStorage.removeItem(OPEN_AFTER); } catch {}
 

@@ -658,6 +658,7 @@
     // The line field whose change is being applied, so the redraw after it is not held back
     let lineChangeSource = null;
     let pendingLineField = null;
+    window.addEventListener('mr11:project', () => { Object.assign(addDraft, { blocks: '', formwork: '', products: [] }); lineChangeSource = null; pendingLineField = null; });
     function changeBdLines(mutate, what) {
       lineChangeSource = pendingLineField;
       pendingLineField = null;
