@@ -521,6 +521,8 @@
     /* On formwork steel the same greys go light instead */
     body :is(.bg-slate-700, .bg-slate-800, .bg-slate-900, .sf-header, [class*="bg-slate-800/"], [class*="bg-slate-900/"]) :is(.text-slate-300, .text-slate-400, .text-slate-500),
     body :is(.bg-slate-700, .bg-slate-800, .bg-slate-900):is(.text-slate-300, .text-slate-400, .text-slate-500) { color: #C9C6BF; }
+    /* The dark receiving form on Site: the label rules above made its labels dark on dark */
+    body #step-panel-8 .bg-slate-900 label { color: #C9C6BF !important; }
     /* Ochre as text, or behind white text, goes one shade deeper */
     body .text-amber-600 { color: #8A560E; }
     body .bg-amber-600.text-white { background-color: #8A560E; }
@@ -1067,7 +1069,7 @@
 @container sfstream (min-width: 560px) {
   .sf-lc-scope { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   /* Building, label and estimated m² on the first row; formwork and product type on the second */
-  .sf-lc-scope > :nth-child(1), .sf-lc-scope > :nth-child(4), .sf-lc-scope > :nth-child(5) { grid-column: span 2; }
+  .sf-lc-scope > :nth-child(1), .sf-lc-scope > :nth-child(4) { grid-column: span 3; }
   .sf-lc-scope > :nth-child(2), .sf-lc-scope > :nth-child(3) { grid-column: span 3; }
   .sf-lc-scope > :nth-child(5) { order: 1; }
   .sf-lc-scope > :nth-child(4) { order: 2; }

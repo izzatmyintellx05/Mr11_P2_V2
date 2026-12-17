@@ -124,7 +124,7 @@ async function sendDigest({ store, mailer, site, today }) {
   const counts = {};
   for (const user of users) {
     const seen = user.alertsSeen || [];
-    const mine = alerts.filter(a => isFor(user, a) && !seen.includes(a.id));
+    const mine = alerts.filter(a => ALERT_RULES[a.rule] && isFor(user, a) && !seen.includes(a.id));
     if (!mine.length) continue;
     const r = await sendOnce({ store, mailer, key: `digest:${today}`, user, mail: digestEmail(user, mine, site, today), budget });
     counts[r] = (counts[r] || 0) + 1;

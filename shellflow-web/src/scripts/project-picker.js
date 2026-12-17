@@ -28,7 +28,7 @@
       function projects() {
         const out = mr11RowsKeepLive().filter(r => r.isLive || r._otherProject).map(r => ({
           id: r.isLive ? activeId() : r.key, name: String(r.customerProject || '').trim(),
-          facts: [r.projectNo, r.shortName, r.country].map(x => String(x || '').trim()).filter(Boolean)
+          facts: [lineNoOf(r), r.shortName, r.country].map(x => String(x || '').trim()).filter(Boolean)
         }));
         // A project that was added but has nothing saved yet is only on the project list
         (window.MR11_PROJECTS || []).forEach(p => {

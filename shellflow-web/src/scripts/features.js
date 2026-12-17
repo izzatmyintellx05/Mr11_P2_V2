@@ -12,7 +12,7 @@
       5: { step: 4, name: 'Planning', purpose: 'Panel register, series entry and processed m²', icon: 'calendar-range' },
       4: { step: 5, name: 'Production', purpose: 'Daily produced m², not-produced reasons and yard readiness', icon: 'factory' },
       6: { name: 'Dispatch Readiness', purpose: 'Five-point dispatch gate and the 4-way m² check', icon: 'shield-check' },
-      7: { step: 6, name: 'Dispatch', purpose: 'Local and overseas dispatch, readiness gate, lorries and ETD log', icon: 'truck' },
+      7: { step: 6, name: 'Dispatch', purpose: 'Local and overseas dispatch, readiness gate and ETD log', icon: 'truck' },
       8: { step: 7, name: 'Site Receiving', purpose: 'Deliveries and site progress', icon: 'hard-hat' },
       9: { step: 8, name: 'Master Schedule', purpose: 'The MR11 master operations ledger: every contract, live from steps 1 to 7', icon: 'sheet' },
       18: { name: 'My Work', purpose: 'Everything waiting on you, in one list', icon: 'inbox' },
@@ -117,18 +117,12 @@
         }
         case 7: return [
           check('Freight reference saved', () => appState.freightRef, 'No freight reference saved'),
-          check('A lorry has gone out', () => appState.lorries.some(l => l.row === 'LIVE' && l.status !== 'Cancelled'), 'No lorry logged yet'),
-          check('No lorry is late', () => !appState.lorries.some(l => activeLorry(l) && l.date < DEMO_TODAY),
-            () => `${count(appState.lorries.filter(l => activeLorry(l) && l.date < DEMO_TODAY).length, 'lorry is', 'lorries are')} late`),
-          check('No lorry is overloaded', () => !appState.lorries.some(l => l.m2 > l.cap && l.status !== 'Cancelled'),
-            () => `${count(appState.lorries.filter(l => l.m2 > l.cap && l.status !== 'Cancelled').length, 'lorry is', 'lorries are')} overloaded`)
+          check('Something has been shipped', () => mr11RowsKeepLive()[0].shippedM2 > 0, 'Nothing shipped yet')
         ];
         case 8: return [
           check('A delivery is recorded', () => appState.siteRegister.length > 0, 'No delivery recorded yet'),
           check('Every delivery has evidence', () => appState.siteRegister.length > 0 && appState.siteRegister.every(x => x.evidence),
             () => (appState.siteRegister.length ? `${count(appState.siteRegister.filter(x => !x.evidence).length, 'delivery has', 'deliveries have')} no evidence` : 'No delivery recorded yet')),
-          check('Departed lorries are received', () => appState.lorries.filter(l => l.row === 'LIVE' && l.status === 'Departed').every(l => appState.siteRegister.some(x => x.lorry === l.id)),
-            () => `${count(appState.lorries.filter(l => l.row === 'LIVE' && l.status === 'Departed' && !appState.siteRegister.some(x => x.lorry === l.id)).length, 'departed lorry', 'departed lorries')} not received`),
           check('Site progress within shipped m²', () => appState.siteProgressM2 <= mr11RowsKeepLive()[0].shippedM2, 'Site progress is more than the shipped m²')
         ];
         case 9: return [
@@ -307,7 +301,7 @@
           marker(r.etd, 'ship', 'Planned departure')
         ].join('');
         const flagHtml = flags.map(([tone, text]) => `<span class="sf-flag" data-tone="${tone}">${esc(text)}</span>`).join(' ');
-        return `<div class="sf-gantt-label"><strong title="${esc(r.customerProject.trim())}">${esc(r.customerProject.trim())}</strong><span>${esc(r.projectNo)} · ${esc(r.country)}</span>${flagHtml ? `<div>${flagHtml}</div>` : ''}</div>
+        return `<div class="sf-gantt-label"><strong title="${esc(r.customerProject.trim())}">${esc(r.customerProject.trim())}</strong><span>${esc(lineNoOf(r))} · ${esc(r.country)}</span>${flagHtml ? `<div>${flagHtml}</div>` : ''}</div>
           <div class="sf-gantt-lane"><span class="sf-now" style="left:${now}%" aria-hidden="true"></span>${bars}${ms}</div>`;
       }).join('');
       $('tl-gantt').innerHTML = list.length
@@ -325,7 +319,7 @@
       ].join('');
       const cell = v => (isDate(v) ? fmtDate(v) : v ? `<span style="color:#8A560E;font-weight:600">${esc(v)}</span>` : '<span style="color:var(--ink-3)">Not yet</span>');
       $('tl-table').innerHTML = `<thead><tr><th>Project</th><th>Advance</th><th>Shell plan</th><th>Design</th><th>Produced</th><th>Dispatch</th><th class="text-right">Forecast m²</th><th>Needs attention</th></tr></thead><tbody>${list.map(({ r, flags }) => `<tr>
-        <td><strong>${esc(r.customerProject.trim())}</strong><div style="color:var(--ink-3)">${esc(r.projectNo)}</div></td>
+        <td><strong>${esc(r.customerProject.trim())}</strong><div style="color:var(--ink-3)">${esc(lineNoOf(r))}</div></td>
         <td>${cell(r.paymentDate)}</td><td>${cell(r.shellDate)}</td><td>${cell(r.designDate)}</td><td>${cell(r.producedDate)}</td><td>${cell(r.dispatchDate || r.etd)}</td>
         <td class="text-right">${fmtNum(r.monthsM2.reduce((a, b) => a + b, 0), 0)}</td><td>${flags.map(f => esc(f[1])).join(', ') || '<span style="color:var(--ink-3)">Nothing</span>'}</td></tr>`).join('')}</tbody>`;
     }
@@ -347,12 +341,11 @@
       if (shown('[onclick="downloadStandaloneHTML()"]')) add('Actions', 'download', 'Download this page as one HTML file', 'Works without a server', () => downloadStandaloneHTML(), 'download html offline');
       add('Actions', 'key-round', 'Change my password', '', () => openPasswordModal(), 'security');
       add('Actions', 'log-out', 'Sign out', '', () => signOut(), 'logout');
-      allMr11Rows().forEach(r => add('Projects', 'building-2', r.customerProject.trim(), `${r.projectNo} · ${r.country} · ${r.pic} · ${r.status}`, () => {
+      allMr11Rows().forEach(r => add('Projects', 'building-2', r.customerProject.trim(), `${lineNoOf(r)} · ${r.country} · ${r.pic} · ${r.status}`, () => {
         switchTab(9);
         if ($('mr11-search')) { $('mr11-search').value = r.projectNo; renderMR11PipelineTab(); }
       }, `${r.buildingStream} ${r.po}`));
       if (tabAllowed(1)) appState.ncaVersions.forEach(v => add('NCA versions', 'ruler', `NCA v${v.version} · ${fmtNum(v.qty)} m²`, `${v.status === 'REJECTED' ? 'rejected · ' : ''}${fmtDate(v.date)}`, () => switchTab(1), 'nca'));
-      appState.lorries.forEach(l => add('Lorries', 'truck', `${l.id} · ${l.ref || ''}`, `${l.status} · ${fmtDate(l.date)} · ${rowLabel(l.row)}`, () => switchTab(tabAllowed(7) ? 7 : 9), `lorry ${l.dest}`));
       computeAlerts().filter(a => a.decision !== 'RESOLVED' && a.forMe).forEach(a => add('Alerts', 'bell-ring', a.message, `${a.severity.toLowerCase()} · for ${a.dept}`, () => switchTab(tabAllowed(a.tab) ? a.tab : 10), `${a.rule} alert`));
       appState.approvals.filter(a => a.status === 'PENDING').forEach(a => add('Approvals', 'clipboard-check', `${rowLabel(a.row)}: ${a.type === 'DELETE' ? 'delete row' : MR11_FIELD_LABELS[a.field]}`, `Waiting · ${a.by}`, () => switchTab(11), 'approval pending'));
       return items;
@@ -369,7 +362,7 @@
         return [...recent, ...cmdItems.filter(i => i.group === 'Pages' || i.group === 'Actions')];
       }
       const tokens = q.split(/\s+/).filter(Boolean);
-      const order = { Pages: 0, Actions: 1, Projects: 2, 'NCA versions': 3, Lorries: 4, Approvals: 5, Alerts: 6 };
+      const order = { Pages: 0, Actions: 1, Projects: 2, 'NCA versions': 3, Approvals: 4, Alerts: 5 };
       return cmdItems.filter(i => tokens.every(t => i.hay.includes(t)))
         .map(i => { const l = i.label.toLowerCase(); return { ...i, score: (l.startsWith(q) ? 100 : 0) + (l.split(/[\s·:,]+/).some(w => w.startsWith(tokens[0])) ? 40 : 0) + (l.includes(q) ? 20 : 0) - order[i.group] }; })
         .sort((a, b) => b.score - a.score || order[a.group] - order[b.group])
@@ -386,7 +379,7 @@
         const g = item.group !== group ? `<div class="sf-cmdk-group" role="presentation">${esc(item.group)}</div>` : '';
         group = item.group;
         return `${g}<div class="sf-cmdk-opt" role="option" id="sf-opt-${i}" aria-selected="${i === cmdActive}" onmousemove="setCommandActive(${i})" onclick="runCommand(${i})">${icon(item.icon)}<span>${markMatch(item.label, tokens)}</span><span class="sf-hint">${esc(item.hint)}</span></div>`;
-      }).join('') : `<p class="sf-empty">Nothing matches "${esc(input.value)}". Try a project number, a lorry, or a page name.</p>`;
+      }).join('') : `<p class="sf-empty">Nothing matches "${esc(input.value)}". Try a project number or a page name.</p>`;
       input.setAttribute('aria-activedescendant', cmdShown.length ? `sf-opt-${cmdActive}` : '');
       refreshIcons();
     }
@@ -456,7 +449,7 @@
         ${section('Pipeline', 'Pipeline by status', [1, 2])}
         ${section('Dispatch Gate', 'Dispatch gate', [])}
         ${section('Reconciliation', '4-way reconciliation', [1, 2, 3, 4])}
-        ${section('Lorry Forecast', 'Lorry forecast', [1, 2, 3])}
+        ${section('Lorry Forecast', 'Lorry forecast', [1, 2])}
         ${section('Alerts', 'Open alerts', [])}`);
     }
     function ceoPrint() {

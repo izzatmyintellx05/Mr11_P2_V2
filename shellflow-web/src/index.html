@@ -122,7 +122,7 @@
           <span class="sf-brand-tag"><span class="sf-tag-long">MR11 · Phase 2 </span><!--@if single-->prototype<!--@endif--></span>
         </a>
         <button type="button" id="sf-search-btn" class="sf-search" onclick="openCommand()" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K">
-          <i data-lucide="search" class="w-4 h-4"></i><span>Search pages, projects, NCAs, lorries</span><kbd>Ctrl K</kbd>
+          <i data-lucide="search" class="w-4 h-4"></i><span>Search pages, projects, NCAs</span><kbd>Ctrl K</kbd>
         </button>
         <div class="sf-actions">
           <div class="sf-role">
@@ -234,8 +234,10 @@
                 <input type="text" id="bd-pic-name" value="Alex Tan" required aria-required="true" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
               </div>
               <div>
-                <label class="sf-bd-label">Project No. (made automatically)</label>
-                <input type="text" id="bd-project-no" value="260011" oninput="propagateBDData()" class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-semibold text-slate-900 focus:ring-2 focus:ring-sky-500 outline-none">
+                <label for="project-no-show" class="sf-bd-label">Project no. (made automatically)</label>
+                <!-- The saved code (261110) stays as it is; the page shows it with the full year (2026-1110) -->
+                <input type="hidden" id="bd-project-no" value="260011">
+                <input type="text" id="project-no-show" readonly class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-semibold text-slate-900 bg-slate-50 outline-none">
                 <p id="bd-project-no-hint" class="text-[11px] text-slate-500 mt-1"></p>
               </div>
               <div>
@@ -369,7 +371,7 @@
                 </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-4 text-xs sf-bd-fields">
               <div>
-                <label class="sf-bd-label">NCA (m², total of the lines)</label>
+                <label class="sf-bd-label">Actual m² (total of the lines)</label>
                 <input type="number" id="bd-nca-area" value="850" readonly class="w-full px-3 py-2 bg-slate-100 border border-slate-300 rounded-lg font-mono font-bold text-slate-900" title="The total of the MR11 lines. Change a line's m² (BD's estimate) or its stream split (Shell Plan)">
               </div>
 
@@ -494,7 +496,7 @@
 
             <div class="space-y-2.5 text-xs">
               <div class="flex justify-between text-slate-300">
-                <span>NCA (total of the lines)</span>
+                <span>Actual m²</span>
                 <span class="font-mono font-bold text-white" id="summary-area">850.00 m²</span>
               </div>
               <div class="flex justify-between text-slate-300">
@@ -518,7 +520,7 @@
                 <span class="font-mono" id="summary-surcharge">+$6.545 / m²</span>
               </div>
               <div class="border-t border-slate-800 pt-2.5 flex justify-between items-baseline">
-                <span class="font-bold text-slate-200">Final price per m²</span>
+                <span class="font-bold text-slate-200">Final price per m² (new only)</span>
                 <span class="font-mono text-base font-bold text-sky-400" id="summary-unit-rate">$176.23 / m²</span>
               </div>
             </div>
@@ -551,7 +553,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="landmark" aria-hidden="true" class="lucide lucide-landmark w-5 h-5"><path d="M10 18v-7"></path><path d="M11.119 2.205a2 2 0 0 1 1.762 0l7.84 3.846A.5.5 0 0 1 20.5 7h-17a.5.5 0 0 1-.22-.949z"></path><path d="M14 18v-7"></path><path d="M18 18v-7"></path><path d="M3 22h18"></path><path d="M6 18v-7"></path></svg>
           </div>
           <div>
-            <h2 class="text-sm font-bold text-slate-900">Payment lines &amp; bank-line matching</h2>
+            <h2 class="text-sm font-bold text-slate-900">Payments and invoices</h2>
             <p class="text-xs text-slate-600">Contract value: <strong class="font-mono" id="fin-banner-total">$149,795.50</strong></p>
           </div>
         </div>
@@ -564,12 +566,13 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Payment Lines (Synced with BD Terms &amp; Total)</h3>
-                <p class="text-xs text-slate-500">Confirm a line to record the payment.</p>
+                <h3 class="text-sm font-bold text-slate-900">Payment lines (from BD's terms and total)</h3>
+                <p class="text-xs text-slate-500" id="fin-currency"></p>
               </div>
               <div class="text-right">
                 <span class="text-[10px] uppercase font-bold text-slate-400 block">BD Contract Total</span>
                 <span class="text-base font-mono font-extrabold text-emerald-600" id="fin-table-header-total">$149,795.50</span>
+                <span class="block text-[11px] text-slate-500 font-mono" id="fin-total-local"></span>
               </div>
             </div>
             <div class="overflow-x-auto">
@@ -578,9 +581,10 @@
                   <tr>
                     <th class="py-2.5 px-3">Milestone</th>
                     <th class="py-2.5 px-3">Split %</th>
-                    <th class="py-2.5 px-3">Invoice Amount (USD)</th>
-                    <th class="py-2.5 px-3">Actual Received (USD)</th>
-                    <th class="py-2.5 px-3">Payment Date</th>
+                    <th class="py-2.5 px-3">Amount due</th>
+                    <th class="py-2.5 px-3">Invoice and FX rate</th>
+                    <th class="py-2.5 px-3">Received (USD)</th>
+                    <th class="py-2.5 px-3">Last payment</th>
                     <th class="py-2.5 px-3">Status</th>
                   </tr>
                 </thead>
@@ -589,11 +593,20 @@
             </div>
           </div>
 
+          <!-- Payments keyed in by hand, also part payments (finance-pay.js) -->
+          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+            <div class="border-b border-slate-100 pb-3">
+              <h3 class="text-sm font-bold text-slate-900">Key in a payment</h3>
+              <p class="text-xs text-slate-500">Type each payment as it comes in. A part payment shows as PARTIAL until the rest arrives.</p>
+            </div>
+            <div id="fin-pay-entry" class="space-y-3 text-xs"></div>
+          </div>
+
           <!-- Bank Line Matching -->
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">Confirm a payment</h3>
+                <h3 class="text-sm font-bold text-slate-900">Or read it from a bank message</h3>
                 <p class="text-xs text-slate-500">Paste the bank's message. The amount, date and matching payment are filled in for you.</p>
               </div>
               <span id="fin-auto-pill" class="text-xs font-mono bg-slate-100 px-2.5 py-1 rounded text-slate-700">Auto-confirm: OFF</span>
@@ -657,7 +670,7 @@
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <div>
               <h3 class="text-base font-bold text-slate-900">1. Shell Plan Submission (2D/3D General Arrangement)</h3>
-              <p class="text-xs text-slate-500">Each resubmission adds a revision.</p>
+              <p class="text-xs text-slate-500">Dates and status for the project, then each stream and building type on its own.</p>
             </div>
             <span id="sp-clock-pill" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Shell-plan clock: 14 days</span>
           </div>
@@ -678,17 +691,28 @@
               <label class="block font-semibold text-slate-700 mb-1.5">Approved Date</label>
               <input type="date" id="sp-act-date" value="2026-11-01" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
             </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1.5">To Be Approved On</label>
+              <input type="date" id="sp-due-date" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1.5">Model Shared to Head Office</label>
+              <input type="date" id="sp-ho-date" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
+              <input type="hidden" id="sp-plan-count">
+            </div>
           </div>
           <div id="sp-validation-banner" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center gap-2.5 text-emerald-900">
             <span id="sp-validation-text"></span>
           </div>
           <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end text-xs">
               <div>
                 <label class="block text-slate-600 mb-1">Shell Plan Status</label>
                 <select id="sp-rev-select" onchange="validateShellPlanSchedule()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">
                   <option value="Approved" selected>Approved</option>
                   <option value="Reapprove">Reapprove</option>
+                  <option value="Partly Approved">Partly Approved</option>
+                  <option value="To Be Approved">To Be Approved</option>
                   <option value="Submitted">Submitted</option>
                   <option value="Pending Consultant Drawings">Pending Consultant Drawings</option>
                 </select>
@@ -697,7 +721,12 @@
                 <label class="block text-slate-600 mb-1">Remarks (shell model update, correction, client changes)</label>
                 <input type="text" id="sp-remarks" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg" value="Client frozen shell">
               </div>
-              <button onclick="addShellRevision()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Record Resubmission (New Revision)</button>
+            </div>
+            <p id="sp-follow-note" class="text-[11px] text-slate-500" hidden>The status and approval dates above follow the shell plans below.</p>
+            <div class="space-y-2">
+              <span class="text-xs font-bold text-slate-900">Shell plans by stream and building type</span>
+              <p class="text-[11px] text-slate-500">Revisions are letters. Approving a letter freezes it; a customer change after that starts the next one.</p>
+              <div id="sp-plans" class="space-y-3 text-xs"></div>
             </div>
             <div id="sp-history" class="space-y-1.5 text-[11px]"></div>
             <div class="space-y-2">
@@ -746,9 +775,22 @@
               <input type="text" id="des-level" value="L1 to L12" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium">
             </div>
             <div>
+              <label class="block font-semibold text-slate-700 mb-1.5">Holing Completion Date</label>
+              <input type="date" id="des-holing-date" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
+            </div>
+            <div>
               <label class="block font-semibold text-slate-700 mb-1.5">Total Quantity Ordered m² (Design Final)</label>
               <input type="number" id="des-final-m2" value="850" oninput="runFourWayRecon()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl font-mono font-bold text-slate-800">
             </div>
+          </div>
+          <!-- Planning reads these on its own sheet (16 Dec 2026) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+            <div><label for="des-remarks" class="block font-semibold text-slate-700 mb-1.5">Remarks for Planning</label>
+              <textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800"></textarea></div>
+            <div><label for="des-acc-remarks" class="block font-semibold text-slate-700 mb-1.5">Accessories (remarks)</label>
+              <textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800"></textarea></div>
+            <div><label for="des-holing-remarks" class="block font-semibold text-slate-700 mb-1.5">Holing (remarks)</label>
+              <textarea id="des-holing-remarks" rows="2" maxlength="500" onchange="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800"></textarea></div>
           </div>
           <div id="des-validation-banner" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center gap-2.5 text-emerald-900">
             <span id="des-validation-text"></span>
@@ -1014,8 +1056,8 @@
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
           <div>
-            <h2 class="text-base font-bold text-slate-900">Lorries &amp; shipping<span class="hidden" aria-hidden="true"> (<span id="log-cap-label">450</span> m² per lorry)</span></h2>
-            <p class="text-xs text-slate-500">Project: <strong id="log-proj-label">Skyline Tower Phase 2</strong> (<span id="log-bldg-label">Tower A - Podium &amp; Core</span>)</p>
+            <h2 class="text-base font-bold text-slate-900">Shipping</h2>
+            <p class="text-xs text-slate-500">Project: <strong id="log-proj-label">Skyline Tower Phase 2</strong> (<span class="hidden" id="log-cap-label">450</span><span id="log-bldg-label">Tower A - Podium &amp; Core</span>)</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
             <select id="log-stream-select" aria-label="Stream" class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"></select>
@@ -1034,35 +1076,11 @@
             <span class="text-indigo-700 font-semibold block">Lorries Needed, Next 8 Weeks</span>
             <span class="text-2xl font-extrabold font-mono text-indigo-900" id="log-lorry-count">0</span>
           </div>
-          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
-            <span class="text-slate-600 font-semibold block">Lorries Planned</span>
-            <span class="text-2xl font-extrabold font-mono text-slate-900" id="log-lorry-planned">0</span>
-          </div>
           <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
             <span class="text-emerald-700 font-semibold block">Departure Alert to Client &amp; PIC</span>
             <span class="text-sm font-bold text-emerald-900 block mt-1">In-platform alert on ATD</span>
             <span class="text-[11px] text-emerald-800">Email or Teams needs MFE IT</span>
           </div>
-        </div>
-
-        <!-- Local and outstation lorries (2 Dec 2026 meetings, 4 Dec follow-up): a log of the lorries
-             that went out, in place of booking lorries ahead. dispatch-logs.js moves it under the
-             Local projects sheet. -->
-        <div id="lorry-log" class="space-y-3">
-          <div>
-            <h3 class="text-sm font-bold text-slate-900">Local and outstation lorries</h3>
-            <p class="text-xs text-slate-500">Each lorry that went out, local or outstation. It counts as shipped at once and Site confirms when it arrives.</p>
-          </div>
-          <div class="mf-form">
-            <label>MR11 row *<select id="lorry-row" class="mf-in"></select></label>
-            <label>Date went out *<input type="date" id="lorry-date" value="2026-11-19" class="mf-in"></label>
-            <label>Local / Outstation *<select id="lorry-kind" class="mf-in"><option>Local</option><option>Outstation</option></select></label>
-            <label>Plate / reference<input type="text" id="lorry-ref" maxlength="80" class="mf-in mf-mono"></label>
-            <label>Destination<input type="text" id="lorry-dest" maxlength="200" class="mf-in"></label>
-            <label>Load (m²) *<input type="number" id="lorry-m2" min="0" step="0.01" class="mf-in"></label>
-            <div class="mf-form-go"><button type="button" onclick="logLorry()" class="mf-btn mf-primary">Add lorry</button></div>
-          </div>
-          <div id="lorry-table" class="overflow-x-auto"></div>
         </div>
 
         <div class="hidden" aria-hidden="true"><div id="lorry-forecast"></div></div>
@@ -1137,16 +1155,16 @@
               </div>
             </div>
             <div>
-              <label class="block text-[10px] text-slate-400 uppercase mb-1">Departed Lorry Received</label>
-              <select id="site-lorry-select" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono"></select>
+              <label for="site-m2" class="block text-[10px] text-slate-400 uppercase mb-1">Received (m²)</label>
+              <input type="number" id="site-m2" min="0" step="0.01" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono">
             </div>
             <div>
               <label class="block text-[10px] text-slate-400 uppercase mb-1">Condition &amp; Handover Note</label>
-              <input type="text" id="site-note-input" value="All pallets intact, zero transit damage" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white">
+              <input type="text" id="site-note-input" placeholder="For example: all pallets intact" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white">
             </div>
             <div>
               <label class="block text-[10px] text-slate-400 uppercase mb-1">Evidence (Photo, Email, PO or Document Link)</label>
-              <input type="text" id="site-evidence" placeholder="e.g. IMG_SITE_LORRY02.jpg" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white">
+              <input type="text" id="site-evidence" placeholder="Photo name, delivery order or link" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white">
             </div>
             <button onclick="confirmSiteDelivery()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs transition cursor-pointer">
               Confirm Site Handover (DELIVERED)
@@ -1155,6 +1173,12 @@
         </div>
 
         <div class="lg:col-span-7 space-y-6">
+          <!-- What Shell Plan has for this project (shell-plans.js) -->
+          <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
+            <div><h3 class="text-sm font-bold text-slate-900">From Shell Plan</h3>
+            <p class="text-xs text-slate-500">Each stream's building type, approved revision and m². Shell Plan keeps these.</p></div>
+            <div id="site-shell" class="space-y-3 text-xs"></div>
+          </div>
           <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
             <h3 class="text-sm font-bold text-slate-900">Site Delivery Register (Replaces WhatsApp Chats)</h3>
             <div id="site-delivery-list" class="space-y-2.5 text-xs"></div>
@@ -1743,7 +1767,7 @@
 
   <div id="sf-cmdk" class="sf-cmdk" role="dialog" aria-modal="true" aria-label="Search MR11 System" onclick="if (event.target === this) closeCommand()">
     <div class="sf-cmdk-box">
-      <div class="sf-cmdk-input"><i data-lucide="search"></i><input id="sf-cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="sf-cmdk-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search pages, projects, NCAs, lorries and alerts"></div>
+      <div class="sf-cmdk-input"><i data-lucide="search"></i><input id="sf-cmdk-input" type="text" role="combobox" aria-expanded="true" aria-controls="sf-cmdk-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Search pages, projects, NCAs and alerts"></div>
       <div id="sf-cmdk-list" class="sf-cmdk-list" role="listbox" aria-label="Results"></div>
       <div class="sf-cmdk-foot"><span><kbd>↑</kbd><kbd>↓</kbd>Move</span><span><kbd>Enter</kbd>Open</span><span><kbd>Esc</kbd>Close</span></div>
     </div>
@@ -1759,6 +1783,7 @@
   <script><!--@include scripts/mr11-tools.js--></script>
   <script><!--@include scripts/line-tracking.js--></script>
   <script><!--@include scripts/stream-plan.js--></script>
+  <script><!--@include scripts/finance-pay.js--></script>
   <script><!--@include scripts/payment-paste.js--></script>
   <script><!--@include scripts/step-guide.js--></script>
   <script><!--@include scripts/header-scope.js--></script>
@@ -1776,6 +1801,7 @@
   <script><!--@include scripts/dispatch-logs.js--></script>
   <script><!--@include scripts/short-names.js--></script>
   <script><!--@include scripts/viacron-upload.js--></script>
+  <script><!--@include scripts/shell-plans.js--></script>
   <script><!--@include scripts/design-card.js--></script>
   <script><!--@include scripts/guided.js--></script>
   <script><!--@include scripts/project-picker.js--></script>

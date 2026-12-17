@@ -21,7 +21,7 @@ The server enforces all of this, so it holds even if someone edits the page in t
 
 ### Finding your way around
 
-- **Search (Ctrl K, or /).** Type to jump to any page, project, NCA version, lorry, alert or approval, or to run an action such as printing or exporting. Arrow keys move, Enter opens, Esc closes. Search only shows what that person may open.
+- **Search (Ctrl K, or /).** Type to jump to any page, project, NCA version, alert or approval, or to run an action such as printing or exporting. Arrow keys move, Enter opens, Esc closes. Search only shows what that person may open.
 - **Tie holes on each step.** The dots on each step in the menu fill in as that step's gate conditions are met. Hover or focus a step to see which conditions are met; the page heading lists them too.
 - **Page links.** Every page has its own address, for example `#timeline` or `#my-work`, so links can be shared and the browser's Back and Forward buttons work.
 - **Collapsible sections.** Every section with a heading folds with the arrow at the start of its heading, and pages with several sections have Collapse all / Expand all. The browser remembers what each person folded. On the MR11 Master Schedule, the filters and column choices fold away too.

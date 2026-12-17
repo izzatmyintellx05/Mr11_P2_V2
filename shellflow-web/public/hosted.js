@@ -23,12 +23,12 @@
   }
 
   // ----- Which part of the shared data each piece of the page belongs to -----
-  const FORM_PATTERNS = { form_bd: /^(bd-|pt-)/, form_design: /^(sp-|des-(start|est|act|status|level|final|dcf))/, form_gate: /^(recon-|freight-ref$)/ };
+  const FORM_PATTERNS = { form_bd: /^(bd-|pt-)/, form_design: /^(sp-|des-(start|est|act|status|level|final|dcf|holing|acc|remarks))/, form_gate: /^(recon-|freight-ref$)/ };
   const SECTION_KEYS = {
-    finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid', 'purchaseOrders'],
+    finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid', 'purchaseOrders', 'payReceipts', 'payInvoices'],
     bankLines: ['bankLines'],
     nca: ['ncaVersions'],
-    shell: ['shellRevisions', 'levels'],
+    shell: ['shellRevisions', 'levels', 'shellPlans'],
     items: ['items'],
     panels: ['panels', 'panelLog', 'planningSeries'],
     yard: ['yardEvidence', 'confirmOver'],
@@ -43,7 +43,7 @@
     updates: ['updates'],
     notes: ['notes'],
     comments: ['comments'],
-    lines: ['mr11Lines', 'typePricing', 'blockNca'],
+    lines: ['mr11Lines', 'typePricing', 'blockNca', 'towerLme'],
     // Planning's records across projects, Site Status, and each project's attached documents
     planning: ['planningProjects', 'planProduction', 'planPast', 'poChecks'],
     siteStatus: ['siteItems'],
@@ -120,7 +120,7 @@
   // Any other project starts at 0: one with no saved figures, and one that saved that sample copy before
   // this fix (it has no lorry and no produced panel of its own, so the figures cannot be its own). Done
   // after the snapshot, so whoever may save the figures saves the correction.
-  function resetDemoGateFigures(mine) {
+  function resetSampleFigures(mine) {
     if (PROJECT === 'P1') return;
     const prod = $id('recon-prod-input'), ship = $id('recon-ship-input');
     if (!prod || !ship) return;
@@ -128,8 +128,39 @@
     if (!mine.form_gate || copied) { prod.value = 0; ship.value = 0; appState.confirmOver = false; }
     // The same goes for the sample freight booking: a project has none until Dispatch confirms one
     const fr = $id('freight-ref');
+    // (startNewProject has just filled a brand-new project, its first NCA included)
+    if (mine.form_bd) Object.entries(EMPTY).forEach(([name, empty]) => { if (!mine[name]) Object.assign(appState, copyOf(empty)); });
+    const revs = appState.shellRevisions || [];
+    if (revs.length === 1 && revs[0].date === '2026-11-01' && revs[0].remarks === 'Client frozen shell') appState.shellRevisions = [];
+    clearSampleDesign(!mine.form_design);
+    recalculateCommercial();
+    validateShellPlanSchedule();
+    validateDesignSchedule();
     if (fr && (!mine.form_gate || (fr.value.trim() === 'MAERSK-88120' && !(appState.lorries || []).length))) { fr.value = ''; appState.freightRef = ''; }
   }
+  // Shell Plan and Design start blank too. The page's fields hold the first project's sample figures, and
+  // projects added before 16 Dec 2026 saved that copy. Each of the two parts is cleared only where its
+  // dates are still exactly the sample's, and only the fields nobody has changed since
+  const DESIGN_START = {
+    sp: { dates: ['sp-start-date', 'sp-sub-date', 'sp-est-date', 'sp-act-date'], clean: { 'sp-rev-select': 'Pending Consultant Drawings', 'sp-remarks': '' } },
+    des: { dates: ['des-start-date', 'des-est-date', 'des-act-date'], clean: { 'des-status': 'To Start', 'des-level': '', 'des-final-m2': '', 'des-dcf-multiplier': 'Standard' } }
+  };
+  function clearSampleDesign(all) {
+    const sample = id => (pristine && pristine.fields[id] ? pristine.fields[id].value : '');
+    Object.values(DESIGN_START).forEach(part => {
+      const copied = part.dates.every(id => $id(id) && $id(id).value === sample(id));
+      if (!all && !copied) return;
+      part.dates.forEach(id => { $id(id).value = ''; });
+      Object.entries(part.clean).forEach(([id, v]) => { const el = $id(id); if (el && (all || el.value === sample(id))) el.value = v; });
+    });
+  }
+  // What a project other than the first has in a part nobody has saved yet: nothing, not the sample
+  const EMPTY = {
+    finance: { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, purchaseOrders: [], payReceipts: [], payInvoices: {} },
+    nca: { ncaVersions: [] }, shell: { shellRevisions: [], levels: [], shellPlans: [] }, items: { items: [] },
+    panels: { panels: [], panelLog: [], planningSeries: [] }, yard: { yardEvidence: [], confirmOver: false },
+    logistics: { lorries: [], etdLog: [], sailedM2: 0, packLog: [] }, site: { siteRegister: [], siteProgressM2: 0 }
+  };
   function startNewProject() {
     let plan = {};
     try { plan = JSON.parse(sessionStorage.getItem('mr11.newProject') || '{}'); } catch {}
@@ -145,13 +176,27 @@
     appState.streamPlan = { names: [], split: {} };
     appState.typePricing = {};
     ['lineFinance', 'lineProduction', 'lineDispatch', 'lineSite'].forEach(k => { appState[k] = {}; });
-    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, approvals: [], purchaseOrders: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
-    appState.shellRevisions = [{ rev: 0, status: 'Draft', date: DEMO_TODAY, remarks: 'New project' }];
+    Object.assign(appState, { advanceCleared: false, advanceReceived: null, advanceDate: '', otherPaid: {}, payReceipts: [], payInvoices: {}, items: [], panels: [], panelLog: [], planningSeries: [], yardEvidence: [], lorries: [], etdLog: [], sailedM2: 0, siteRegister: [], siteProgressM2: 0, approvals: [], purchaseOrders: [], levels: [], packLog: [], blockNca: [], attachFiles: [] });
+    appState.shellRevisions = [];
+    appState.shellPlans = [];
+    appState.towerLme = {};
+    // BD fills these in: a new project does not start with the sample's country, PIC, dates or rates
+    ['bd-country-name', 'bd-pic-name', 'bd-building-name', 'bd-blocks-input', 'bd-nca-date', 'bd-po-date', 'bd-lme-base'].forEach(id => set(id, ''));
+    ['bd-base-price', 'bd-props-acc'].forEach(id => set(id, 0));
+    clearSampleDesign(true);
     propagateBDData();
     recalculateCommercial();
     notify(`New project "${name}" started. Fill in its details here; the other projects are kept.`, 'success');
   }
   window.mr11SaveNow = () => saveNow();
+  // Saves now and says whether everything this person may change is on the server
+  window.mr11SaveAll = async () => {
+    clearTimeout(saveTimer);
+    for (let i = 0; saving && i < 100; i++) await new Promise(done => setTimeout(done, 100));
+    await saveNow();
+    const now = snapshotStrings();
+    return !Object.keys(now).some(n => mayWrite(n) && now[n] !== sentSnapshot[n]);
+  };
   // One line figure of another project: shown at once, saved to that project's own record
   window.mr11TrackOf = (id, key) => ((OTHER_TRACK[id] || {})[key] || {}).data?.[key] || {};
   window.mr11SaveOtherTrack = async (id, key, lineId, field, value) => {
@@ -301,7 +346,7 @@
         applyAll(mine);
       });
       sentSnapshot = snapshotStrings();
-      resetDemoGateFigures(mine);
+      resetSampleFigures(mine);
       applyOwnership();
       baseRefreshAll();
       applying = false;
@@ -637,7 +682,9 @@
   window.setPersonAlert = async (id, rule, on) => {
     const u = personById(id);
     if (!u) return;
-    const off = on ? (u.alertsOff || []).filter(r => r !== rule) : [...new Set([...(u.alertsOff || []), rule])];
+    // A kind of alert that was removed from the site is left out
+    const had = (u.alertsOff || []).filter(r => ALERT_RULES[r]);
+    const off = on ? had.filter(r => r !== rule) : [...new Set([...had, rule])];
     try {
       await api(`/department/users/${id}/alerts`, { method: 'PUT', body: { off } });
       logActivity(`${u.email} ${on ? 'gets' : 'no longer gets'} the alert "${ALERT_RULES[rule].name}"`);
@@ -805,7 +852,7 @@
     sentSnapshot = snapshotStrings();
     // A new project's fresh start is saved straight away (by BD, who added it)
     if (isNew) Object.keys(sentSnapshot).forEach(n => { if (SCOPED.has(n)) sentSnapshot[n] = ''; });
-    resetDemoGateFigures(mine);
+    resetSampleFigures(mine);
     let after = null;
     try { after = JSON.parse(sessionStorage.getItem('mr11.afterSwitch') || 'null'); sessionStorage.removeItem('mr11.afterSwitch'); } catch {}
     if (after && after.page) setTimeout(() => {

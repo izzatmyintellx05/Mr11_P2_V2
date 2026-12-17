@@ -89,25 +89,6 @@
           }
         },
         {
-          id: 'lorry', icon: 'truck', title: 'Lorry out', hint: 'Log a lorry that left', roles: ['DISPATCH'],
-          render() {
-            return field('Project', select('row', projects().map(r => [r.key, r.customerProject.trim()])))
-              + field('Local or outstation', select('kind', [['Local', 'Local'], ['Outstation', 'Outstation']]))
-              + field('Date out', input('date', 'date', `value="${DEMO_TODAY}" max="${DEMO_TODAY}"`))
-              + field('Load (m²)', input('m2', 'number', 'inputmode="decimal" step="0.01" min="0" required'))
-              + field('Lorry no.', input('ref', 'text', 'maxlength="80" autocapitalize="characters"'))
-              + field('Going to', input('dest', 'text', 'maxlength="200" placeholder="Site, if not the project"'));
-          },
-          save(f) {
-            const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
-            const before = appState.lorries.length;
-            set('lorry-row', f.get('row')); set('lorry-kind', f.get('kind')); set('lorry-date', f.get('date'));
-            set('lorry-m2', f.get('m2')); set('lorry-ref', f.get('ref')); set('lorry-dest', f.get('dest'));
-            logLorry();
-            return appState.lorries.length > before ? 'Lorry logged.' : false;
-          }
-        },
-        {
           id: 'site', icon: 'hard-hat', title: 'Site progress', hint: 'm² installed, with a photo', roles: ['SITE', 'DISPATCH'],
           render() {
             return field('Tower / block', select('block', (appState.blocks || []).map(b => [b, b])))
@@ -361,7 +342,7 @@
         if (!panel || panel.querySelector('.ma-entry')) return;
         const box = document.createElement('div');
         box.className = 'ma-entry';
-        box.innerHTML = `<div><h2>MR11 mobile app</h2><p>A simpler version of this site for the phone: key in production, lorries, site progress and payments, and approve changes, payments and due dates. It opens by itself on a phone. On a computer you can try it here.</p></div>
+        box.innerHTML = `<div><h2>MR11 mobile app</h2><p>A simpler version of this site for the phone: key in production, site progress and payments, and approve changes, payments and due dates. It opens by itself on a phone. On a computer you can try it here.</p></div>
           <button type="button" class="ma-btn is-primary" onclick="openMobileApp()">${ic('smartphone')}Open the mobile app</button>`;
         panel.prepend(box);
       }

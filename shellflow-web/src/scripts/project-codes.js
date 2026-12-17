@@ -1,7 +1,7 @@
     // =========================================================================
     // PROJECT NO. AND SHORT NAME: made automatically on the Business Development page
     // Project No. has 6 digits, for example 261110:
-    //   26 = year, 1 = country (0 Malaysia, 1 India, ...), 11 = the 11th project that year, 0 = stream
+    //   shown as 2026-1110; 26 = year, 1 = country (0 Malaysia, 1 India, ...), 11 = the 11th project that year, 0 = stream
     // The project itself ends in 0. Streams are chosen on the MR11 lines, and each line ends
     // in its own stream (261111 for Stream 1, 261112 for Stream 2, ...).
     // The project number is unique across every project. The short name (up to 5 letters and
@@ -15,6 +15,10 @@
       const countryDigit = c => { const hit = COUNTRY_DIGITS.find(([re]) => re.test(String(c || ''))); return hit ? hit[1] : 9; };
       const COUNTRY_NAMES = ['Malaysia', 'India', 'Singapore', 'Philippines', 'Indonesia', 'Thailand', 'Vietnam', 'Brunei', 'Sri Lanka', 'other countries'];
       const isCode = v => /^\d{6}$/.test(String(v || ''));
+      // Shown with the full year first, so the year is clear: 261110 reads 2026-1110 (Saif, 16 Dec 2026).
+      // Only the display changes; the saved number keeps its 6 digits
+      const shown = v => (isCode(v) ? `20${String(v).slice(0, 2)}-${String(v).slice(2)}` : String(v || ''));
+      window.projectNoText = shown;
       const streamDigit = s => { const n = String(s ?? '').replace(/\D/g, ''); return n ? n.slice(-1) : '1'; };
 
       // Every other project (and sample row) the site knows about
@@ -53,14 +57,7 @@
 
       // The fields themselves: Project No. is made for you; the short name takes 5 letters or numbers
       // (its label, saving and duplicate check are in short-names.js)
-      const no = field('bd-project-no'), short = field('bd-short-name');
-      if (no) {
-        no.readOnly = true;
-        no.setAttribute('aria-readonly', 'true');
-        no.classList.add('bg-slate-50');
-        const label = no.closest('div')?.querySelector('label');
-        if (label) label.textContent = 'Project no. (made automatically)';
-      }
+      const short = field('bd-short-name');
       if (short) {
         short.maxLength = 5;
         short.setAttribute('pattern', '[A-Za-z0-9]{1,5}');
@@ -74,9 +71,11 @@
         const out = orig.apply(this, arguments);
         const hint = field('bd-project-no-hint');
         const code = field('bd-project-no')?.value || '';
+        const show = field('project-no-show');
+        if (show) show.value = shown(code);
         if (hint && isCode(code)) {
           const c = Number(code[2]);
-          const lines = [...new Set((window.livePieceLines ? livePieceLines() : appState.mr11Lines || []).filter(l => l.stream).map(l => streamDigit(l.stream)))].sort().map(d => code.slice(0, 5) + d);
+          const lines = [...new Set((window.livePieceLines ? livePieceLines() : appState.mr11Lines || []).filter(l => l.stream).map(l => streamDigit(l.stream)))].sort().map(d => shown(code.slice(0, 5) + d));
           hint.textContent = `20${code.slice(0, 2)} · ${c === 9 ? 'other country' : COUNTRY_NAMES[c]} (${c}) · project ${code.slice(3, 5)} · ends in 0. Streams: ${lines.join(', ') || 'none yet'}.`;
         }
         return out;
@@ -91,6 +90,6 @@
       // Each MR11 line's own number: the project's first five digits and the line's stream
       window.mr11LineNo = r => {
         const no = String((r && r.projectNo) || '');
-        return isCode(no) && r._line ? no.slice(0, 5) + streamDigit(r._line.stream) : no;
+        return shown(isCode(no) && r._line ? no.slice(0, 5) + streamDigit(r._line.stream) : no);
       };
     })();

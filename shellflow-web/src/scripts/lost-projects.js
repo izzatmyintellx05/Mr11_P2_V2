@@ -133,7 +133,7 @@
             ${list.length ? `<div class="overflow-x-auto"><table class="sf-table sf-lost-table">
               <thead><tr><th scope="col">Project</th><th scope="col">Status when lost</th><th scope="col">Lost on</th><th scope="col">Marked by</th><th scope="col">Remark</th><th scope="col" class="sf-num">NCA m²</th><th scope="col" class="sf-num">Contract value</th><th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
               <tbody>${list.map(r => `<tr>
-                <td class="sf-lost-name"><strong>${esc(r.name)}</strong>${r.projectNo ? `<br><span class="text-[11px] text-slate-500">${esc(r.projectNo)}</span>` : ''}${r.id === activeId() ? '<br><span class="text-[11px] text-slate-500">Open now</span>' : ''}</td>
+                <td class="sf-lost-name"><strong>${esc(r.name)}</strong>${r.projectNo ? `<br><span class="text-[11px] text-slate-500">${esc(window.projectNoText ? projectNoText(r.projectNo) : r.projectNo)}</span>` : ''}${r.id === activeId() ? '<br><span class="text-[11px] text-slate-500">Open now</span>' : ''}</td>
                 <td>${esc(r.before)}</td><td class="whitespace-nowrap">${esc(r.date)}</td><td>${esc(r.by)}</td><td class="sf-lost-remark">${esc(r.remark)}</td>
                 <td class="sf-num">${fmtNum(Number(r.ncaM2) || 0)}</td><td class="sf-num">${formatUSD(Number(r.value) || 0)}</td>
                 <td class="whitespace-nowrap"><div class="flex gap-1.5 justify-end">${canOpen(r.id) ? `<button type="button" class="sf-btn sf-btn-sm" onclick="openLostProject('${esc(r.id)}')">Open</button>` : ''}${can('BD') ? `<button type="button" class="sf-btn sf-btn-sm sf-primary" onclick="reviveProject('${esc(r.id)}')">Revive</button>` : ''}</div></td>

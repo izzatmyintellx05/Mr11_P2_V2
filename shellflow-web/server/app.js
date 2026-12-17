@@ -52,6 +52,11 @@ const validHeadOf = (h, roles) => Array.isArray(h) && h.every(d => DEPARTMENTS.i
 
 function createApp(options = {}) {
   const env = options.env || process.env;
+  const fxSource = options.fxSource || (async () => {
+    const r = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=MYR,EUR', { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(`answered ${r.status}`);
+    return r.json();
+  });
   const production = env.NODE_ENV === 'production';
   const onVercel = !!env.VERCEL;
 
@@ -390,7 +395,7 @@ function createApp(options = {}) {
       const off = req.body && req.body.off;
       if (!Array.isArray(off) || !off.every(r => typeof r === 'string' && ALERT_RULES[r]) || new Set(off).size !== off.length) return res.status(400).json({ error: 'Choose alerts from the list.' });
       const mayChange = rule => admin || alertRuleDepts(rule).some(d => shared.includes(d));
-      const current = target.alertsOff || [];
+      const current = (target.alertsOff || []).filter(r => ALERT_RULES[r]);
       const changed = [...off.filter(r => !current.includes(r)), ...current.filter(r => !off.includes(r))];
       if (!changed.every(mayChange)) return res.status(403).json({ error: 'You can only change the alerts of the departments you head.', code: 'ACCESS_DENIED' });
       const fresh = await store.updateUser(target.id, { alertsOff: off });
@@ -425,6 +430,21 @@ function createApp(options = {}) {
   // ----- Shared data -----
   const versionsOf = sections => Object.fromEntries(Object.entries(sections).map(([n, s]) => [n, s.version]));
 
+  // The latest exchange rates for Finance: how much 1 USD buys. The European Central Bank's daily rates,
+  // read from a free public service; nothing about a project is sent. Kept for 6 hours
+  let fx = { at: 0, tried: 0, rates: null, date: '' };
+  api.get('/fx', signedIn, async (req, res) => {
+    const now = Date.now();
+    if (now - fx.at > 6 * 3600000 && now - fx.tried > 60000) {
+      fx.tried = now;
+      try {
+        const data = await fxSource();
+        const ok = data && /^\d{4}-\d{2}-\d{2}$/.test(String(data.date)) && ['MYR', 'EUR'].every(c => Number(data.rates?.[c]) > 0);
+        if (ok) fx = { at: now, tried: now, date: data.date, rates: { USD: 1, MYR: Number(data.rates.MYR), EUR: Number(data.rates.EUR) } };
+      } catch (err) { console.warn('[shellflow] The exchange rates could not be read:', err.message); }
+    }
+    res.json({ rates: fx.rates, date: fx.date });
+  });
   api.get('/state', signedIn, async (req, res, next) => {
     try {
       const sections = await store.getSections();

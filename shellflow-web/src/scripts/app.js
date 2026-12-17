@@ -83,6 +83,9 @@
       advanceReceived: null,
       advanceDate: '2026-10-20',
       otherPaid: {},
+      // Payments Finance keys in and the invoices issued, by payment line (finance-pay.js)
+      payReceipts: [],
+      payInvoices: {},
       rules: {
         productionCapacity: 110000, designCapacity: 110000, complexWeight: 1.5, reconTolerancePct: 2, paymentMatchTolerancePct: 1,
         accessoriesSlaHours: 48, shellPlanClockDays: 14, designToProductionDays: 7, productionToSailingDays: 14, reminderLeadDays: 7,
@@ -100,6 +103,8 @@
         { id: 4, date: '2026-11-17', ref: 'CIMB-IBG-3301', amount: 4200, desc: 'SUNDRY RECEIPT', source: 'Paste', status: 'OPEN' }
       ],
       nextId: 100,
+      // Each stream and building type's own shell plan (shell-plans.js)
+      shellPlans: [],
       shellRevisions: [{ rev: 0, status: 'Approved', date: '2026-11-01', remarks: 'Client frozen shell' }],
       items: [
         { id: 1, row: 'LIVE', kind: 'HOLING', name: 'Tie-rod & bracket holing', qtyReq: 120, qtyDone: 120, status: 'Completed', slaStart: '2026-11-13T08:00:00', completedAt: '2026-11-14T15:00:00' },
@@ -425,8 +430,9 @@
       const lines = [];
       const adv = advanceTerm();
       termsList().forEach(t => {
-        const paid = t.idx === adv.idx ? appState.advanceCleared : !!appState.otherPaid[t.idx];
-        if (!paid) lines.push({ row: 'LIVE', term: t, isAdvance: t.idx === adv.idx, label: `${appState.projectName}: ${t.type}`, amount: t.amount, project: appState.projectName, projectNo: appState.projectNo, type: t.type });
+        const paid = window.payState(t).paid;
+        // Part of a line may have come in already: only the rest is open
+        if (!paid) lines.push({ row: 'LIVE', term: t, isAdvance: t.idx === adv.idx, label: `${appState.projectName}: ${t.type}`, amount: window.payState(t).left, project: appState.projectName, projectNo: appState.projectNo, type: t.type });
       });
       referenceMR11Projects.filter(r => !/CLEARED/.test(r.advStatus)).forEach(r => {
         lines.push({ row: r.key, isAdvance: true, label: `${r.customerProject}: Advance`, amount: Math.round(r.ncaQty * r.finalPrice * r.advancePct) / 100, project: r.customerProject, projectNo: r.projectNo, type: 'Advance' });
@@ -460,14 +466,7 @@
       line.score = match.score;
       line.matchedTo = match.target.label;
       if (match.target.row === 'LIVE') {
-        if (match.target.isAdvance) {
-          appState.advanceReceived = line.amount;
-          appState.advanceDate = line.date;
-          appState.advanceCleared = true;
-          applyDesignWarning();
-        } else {
-          appState.otherPaid[match.target.term.idx] = { amount: line.amount, date: line.date };
-        }
+        window.addPayReceipt(match.target.term.idx, { amount: line.amount, date: line.date, note: line.ref });
       } else {
         const r = referenceMR11Projects.find(x => x.key === match.target.row);
         r.advStatus = `CLEARED (${r.advancePct}%)`;
@@ -511,22 +510,7 @@
       refreshAll();
     }
     function renderFinance() {
-      const adv = advanceTerm();
-      $('fin-lines-body').innerHTML = termsList().map(t => {
-        const isAdv = t.idx === adv.idx;
-        const paid = isAdv ? appState.advanceCleared : !!appState.otherPaid[t.idx];
-        const received = isAdv ? (appState.advanceCleared ? (appState.advanceReceived ?? t.amount) : 0) : (appState.otherPaid[t.idx]?.amount || 0);
-        const date = isAdv ? (appState.advanceCleared ? appState.advanceDate : '') : (appState.otherPaid[t.idx]?.date || '');
-        const badge = paid ? pill('CLEARED', 'emerald') : isAdv ? pill('PAYMENT PENDING', 'rose') : pill('DUE PRE-SHIP', 'slate');
-        return `<tr>
-          <td class="py-3 px-3 font-bold text-slate-900">M${t.idx + 1}: ${esc(t.type)}${isAdv ? '<span class="block text-[11px] font-normal text-slate-500">Checked at the dispatch gate; can also hold Design (see Rules)</span>' : ''}</td>
-          <td class="py-3 px-3 font-mono font-bold text-sky-700">${fmtNum(t.pct, 1)}%</td>
-          <td class="py-3 px-3 font-mono font-bold text-slate-900">${formatUSD(t.amount)}</td>
-          <td class="py-3 px-3 font-mono font-bold ${paid ? 'text-emerald-700' : 'text-slate-400'}">${formatUSD(received)}</td>
-          <td class="py-3 px-3 font-mono">${esc(date) || '—'}</td>
-          <td class="py-3 px-3">${badge}</td>
-        </tr>`;
-      }).join('');
+      window.renderFinanceLines();
       $('fin-auto-pill').textContent = `Auto-confirm: ${appState.rules.autoConfirmPayments ? 'ON' : 'OFF'} | Tolerance ${appState.rules.paymentMatchTolerancePct}%`;
       $('bank-lines-list').innerHTML = appState.bankLines.map(line => {
         const m = bankLineCanStand(line);
@@ -566,7 +550,7 @@
     function renderForecastInputs() {
       const count = parseInt(document.getElementById('bd-forecast-months').value, 10) || 3;
       const grid = document.getElementById('bd-forecast-grid');
-      const totalArea = appState.ncaArea || 850;
+      const totalArea = appState.ncaArea || 0;
       const monthNames = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'];
       const baseShare = Math.floor((totalArea / count) * 100) / 100;
       let running = 0;
@@ -670,9 +654,9 @@
     // =========================================================================
     function propagateBDData() {
       appState.projectName = document.getElementById('bd-project-name').value || 'Unnamed Project';
-      appState.buildingName = document.getElementById('bd-building-name').value || 'Main Building';
-      appState.countryName = document.getElementById('bd-country-name')?.value || 'Malaysia (MY)';
-      appState.picName = document.getElementById('bd-pic-name')?.value || 'Alex Tan';
+      appState.buildingName = document.getElementById('bd-building-name').value.trim();
+      appState.countryName = document.getElementById('bd-country-name')?.value.trim() || '';
+      appState.picName = document.getElementById('bd-pic-name')?.value.trim() || '';
       appState.formworkType = document.getElementById('bd-formwork-type').value;
       appState.productType = document.getElementById('bd-product-type').value;
       appState.projectNo = $('bd-project-no').value.trim();
@@ -795,14 +779,16 @@
       appState.totalContractValue = totalContract;
 
       // Update Step 1 Summary
-      document.getElementById('summary-area').textContent = area.toFixed(2) + ' m²';
+      document.getElementById('summary-area').textContent = area > 0 ? area.toFixed(2) + ' m²' : '-';
       document.getElementById('summary-base').textContent = formatUSD(basePrice) + ' / m²';
       const propsEl = document.getElementById('summary-props');
       if (propsEl) propsEl.textContent = '+' + formatUSD(propsAcc) + ' / m²';
       document.getElementById('summary-lme').textContent = (lmeAdj >= 0 ? '+$' : '-$') + Math.abs(lmeAdj).toFixed(3) + ' / m²';
       $('summary-aluminium').textContent = (aluminium >= 0 ? '+$' : '-$') + Math.abs(aluminium).toFixed(3) + ' / m²';
       document.getElementById('summary-surcharge').textContent = '+$' + surcharge.toFixed(3) + ' / m²';
-      document.getElementById('summary-unit-rate').textContent = formatUSD(finalUnitRate) + ' / m²';
+      // New formwork only: no new line, no final price per m² (BD, 16 Dec 2026)
+      const finalNew = mix ? mix.finalNew : finalUnitRate;
+      document.getElementById('summary-unit-rate').textContent = finalNew === null ? '-' : formatUSD(finalNew) + ' / m²';
       document.getElementById('summary-total-contract').textContent = formatUSD(totalContract);
       renderLmeCashView();
       if ($('market-cards') && !$('market-cards').contains(document.activeElement)) renderMarket();
@@ -815,7 +801,7 @@
       $('bd-terms-total').className = `text-xs font-mono font-bold ${Math.abs(termsTotal - 100) < 0.001 ? 'text-emerald-700' : 'text-rose-600'}`;
 
       // Update Global Header
-      document.getElementById('ctx-area').textContent = area.toFixed(2) + ' m²';
+      document.getElementById('ctx-area').textContent = area > 0 ? area.toFixed(2) + ' m²' : '-';
       document.getElementById('ctx-contract').textContent = formatUSD(totalContract);
 
       // Update Step 2 Finance Totals
@@ -831,7 +817,7 @@
     }
     function renderBdWarnings() {
       const w = [];
-      if (!appState.lmeHasRate) w.push('A product type has Variable LME with no contract LME rate. Fill it in under its product type.');
+      if (!appState.lmeHasRate) w.push('A tower has Variable LME with no contract LME rate. Fill it in under Contract LME by tower.');
       const unpriced = typeof window.linesWithoutPrice === 'function' ? window.linesWithoutPrice() : [];
       if (unpriced.length) w.push(`${unpriced.length === 1 ? 'Line' : 'Lines'} ${unpriced.join(', ')} ${unpriced.length === 1 ? 'has' : 'have'} no selling price. Enter it on the line.`);
       const termsTotal = termsList().reduce((a, t) => a + t.pct, 0);
@@ -890,27 +876,21 @@
         setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>REFUSED:</strong> Est. Completion Date is before the Start Date. This prevents the old 1900-01-29 spreadsheet error.');
       } else if (a && sub && a < sub) {
         setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>REFUSED:</strong> Approved Date must be on or after the Submission Date.');
-      } else if (/Approved|Reapprove/.test(status) && !a) {
+      } else if (/^(Approved|Reapprove)$/.test(status) && !a) {
         setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>REFUSED:</strong> An approved status needs an Approved Date.');
       } else {
-        setDateBanner('sp-validation-banner', 'sp-validation-text', true, `Dates valid: ${calcBusinessDays(s, a || e)} business days from start. Each date is checked on entry.`);
+        setDateBanner('sp-validation-banner', 'sp-validation-text', true, s && (a || e) ? `Dates valid: ${calcBusinessDays(s, a || e)} business days from start. Each date is checked on entry.` : 'No dates to check yet. Fill in the start date first.');
       }
       const clock = appState.rules.shellPlanClockDays;
       const used = daysBetween(s, a || DEMO_TODAY);
-      $('sp-clock-pill').textContent = `Shell-plan clock: ${used} of ${clock} days${a ? ' (approved)' : ''}`;
+      $('sp-clock-pill').textContent = s ? `Shell-plan clock: ${used} of ${clock} days${a ? ' (approved)' : ''}` : 'Shell-plan clock: not started';
       // Green once approved in time, amber while the clock runs, red when it has run out
       $('sp-clock-pill').dataset.state = used > clock ? 'late' : a ? 'ok' : 'running';
       refreshAll();
     }
-    function addShellRevision() {
-      if (!guard(['SHELLPLAN', 'DESIGN'], 'record Shell Plan revisions')) return;
-      const rev = appState.shellRevisions.length;
-      appState.shellRevisions.unshift({ rev, status: $('sp-rev-select').value, date: $('sp-sub-date').value, remarks: $('sp-remarks').value.trim() });
-      logActivity(`Shell Plan revision ${rev} recorded: ${$('sp-rev-select').value}`);
-      refreshAll();
-    }
+    // The whole project's revisions from before each stream and building type had its own
     function renderShellHistory() {
-      $('sp-history').innerHTML = appState.shellRevisions.map(r => `<div class="p-2 rounded bg-white border border-slate-200 flex justify-between gap-2"><span><strong>Rev ${r.rev}: ${esc(r.status)}</strong> — ${esc(r.remarks)}</span><span class="font-mono text-slate-500">${esc(r.date)}</span></div>`).join('');
+      $('sp-history').innerHTML = appState.shellRevisions.map(r => `<div class="p-2 rounded bg-white border border-slate-200 flex justify-between gap-2"><span><strong>Whole project, Rev ${esc(window.revLetter(r.rev))}: ${esc(r.status)}</strong> — ${esc(r.remarks)}</span><span class="font-mono text-slate-500">${esc(r.date)}</span></div>`).join('');
     }
 
     function updateShellPlanCard() {
@@ -932,7 +912,7 @@
       } else if ($('des-status').value === 'Completed' && !a) {
         setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>REFUSED:</strong> A completion date is required before status can be Completed.');
       } else {
-        setDateBanner('des-validation-banner', 'des-validation-text', true, `Dates valid: design duration calculated as <strong>${calcBusinessDays(s, a || e)} business days</strong>.`);
+        setDateBanner('des-validation-banner', 'des-validation-text', true, s && (a || e) ? `Dates valid: design duration calculated as <strong>${calcBusinessDays(s, a || e)} business days</strong>.` : 'No dates to check yet. Fill in the start date first.');
       }
       refreshAll();
     }
@@ -1256,53 +1236,12 @@
       if (key === 'LIVE') return appState.projectName;
       return referenceMR11Projects.find(r => r.key === key)?.customerProject.trim() || key;
     }
-    const activeLorry = l => l.status === 'Planned' || l.status === 'Loaded';
-    function bookedM2(key) { return appState.lorries.filter(l => l.row === key && activeLorry(l)).reduce((a, l) => a + l.m2, 0); }
-    function stockWaiting(r) { return Math.max(0, r.producedM2 - r.shippedM2 - bookedM2(r.key)); }
+    function stockWaiting(r) { return Math.max(0, r.producedM2 - r.shippedM2); }
     // A row that is not green warns Dispatch, who may log the lorry anyway (Aiteswar, 10 Dec 2026)
     function cancelIfNotGreen(key) {
       const g = gateFor(key);
       if (g.ok) return false;
       return !window.confirm(`${rowLabel(key)} is not ready to dispatch yet. Not green: ${g.failed.join(', ')}.\n\nGo ahead anyway?`);
-    }
-    // The lorry log (2 Dec 2026 meetings: Dispatch does not book lorries ahead any more). Each entry
-    // is a local or outstation lorry that went out: it counts as shipped at once and waits for Site.
-    function logLorry() {
-      if (!guard(['DISPATCH'], 'log lorries')) return;
-      const key = $('lorry-row').value, m2 = parseFloat($('lorry-m2').value);
-      const date = $('lorry-date').value;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('Pick the date the lorry went out.', 'error'); return; }
-      if (!(m2 > 0)) { notify('Enter the load in m² as a number above 0.', 'error'); return; }
-      if (cancelIfNotGreen(key)) return;
-      const kind = $('lorry-kind').value === 'Outstation' ? 'Outstation' : 'Local';
-      const id = `LORRY-${String(++appState.lorrySeq).padStart(2, '0')}`;
-      const l = { id, date, kind, ref: $('lorry-ref').value.trim().slice(0, 80), dest: ($('lorry-dest').value.trim() || rowLabel(key)).slice(0, 200), cap: appState.rules.lorryCapacityM2, row: key, m2, status: 'Departed', by: ((appState.me && appState.me.name) || ROLES[appState.role] || '').slice(0, 120) };
-      appState.lorries.push(l);
-      ['lorry-ref', 'lorry-dest', 'lorry-m2'].forEach(f => { $(f).value = ''; });
-      logActivity(`Logged ${id} (${kind}) for ${rowLabel(key)}: ${m2} m²`);
-      lorryWentOut(l);
-      if (l.row === 'LIVE') runFourWayRecon(); else refreshAll();
-    }
-    // What a lorry going out changes: the shipped m² and a departure alert in the platform
-    function lorryWentOut(l) {
-      if (l.row === 'LIVE') {
-        $('recon-ship-input').value = (parseFloat($('recon-ship-input').value) || 0) + l.m2;
-        appState.confirmOver = false;
-      } else {
-        const r = referenceMR11Projects.find(x => x.key === l.row);
-        if (r) r.shippedM2 += l.m2;
-      }
-      addUpdate('DISPATCHED', rowLabel(l.row), `${fmtNum(l.m2)} m² on ${l.id}`, 'Document Link', l.ref || l.id, 'Web');
-      notify(`${l.id} went out: Shipped updated and a departure alert shows in the platform.`, 'success');
-    }
-    // Lorries booked before the lorry log can still be closed: gone out or cancelled
-    function setLorryStatus(id, status) {
-      if (!guard(['DISPATCH'], 'update lorries')) { refreshAll(); return; }
-      const l = appState.lorries.find(x => x.id === id);
-      l.status = status;
-      if (status === 'Departed') lorryWentOut(l);
-      logActivity(`${l.id} moved to ${status}`);
-      if (status === 'Departed' && l.row === 'LIVE') runFourWayRecon(); else refreshAll();
     }
     function forecastInputs() {
       const months = [0, 0, 0, 0, 0, 0];
@@ -1331,27 +1270,8 @@
       $('log-cap-label').textContent = cap;
       $('log-area-m2').textContent = `${fmtNum(rows.reduce((a, r) => a + stockWaiting(r), 0))} m²`;
       $('log-lorry-count').textContent = Math.ceil(forecastNext8Weeks() / cap);
-      $('log-lorry-planned').textContent = appState.lorries.filter(activeLorry).length;
-      // Newest first. A lorry booked before the lorry log, not yet gone out, can still be closed
-      const CLOSE = ['Departed', 'Cancelled'];
-      const list = [...appState.lorries].sort((a, b) => String(b.date).localeCompare(String(a.date)) || String(b.id).localeCompare(String(a.id)));
-      $('lorry-table').innerHTML = table(['Lorry', 'Date', 'Local / Outstation', 'Plate / Ref', 'MR11 Row', 'Destination', 'Load (m²)', 'Status'], list.map(l => {
-        const over = l.m2 > l.cap;
-        const status = l.status === 'Departed' ? pill('Gone out', 'emerald') : l.status === 'Cancelled' ? pill('Cancelled', 'slate')
-          : `<select onchange="if (this.value) setLorryStatus('${l.id}', this.value)" aria-label="Close booked lorry ${esc(l.id)}" class="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-semibold"><option value="">Booked (${esc(l.status)})</option>${CLOSE.map(s => `<option value="${s}">${s === 'Departed' ? 'Gone out' : s}</option>`).join('')}</select>`;
-        return [`<span class="font-mono font-bold">${esc(l.id)}</span>`, esc(l.date), esc(l.kind || '—'), esc(l.ref) || '—', esc(rowLabel(l.row)), esc(l.dest),
-          `<span class="font-mono ${over ? 'text-rose-600 font-bold' : ''}">${fmtNum(l.m2)} / ${fmtNum(l.cap, 0)}</span>`, status];
-      }));
       const byMonth = forecastByMonthAllRows();
-      $('lorry-forecast').innerHTML = table(['Month', 'Forecast m²', 'Lorries Needed', 'Lorries Planned', 'Gap'], MONTH_KEYS.map((key, i) => {
-        const needed = Math.ceil(byMonth[i] / cap);
-        const planned = appState.lorries.filter(l => l.date.startsWith(key) && l.status !== 'Cancelled').length;
-        return [MONTH_LABELS[i], `<span class="font-mono">${fmtNum(byMonth[i])}</span>`, `<span class="font-mono">${needed}</span>`, `<span class="font-mono">${planned}</span>`, `<span class="font-mono ${needed > planned ? 'text-amber-700 font-bold' : 'text-emerald-700'}">${planned - needed}</span>`];
-      }));
-      const siteSelect = $('site-lorry-select');
-      const received = appState.siteRegister.map(s => s.lorry);
-      const options = appState.lorries.filter(l => l.status === 'Departed' && l.row === 'LIVE' && !received.includes(l.id));
-      siteSelect.innerHTML = options.length ? options.map(l => `<option value="${l.id}">${l.id} (${fmtNum(l.m2, 0)} m²)</option>`).join('') : '<option value="">No departed lorry waiting</option>';
+      $('lorry-forecast').innerHTML = table(['Month', 'Forecast m²', 'Lorries Needed'], MONTH_KEYS.map((key, i) => [MONTH_LABELS[i], `<span class="font-mono">${fmtNum(byMonth[i])}</span>`, `<span class="font-mono">${Math.ceil(byMonth[i] / cap)}</span>`]));
     }
     function renderEtdLog() {
       $('log-audit-entries').innerHTML = appState.etdLog.map(e => `<div class="p-2.5 rounded ${e.baseline ? 'bg-white border border-slate-200' : 'bg-amber-50 border border-amber-200'} flex justify-between gap-2">
@@ -1395,13 +1315,12 @@
       return true;
     }
     function confirmSiteDelivery() {
-      const id = $('site-lorry-select').value;
-      if (!id) { notify('No departed lorry is waiting. Mark a lorry as Departed in Step 6 first.', 'error'); return; }
-      const lorry = appState.lorries.find(l => l.id === id);
-      const where = `${$('site-stream-select').value} / ${$('site-block-select').value}`;
-      if (recordSiteProgress({ m2: lorry.m2, where, note: $('site-note-input').value, evidence: $('site-evidence').value, source: 'Web', lorry: id })) {
-        $('site-evidence').value = '';
-        notify(`Site handover confirmed for ${id}: DELIVERED`, 'success');
+      const m2 = parseFloat($('site-m2').value);
+      if (!(m2 > 0)) { notify('Enter the m² received as a number above 0.', 'error'); return; }
+      const where = [$('site-stream-select').value, $('site-block-select').value].filter(Boolean).join(' / ');
+      if (recordSiteProgress({ m2, where, note: $('site-note-input').value, evidence: $('site-evidence').value, source: 'Web', lorry: '' })) {
+        $('site-evidence').value = ''; $('site-m2').value = '';
+        notify(`${fmtNum(m2)} m² received at ${where}.`, 'success');
       }
     }
     function renderSite() {
@@ -1439,8 +1358,8 @@
       const validShipM2 = appState.confirmOver ? shipM2 : Math.min(prodM2, shipM2);
       const pendingM2 = Math.max(0, appState.ncaArea - validShipM2);
 
-      const spDate = document.getElementById('sp-act-date')?.value || document.getElementById('sp-est-date')?.value || '2026-11-01';
-      const desDate = document.getElementById('des-act-date')?.value || document.getElementById('des-est-date')?.value || '2026-11-13';
+      const spDate = document.getElementById('sp-act-date')?.value || document.getElementById('sp-due-date')?.value || document.getElementById('sp-est-date')?.value || '';
+      const desDate = document.getElementById('des-act-date')?.value || document.getElementById('des-est-date')?.value || '';
       const incoterms = (document.getElementById('bd-incoterms')?.value || 'CIF').replace('Incoterms: ', '');
 
       const designValid = designIsComplete();
@@ -1740,7 +1659,7 @@
         [],
         [
           'Row', 'Customer & Project Name', 'Stream / Building / Block', 'Project No', 'Countries', 'PIC', 'Status',
-          'Products', 'PO', 'NCA Qty (m²)', 'Latest NCA Revision', 'Payment Term', 'Advance Received / Status',
+          'Products', 'PO', 'NCA Qty (m²)', 'Latest NCA Revision', 'Payment Term', 'Payment Status',
           'Shell Plan Completion Date', 'Design Completion Date', 'LME Base ($/MT)', 'Incoterms',
           'Selling Price ($/m²)', 'Props/WPB/Waler/Acc ($/m²)', 'Aluminium Weight ($/m²)', 'LME Adjusted ($/m²)', 'Freight Adjusted ($/m²)',
           'Final Selling Price ($/m²)', 'Nov 26 (m²)', 'Dec 26 (m²)', 'Jan 27 (m²)', 'Feb 27 (m²)', 'Mar 27 (m²)', 'Apr 27 (m²)',
@@ -1844,7 +1763,7 @@
         ['Step 5', 'Production', 'Produced Area Logged', `${liveRow.producedM2.toFixed(2)} m²`, 'Panel Register & Evidence'],
         ['Step 6', 'Dispatch Readiness', '4-Way Recon (Shipped vs Produced)', `Shipped: ${liveRow.shippedM2.toFixed(2)} m² ≤ Produced: ${liveRow.producedM2.toFixed(2)} m²`, '4-Way Check'],
         ['Step 6', 'Dispatch Readiness', '5-Point Readiness Gate', `${gateFor('LIVE').checks.filter(c => c.pass).length} / 5 Checks Green`, gateFor('LIVE').released ? 'Admin Release Logged' : 'Gate Active'],
-        ['Step 6', 'Dispatch', `Lorries (${appState.rules.lorryCapacityM2} m²/lorry)`, `${appState.lorries.filter(activeLorry).length} Planned`, 'Audited ETD Log Active'],
+        ['Step 6', 'Dispatch', `Lorries (${appState.rules.lorryCapacityM2} m²/lorry)`, `${Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2)} needed, next 8 weeks`, 'Audited ETD Log Active'],
         ['Step 7', 'Site Receiving', 'Site Progress', `${appState.siteProgressM2} m²`, 'Evidence-Based Site Receipt']
       ];
       const wsAudit = XLSX.utils.aoa_to_sheet(auditAOA);
@@ -1866,9 +1785,9 @@
         list.push({ id, title, date, dept, left, state: left < 0 ? 'OVERDUE' : left <= leadDays ? 'SOON' : 'LATER' });
       };
       const rules = appState.rules;
-      if (!$('sp-act-date').value) add('auto-shell', `Shell plan not approved: ${appState.projectName}`, addDays($('sp-start-date').value, rules.shellPlanClockDays), 'SHELLPLAN');
+      if (!$('sp-act-date').value && $('sp-start-date').value) add('auto-shell', `Shell plan not approved: ${appState.projectName}`, addDays($('sp-start-date').value, rules.shellPlanClockDays), 'SHELLPLAN');
       if (designIsComplete() && !(parseFloat($('recon-prod-input').value) > 0)) add('auto-d2p', `Design complete, production not started: ${appState.projectName}`, addDays($('des-act-date').value, rules.designToProductionDays), 'PRODUCTION');
-      if (!$('des-act-date').value) add('auto-design', `Design completion due: ${appState.projectName}`, $('des-est-date').value, 'DESIGN');
+      if (!$('des-act-date').value && $('des-est-date').value) add('auto-design', `Design completion due: ${appState.projectName}`, $('des-est-date').value, 'DESIGN');
       allMr11Rows().forEach(r => {
         if (r.producedM2 > r.shippedM2 && r.producedM2 > 0) {
           const from = r.isLive ? '2026-11-13' : '2026-11-02';
@@ -1879,7 +1798,6 @@
         const end = new Date(new Date(i.slaStart).getTime() + rules.accessoriesSlaHours * 3600000);
         add(`auto-sla-${i.id}`, `SLA window ends: ${i.name} on ${rowLabel(i.row)}`, end.toISOString().slice(0, 10), i.kind === 'HOLING' ? 'PRODUCTION' : 'DESIGN');
       });
-      appState.lorries.filter(activeLorry).forEach(l => add(`auto-lorry-${l.id}`, `Lorry date: ${l.id} for ${rowLabel(l.row)}`, l.date, 'DISPATCH'));
       appState.reminders.forEach(c => add(c.id, c.title, c.date, c.dept));
       return list.sort((a, b) => a.date.localeCompare(b.date));
     }
@@ -1917,16 +1835,10 @@
         if (r.state === 'OVERDUE') add('REMINDER_OVERDUE', 'MEDIUM', r.id, reminderDepts(r.dept), `${r.title} (due ${r.date})`, 10);
         if (r.state === 'SOON') add('REMINDER_SOON', 'LOW', r.id, reminderDepts(r.dept), `${r.title} (due ${r.date})`, 10);
       });
-      appState.lorries.forEach(l => {
-        if (activeLorry(l) && l.date < DEMO_TODAY) add('LORRY_LATE', 'MEDIUM', l.id, null, `${l.id} was due ${l.date} and has not left`, 7);
-        if (activeLorry(l) && !gateFor(l.row).ok) add('LORRY_GATE', 'HIGH', l.id, null, `${l.id} is booked for ${rowLabel(l.row)}, which is no longer green`, 6);
-        if (l.m2 > l.cap && l.status !== 'Cancelled') add('LORRY_OVERLOAD', 'MEDIUM', l.id, null, `${l.id} is loaded ${fmtNum(l.m2)} m² over its ${fmtNum(l.cap, 0)} m² capacity`, 7);
-      });
       rows.forEach(r => {
         const g = gateFor(r.key);
         const label = r.customerProject.trim();
         if (r.shippedM2 > 0 && !g.green && !g.released) add('DISPATCH_NOT_READY', 'HIGH', r.key, null, `${label} was dispatched while its gate is not green (${g.failed.join(', ')})`, 6);
-        if (booked(r) > Math.max(0, r.producedM2 - r.shippedM2)) add('LORRY_STOCK_SHORT', 'HIGH', r.key, null, `${label}: booked loads exceed produced stock. Production may have been re-prioritised; re-plan.`, 7);
         if (!/CLEARED/.test(r.advStatus) && stockWaiting(r) > 0) add('PAYMENT_HOLD', 'MEDIUM', r.key, null, `${label}: ${fmtNum(stockWaiting(r))} m² produced, waiting on the advance`, 2);
         if (r.paymentOverdue) add('PAYMENT_OVERDUE', 'HIGH', r.key, null, `${label}: the advance is overdue`, 2);
         const recon = reconFor(r);
@@ -1942,7 +1854,7 @@
         if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, null, `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
       if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, null, `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
-      if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', null, `${appState.projectName}: a product type has Variable LME with no contract LME rate`, 1);
+      if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', null, `${appState.projectName}: a tower has Variable LME with no contract LME rate`, 1);
       appState.updates.forEach((u, i) => {
         if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, labelToCode(u.who) ? reminderDepts(labelToCode(u.who)) : [], `${u.kind} update on ${u.row} has no source`, 11);
         if (u.urgent) add('URGENT_INPUT', 'HIGH', `${u.when}-${i}`, null, `Urgent ${u.kind} update on ${u.row}: ${u.detail}`, 11);
@@ -1965,7 +1877,6 @@
       const off = (appState.me && appState.me.alertsOff) || [];
       return !off.includes(rule) && depts.some(d => roles.includes(d));
     }
-    function booked(r) { return bookedM2(r.key); }
     function decideAlert(id, decision) {
       const seen = appState.mySeen = (appState.mySeen || []).filter(x => x !== id);
       if (decision === 'SEEN') {
@@ -2020,7 +1931,7 @@
         Reconciliation: [['MR11 Row', 'NCA', 'Design Final', 'Produced', 'Shipped', 'Result'], ...rows.map(r => [r.customerProject.trim(), r.ncaQty, r.designFinal ?? '', r.producedM2, r.shippedM2, reconFor(r).status])],
         Alerts: [['Level', 'Rule', 'For', 'Message'], ...alerts.map(a => [a.severity, a.rule, a.dept, a.message])],
         'Dispatch Gate': [['MR11 Row', ...GATE_DEFS.map(d => d.name), 'Result'], ...rows.map(r => { const g = gateFor(r.key); return [r.customerProject.trim(), ...g.checks.map(c => c.pass ? 'GREEN' : 'RED'), g.green ? 'GREEN' : g.released ? 'RELEASED' : 'NOT GREEN']; })],
-        'Lorry Forecast': [['Month', 'Forecast m²', 'Lorries Needed', 'Lorries Planned'], ...MONTH_KEYS.map((key, i) => [MONTH_LABELS[i], forecastByMonthAllRows()[i], Math.ceil(forecastByMonthAllRows()[i] / appState.rules.lorryCapacityM2), appState.lorries.filter(l => l.date.startsWith(key) && l.status !== 'Cancelled').length])],
+        'Lorry Forecast': [['Month', 'Forecast m²', 'Lorries Needed'], ...MONTH_KEYS.map((key, i) => [MONTH_LABELS[i], forecastByMonthAllRows()[i], Math.ceil(forecastByMonthAllRows()[i] / appState.rules.lorryCapacityM2)])],
         'Design Capacity': [['Month', 'Design Load (Weighted m²)', 'Design Capacity', 'Active Plant m²', 'Plant Capacity'], ...capacityByMonth().map(m => [m.label, Math.round(m.design), appState.rules.designCapacity, Math.round(m.plant), appState.rules.productionCapacity])]
       };
     }
@@ -2155,7 +2066,7 @@
         ${editable ? `onclick="startCellEdit('${r.key}', '${field}')"` : ''} ${pending !== undefined ? `title="Waiting for approval: ${esc(pending)}"` : ''}>${inner}${pending !== undefined ? ' <span class="text-[9px] font-bold">(waiting)</span>' : ''}</td>`;
     }
     function actualReceivedOf(r) {
-      if (r.isLive) return termsList().reduce((a, t) => a + (t.idx === advanceTerm().idx ? (appState.advanceCleared ? (appState.advanceReceived ?? t.amount) : 0) : (appState.otherPaid[t.idx]?.amount || 0)), 0);
+      if (r.isLive) return termsList().reduce((a, t) => a + window.payState(t).got, 0);
       return /CLEARED/.test(r.advStatus) ? r.ncaQty * r.finalPrice * (r.advancePct || 0) / 100 : 0;
     }
     function mr11Columns() {
@@ -2180,10 +2091,10 @@
         col('project', 'Status', r => mr11EditCell(r, 'status', statusBadge(r.status))),
         col('project', 'Products', r => td(esc(r.product), 'font-bold')),
         col('project', 'PO', r => mr11EditCell(r, 'po', esc(r.po))),
-        col('finance', 'NCA Qty (m²)', r => td(r.ncaQty.toFixed(2), 'text-right font-bold')),
+        col('finance', 'NCA Qty (m²)', r => td(r.ncaQty > 0 ? r.ncaQty.toFixed(2) : '-', 'text-right font-bold')),
         col('finance', 'Latest NCA Revision', r => td(esc(r.ncaRevDate || '—'))),
         col('finance', 'Payment Term', r => td(esc(r.paymentTerm))),
-        col('finance', 'Advance Received / Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
+        col('finance', 'Payment Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
         col('finance', 'Actual Received', r => td(formatUSD(actualReceivedOf(r)), 'text-right')),
         col('finance', 'Payment Date', r => td(esc(r.paymentDate) || '—')),
         col('design', 'Shell Plan Status', r => td(esc(r.shellStatus))),
@@ -2192,14 +2103,14 @@
         col('design', 'Formwork Design Status', r => td(esc(r.designStatus))),
         col('design', 'Total Quantity Ordered m²', r => td(r.designFinal ? fmtNum(r.designFinal) : '—', 'text-right')),
         col('pricing', 'LME Type', r => td(esc(r.lmeType))),
-        col('pricing', 'LME Rate ($/MT)', r => td(`$${r.lme}`, 'text-right')),
+        col('pricing', 'LME Rate ($/MT)', r => td(Number(r.lme) > 0 ? `$${fmtNum(r.lme, 0)}` : '—', 'text-right')),
         col('pricing', 'Incoterms', r => mr11EditCell(r, 'incoterms', esc(r.incoterms), 'text-center')),
         col('pricing', 'Selling Price ($/m²)', r => td(formatUSD(r.basePrice), 'text-right')),
         col('pricing', 'Props/WPB/Waler/Acc', r => td(formatUSD(r.propsAcc), 'text-right')),
         col('pricing', 'Aluminium Weight ($/m²)', r => td(`$${(r.aluminium || 0).toFixed(3)}`, 'text-right')),
         col('pricing', 'LME Adjusted ($/m²)', r => td(`$${r.lmeAdj.toFixed(3)}`, 'text-right')),
         col('pricing', 'Freight Adjusted ($/m²)', r => td(`$${r.freightAdj.toFixed(3)}`, 'text-right')),
-        col('pricing', 'Final Selling Price ($/m²)', r => td(formatUSD(r.finalPrice), 'text-right font-bold')),
+        col('pricing', 'Final Selling Price ($/m²)', r => td(/^MFE New$/i.test(String(r.product || '').trim()) ? formatUSD(r.finalPrice) : '—', 'text-right font-bold')),
         ...monthCols('months', 'm²', (r, i) => r.monthsM2[i].toFixed(1)),
         col('months', 'Total m²', r => td(r.totalForecastM2.toFixed(2), 'text-right font-bold')),
         col('system', 'Comments / Formwork System', r => td(esc(r.formworkSystem), 'font-bold')),
@@ -2228,7 +2139,7 @@
     function mr11ShownRows(allRows) {
       const term = $('mr11-search').value.trim().toLowerCase();
       return allRows.filter(r => {
-        if (term && ![r.customerProject, r.projectNo, r.buildingStream].some(v => String(v).toLowerCase().includes(term))) return false;
+        if (term && ![r.customerProject, r.projectNo, lineNoOf(r), r.buildingStream].some(v => String(v).toLowerCase().includes(term))) return false;
         return Object.entries(appState.mr11Filters).every(([field, value]) => !value || mr11FilterValue(r, field) === value);
       });
     }
@@ -2877,7 +2788,7 @@
       const rows = typeof mr11Lines === 'function' ? mr11Lines(allMr11Rows()) : allMr11Rows();
       const defs = {
         BD: [['Customer & Project Name', r => r.customerProject.trim()], ['Project No', lineNoOf], ['Project Shortname', r => r.shortName], ['Stream', rowStreamNo], ['Countries', r => r.country], ['State', r => r.location], ['PIC', r => r.pic], ['Status', r => r.status], ['Product Type', r => r.product], ['Formwork Type', r => r.formworkSystem]],
-        FINANCE: [['Customer & Project Name', r => r.customerProject.trim()], ['Project No', lineNoOf], ['Stream', rowStreamNo], ['Payment Term', r => r.paymentTerm], ['Advance Received / Payment Status', r => r.advStatus], ['Actual Received', r => formatUSD(r.actualReceived)], ['Payment Date', r => r.paymentDate || '']],
+        FINANCE: [['Customer & Project Name', r => r.customerProject.trim()], ['Project No', lineNoOf], ['Stream', rowStreamNo], ['Payment Term', r => r.paymentTerm], ['Payment Status', r => r.advStatus], ['Actual Received', r => formatUSD(r.actualReceived)], ['Payment Date', r => r.paymentDate || '']],
         DESIGN: [['Project No', lineNoOf], ['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['Shell Plan Status - Pending Consultant Drawings', r => r.shellStatus], ['Shell Plan Approved Date', r => r.shellDate], ['Formwork Design Status', r => r.designStatus], ['Actual Formwork Order Completion Date', r => r.designDate], ['Total Quantity Ordered m2', r => r.designFinal ?? '']],
         PLANNING: [['Contract No.', lineNoOf], ['Project Shortname', r => r.shortName], ['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['Cumulative Processed (Project)', r => processedOf(r)], ['Processed Date', r => r.processedDate || '']],
         PRODUCTION: [['Contract No.', lineNoOf], ['Project Shortname', r => r.shortName], ['Stream', rowStreamNo], ['Cumulative Produced (Project)', r => r.producedM2], ['Latest Day With Output', r => r.producedDate || '']],
@@ -3029,14 +2940,15 @@
 
     // Shell Plan approval history, newest first, with a project picker
     function renderApprovalHistory() {
-      const live = appState.shellRevisions.filter(x => /Approved|Reapprove/.test(x.status)).map(x => ({ project: appState.projectName, no: appState.projectNo, stream: rowStreamNo(mr11RowsKeepLive()[0]), status: x.status, revision: x.rev, approved: x.status === 'Approved' ? x.date : '', submitted: $('sp-sub-date').value, seen: x.date }));
+      const own = (appState.shellPlans || []).flatMap(p => p.revs.filter(x => x.status === 'Approved').map(x => ({ project: appState.projectName, no: appState.projectNo, stream: p.stream || 'All', type: p.type, status: x.status, revision: x.rev, approved: x.date, submitted: $('sp-sub-date').value, seen: x.date })));
+      const live = appState.shellRevisions.filter(x => /^(Approved|Reapprove)$/.test(x.status)).map(x => ({ project: appState.projectName, no: appState.projectNo, stream: rowStreamNo(mr11RowsKeepLive()[0]), status: x.status, revision: window.revLetter(x.rev), approved: x.status === 'Approved' ? x.date : '', submitted: $('sp-sub-date').value, seen: x.date }));
       const samples = referenceMR11Projects.filter(r => !r.deleted).flatMap(r => (r.approvals || []).map(a => ({ project: r.customerProject.trim(), no: r.projectNo, stream: r.stream, ...a })));
-      const all = [...live, ...samples].sort((a, b) => String(b.seen).localeCompare(String(a.seen)));
+      const all = [...own, ...live, ...samples].sort((a, b) => String(b.seen).localeCompare(String(a.seen)));
       const picker = $('approval-project');
       const current = picker.value;
       picker.innerHTML = `<option value="">All projects</option>${[...new Set(all.map(a => a.project))].map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}`;
       picker.value = current;
-      $('approval-history').innerHTML = table(['Project', 'Project No', 'Stream', 'Status', 'Revision', 'Approved', 'Submitted', 'First Seen'], all.filter(a => !picker.value || a.project === picker.value).map(a => [esc(a.project), esc(a.no), esc(a.stream), pill(a.status, a.status === 'Approved' ? 'emerald' : 'amber'), `Rev ${esc(a.revision)}`, esc(a.approved) || '—', esc(a.submitted) || '—', esc(a.seen)]));
+      $('approval-history').innerHTML = table(['Project', 'Project No', 'Stream', 'Building type', 'Status', 'Revision', 'Approved', 'Submitted', 'First Seen'], all.filter(a => !picker.value || a.project === picker.value).map(a => [esc(a.project), esc(window.projectNoText(a.no)), esc(a.stream), esc(a.type || '—'), pill(a.status, a.status === 'Approved' ? 'emerald' : 'amber'), `Rev ${esc(a.revision)}`, esc(a.approved) || '—', esc(a.submitted) || '—', esc(a.seen)]));
     }
 
     // =========================================================================
@@ -3128,7 +3040,7 @@
     // =========================================================================
     function fillRowSelects() {
       const rows = allMr11Rows();
-      ['item-row', 'lorry-row'].forEach(id => {
+      ['item-row'].forEach(id => {
         const el = $(id);
         const current = el.value;
         el.innerHTML = rows.map(r => `<option value="${r.key}">${esc(r.customerProject.trim())}</option>`).join('');

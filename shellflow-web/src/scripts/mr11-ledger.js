@@ -50,7 +50,7 @@
       const quick = MR11_QUICK.find(q => q[0] === (appState.mr11Quick || '')) || MR11_QUICK[0];
       alerts = alerts || computeAlerts();
       return allRows.filter(r => {
-        if (term && ![r.customerProject, r.projectNo, r.buildingStream, r.shortName, r.pic, r.country, r.po].some(v => String(v ?? '').toLowerCase().includes(term))) return false;
+        if (term && ![r.customerProject, r.projectNo, lineNoOf(r), r.buildingStream, r.shortName, r.pic, r.country, r.po].some(v => String(v ?? '').toLowerCase().includes(term))) return false;
         if (!quick[2](r, alerts)) return false;
         return MR11_FILTERS.every(([field]) => { const vals = ledgerFilterValues(field); return !vals.length || vals.includes(mr11FilterValue(r, field)); });
       });
@@ -339,7 +339,7 @@
         return items.length ? `<section><h3>${esc(g.short || 'Project')}</h3><dl>${items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl></section>` : '';
       }).join('');
       $('mr11-drawer').innerHTML = `<div class="sf-drawer-head">
-          <div><h2 id="mr11-drawer-title">${esc(r.customerProject.trim())}</h2><p>${esc(r.projectNo)} · ${esc(r.country)} · ${esc(r.pic)} · ${esc(r.status)}</p>${r._line ? `<p class="sf-drawer-line">Line ${r._lineIndex + 1} of ${r._lineCount}: ${esc(r.buildingStream)} · ${esc(r.formworkSystem)} · ${fmtNum(r.ncaQty)} m²</p><p class="sf-drawer-line">Selling price ${formatUSD(r.basePrice)} / m²${r._ownPrice ? ' (own)' : ''}, final ${formatUSD(r.finalPrice)} / m² · ${esc(r.paymentTerm)}${r._ownTerms ? ' (own)' : ''} · line value ${formatUSD(r._value || 0)}</p>` : ''}</div>
+          <div><h2 id="mr11-drawer-title">${esc(r.customerProject.trim())}</h2><p>${esc(lineNoOf(r))} · ${esc(r.country)} · ${esc(r.pic)} · ${esc(r.status)}</p>${r._line ? `<p class="sf-drawer-line">Line ${r._lineIndex + 1} of ${r._lineCount}: ${esc(r.buildingStream)} · ${esc(r.formworkSystem)} · ${fmtNum(r.ncaQty)} m²</p><p class="sf-drawer-line">Selling price ${formatUSD(r.basePrice)} / m²${r._ownPrice ? ' (own)' : ''}, final ${formatUSD(r.finalPrice)} / m² · ${esc(r.paymentTerm)}${r._ownTerms ? ' (own)' : ''} · line value ${formatUSD(r._value || 0)}</p>` : ''}</div>
           <button type="button" class="sf-drawer-close" data-mr11="drawer-close" aria-label="Close the project details">${LEDGER_ICONS.x}</button>
         </div>
         <div class="sf-drawer-status">

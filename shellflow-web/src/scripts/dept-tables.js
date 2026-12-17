@@ -75,12 +75,12 @@
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
           { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
-          { f: 'bType', label: 'Building Type', type: 'text', def: r => (other ? ownOf(r, other, 'bType') : '') || '' },
+          { f: 'bType', label: 'Building Type', type: 'text', def: r => (other ? ownOf(r, other, 'bType') : '') || r._bType || '' },
           { f: 'track', label: 'Output Tracking', type: 'select', options: ['Normal', 'Spec', 'Refurbished'], def: r => (other ? ownOf(r, other, 'track') : '') || '' },
           { label: 'Product type', type: 'show', text: true, value: r => r._line.product || r.product || '' },
           { label: 'Formwork Type', type: 'show', text: true, value: r => r._line.formwork || r.formworkSystem || '' },
           { label: 'Total Area m2', type: 'show', value: r => r.ncaQty, sum: true },
-          { f: remarks || (key === 'lineProduction' ? 'prodRemarks' : 'dispRemarks'), label: 'Remarks', type: 'text' }
+          typeof remarks === 'object' ? remarks : { f: key === 'lineProduction' ? 'prodRemarks' : 'dispRemarks', label: 'Remarks', type: 'text' }
         ];
       }
       function productionCols() {
@@ -132,12 +132,15 @@
       // planning.xlsx: processed m² by month, pack / stock split, order status and not-processed months
       const ORDER_STATUS = ["Haven't Start", 'Pending', 'On Hold', 'Completed'];
       const OUTSTANDING = [['osNew', 'N.Stock'], ['osUsed', 'U.Stock'], ['osSpec', 'Spec'], ['osMakeNew', 'Make New']];
+      // Design keys these in on its card and BD the PIC (Rashid, 16 Dec 2026). What Planning typed here
+      // before still shows while Design has entered nothing
+      const fromDesign = (label, id, old) => ({ label, type: 'show', text: true, value: r => formValue(r, id) || (old && ownOf(r, 'lineProduction', old)) || '' });
       function planningCols() {
         const back = monthsBack(view.month, 5);
         const pm = `pm${view.month.replace('-', '')}`;
         return [
           { label: 'Project No.', type: 'show', text: true, value: r => (window.mr11LineNo ? mr11LineNo(r) : r.projectNo) || '' },
-          ...identity('lineProduction', 'planRemarks', true, true),
+          ...identity('lineProduction', fromDesign('Remarks (from Design)', 'des-remarks', 'planRemarks'), true, true),
           { f: 'designQty', label: 'Design Quantity Ordered', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
           { f: 'processedM2', label: 'Cumulative Processed (Project)', type: 'number', def: r => processedOf(r), sum: true },
           { f: pm, label: 'Current Processed (Month)', type: 'number', sum: true },
@@ -147,21 +150,15 @@
           { label: 'Total Outstanding (Integer)', type: 'show', value: r => OUTSTANDING.reduce((a, [f]) => a + n0(ownOf(r, 'lineProduction', f)), 0), sum: true },
           { f: 'closingDate', label: 'Closing Date', type: 'date' },
           { f: 'orderStatus', label: "Order Status (Haven't Start, Pending, On Hold, Completed)", type: 'select', options: ORDER_STATUS },
-          { f: 'pic', label: 'PIC (Dropdown)', type: 'text', suggest: () => planningPics() },
-          { f: 'accRemarks', label: 'Accessories (Remarks)', type: 'text' },
-          { f: 'holeRemarks', label: 'Holing (Remarks)', type: 'text' },
+          { label: 'PIC (from BD)', type: 'show', text: true, value: r => r.pic || '' },
+          fromDesign('Accessories (from Design)', 'des-acc-remarks', 'accRemarks'),
+          fromDesign('Holing (from Design)', 'des-holing-remarks', 'holeRemarks'),
+          fromDesign('Holing completed (from Design)', 'des-holing-date'),
           ...back.map(b => ({ f: `nproc${b.ym}`, label: `(${b.mon}) Not Processed (cumulative)`, type: 'number', sum: true })),
           { label: 'Total Not Processed', type: 'show', value: r => back.reduce((a, b) => a + n0(ownOf(r, 'lineProduction', `nproc${b.ym}`)), 0), sum: true },
           { f: 'nprocReason', label: 'Reason (Not Processed)', type: 'text' }
         ];
       }
-      // PIC choices: the Planning people on the user list and every name already picked on the sheet
-      function planningPics() {
-        const users = (appState.users || []).filter(u => (u.roles || []).includes('PLANNING')).map(u => u.name);
-        const used = allLines().map(r => ownOf(r, 'lineProduction', 'pic'));
-        return [...new Set([...users, ...used].filter(Boolean))].sort();
-      }
-
       // ---- Design & Shell Plan master table: one row per project, typed into like the other sheets ----
       // (Aiteswar, 10 Dec 2026). Shell Plan and Design status save to that project's own Design form,
       // the same fields as its card; "Open card" opens the rest of the card as a pop-up (design-card.js).
@@ -189,7 +186,11 @@
           { label: 'Formwork', type: 'show', text: true, value: r => r.formworkSystem || '' },
           { label: 'NCA m²', type: 'show', value: r => r.ncaQty, sum: true },
           { f: 'sp-rev-select', label: 'Shell Plan', type: 'select', options: shellOptions, get: r => r.shellStatus || '', can: designEditable },
+          { f: 'sp-due-date', label: 'To be approved on', type: 'date', get: r => formValue(r, 'sp-due-date'), can: designEditable },
+          { f: 'sp-act-date', label: 'Approved on', type: 'date', get: r => formValue(r, 'sp-act-date'), can: designEditable },
+          { f: 'sp-ho-date', label: 'Model shared to head office', type: 'date', get: r => formValue(r, 'sp-ho-date'), can: designEditable },
           { f: 'des-status', label: 'Design', type: 'select', options: DESIGN_STATUS, get: r => r.designStatus || '', can: designEditable },
+          { f: 'des-holing-date', label: 'Holing completed', type: 'date', get: r => formValue(r, 'des-holing-date'), can: designEditable },
           ...designMonths().map(i => ({ label: `${MONTH_LABELS[i]} m²`, type: 'show', value: r => n0((r.monthsM2 || [])[i]) || '', sum: true })),
           // Every project's button looks the same (Aiteswar, 10 Dec 2026)
           { label: '', type: 'show', html: r => (r.isLive || r._otherProject ? `<button type="button" class="sf-btn sf-btn-sm" data-dc-open="${r.isLive ? 'LIVE' : esc(r.key)}" data-name="${esc(r.customerProject.trim())}">Open card</button>`
@@ -199,7 +200,12 @@
       // Changing a status here is checked like the card checks it, then saved to that project
       async function saveDesignCell(r, f, value) {
         const values = { [f]: value || '' };
-        if (f === 'sp-rev-select' && /Approved|Reapprove/.test(value || '') && !formValue(r, 'sp-act-date')) {
+        // Once a project has shell plans per stream and building type, its status comes from them
+        if (['sp-rev-select', 'sp-act-date', 'sp-due-date'].includes(f) && Number(formValue(r, 'sp-plan-count')) > 0) {
+          notify(`${r.customerProject.trim()}'s approval follows its shell plans. Open its card to approve a stream.`, 'error');
+          return false;
+        }
+        if (f === 'sp-rev-select' && /^(Approved|Reapprove)$/.test(value || '') && !formValue(r, 'sp-act-date')) {
           notify(`An approved status needs an Approved Date. Open ${r.customerProject.trim()}'s card to add it.`, 'error');
           return false;
         }
@@ -207,7 +213,7 @@
           notify(`A completion date is needed before the design can be Completed. Open ${r.customerProject.trim()}'s card to add it.`, 'error');
           return false;
         }
-        logActivity(`Design: ${r.customerProject.trim()} ${f === 'sp-rev-select' ? 'Shell Plan' : 'Design'} set to ${value || 'blank'}`);
+        logActivity(`Design: ${r.customerProject.trim()} ${{ 'sp-rev-select': 'Shell Plan', 'sp-due-date': 'Shell Plan to be approved on', 'sp-act-date': 'Shell Plan approved on', 'sp-ho-date': 'model shared to head office', 'des-holing-date': 'holing completed', 'des-status': 'Design' }[f] || f} set to ${value || 'blank'}`);
         if (r.isLive) {
           const el = $(f);
           if (!el) return false;

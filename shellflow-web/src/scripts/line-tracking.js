@@ -5,12 +5,6 @@
     // the workbooks and the readiness view read each line's own figures.
     // =========================================================================
     const LINE_TRACKS = [
-      { key: 'lineFinance', page: 2, roles: ['FINANCE'], title: 'Payments by MR11 line', hint: 'Tick a line when its advance is in.',
-        cols: [
-          { f: 'advancePaid', label: 'Advance received', type: 'check', def: r => /CLEARED/.test(r.advStatus) },
-          { f: 'paidDate', label: 'Date received', type: 'date', def: r => r.paymentDate }
-        ],
-        info: r => `${esc(r.paymentTerm)} · advance due ${formatUSD((r._value || 0) * (r.advancePct || 0) / 100)}` },
       { key: 'lineProduction', page: 4, roles: ['PLANNING', 'PRODUCTION'], title: 'Production by MR11 line', hint: 'Processed and produced m² for each line.',
         cols: [
           { f: 'processedM2', label: 'Processed m²', type: 'number', def: r => processedOf(r) },
@@ -28,6 +22,7 @@
           { f: 'receivedDate', label: 'Received on', type: 'date', def: () => '' }
         ] }
     ];
+    if (!appState.lineFinance || typeof appState.lineFinance !== 'object') appState.lineFinance = {};
     LINE_TRACKS.forEach(t => { if (!appState[t.key] || typeof appState[t.key] !== 'object') appState[t.key] = {}; });
     const lineOwn = (key, id, f) => { const v = appState[key]?.[id]?.[f]; return v === undefined || v === null || v === '' ? undefined : v; };
 
@@ -43,8 +38,11 @@
       if (o('lineProduction', 'producedDate') !== undefined) x.producedDate = o('lineProduction', 'producedDate');
       if (o('lineDispatch', 'shippedM2') !== undefined) { x.shippedM2 = o('lineDispatch', 'shippedM2'); x.pendingM2 = Math.max(0, x.ncaQty - x.shippedM2); }
       if (o('lineDispatch', 'dispatchDate') !== undefined) x.dispatchDate = o('lineDispatch', 'dispatchDate');
-      if (o('lineFinance', 'paidDate') !== undefined) x.paymentDate = o('lineFinance', 'paidDate');
-      const paid = o('lineFinance', 'advancePaid');
+      // Payments are keyed in per payment line on the Finance page now (finance-pay.js). A line's old
+      // "advance received" tick counts only while nothing has been keyed in there
+      const ticks = !(appState.payReceipts || []).length;
+      if (ticks && o('lineFinance', 'paidDate') !== undefined) x.paymentDate = o('lineFinance', 'paidDate');
+      const paid = ticks ? o('lineFinance', 'advancePaid') : undefined;
       if (paid !== undefined) {
         x._ownPaid = !!paid;
         x.advStatus = paid ? `CLEARED (${fmtNum(x.advancePct || 0, 0)}%)` : 'PENDING (Awaiting Advance)';
@@ -141,6 +139,7 @@
     // Planning has its own page (step 4); Production's page is for Production
     const EDIT_PAGES = [
       { roles: ['BD'], page: 1, name: 'Business Development' },
+      { roles: ['FINANCE'], page: 2, name: PAGES[2]?.name || 'Finance', key: 'finance' },
       { roles: ['PLANNING'], page: 5, name: 'Planning', key: 'planning' },
       // Design keeps its figures per project, in its master table (dept-tables.js)
       { roles: ['SHELLPLAN', 'DESIGN'], page: 3, name: PAGES[3]?.name || 'Design', key: 'design' },

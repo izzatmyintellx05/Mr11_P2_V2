@@ -85,6 +85,8 @@ const list = (data, key) => {
   if (v.length > 5000) fail(`${key} is too long`);
   return v;
 };
+// 0 is A, 25 is Z, 26 is AA
+const revLetter = n => (n < 26 ? String.fromCharCode(65 + n) : revLetter(Math.floor(n / 26) - 1) + revLetter(n % 26));
 const object = data => { if (!data || typeof data !== 'object' || Array.isArray(data)) fail('Expected an object'); return data; };
 
 const VALIDATORS = {
@@ -112,7 +114,7 @@ const VALIDATORS = {
     const names = plan.names === undefined ? [] : plan.names;
     if (!Array.isArray(names) || names.length > 60 || names.some(n => typeof n !== 'string' || !n.trim() || n.length > 60)) fail('A stream name is not valid');
     const split = plan.split === undefined ? {} : plan.split;
-    if (!split || typeof split !== 'object' || Array.isArray(split) || Object.keys(split).length > 60) fail('The stream split is not valid');
+    if (!split || typeof split !== 'object' || Array.isArray(split) || Object.keys(split).length > 120) fail('The stream split is not valid');
     const ids = new Set();
     Object.entries(split).forEach(([lineId, pieces]) => {
       if (!SAFE_KEY.test(lineId) || !Array.isArray(pieces) || pieces.length > 30) fail('The stream split is not valid');
@@ -126,11 +128,11 @@ const VALIDATORS = {
   },
   lines(d) {
     const lines = list(d, 'mr11Lines');
-    if (lines.length > 60) fail('There are too many MR11 lines');
+    if (lines.length > 120) fail('There are too many MR11 lines');
     lines.forEach(l => {
       if (!l || typeof l !== 'object' || Array.isArray(l)) fail('An MR11 line is not valid');
       if (!SAFE_KEY.test(String(l.id || '')) || !isNum(l.m2) || l.m2 < 0 || l.m2 > 10000000) fail('An MR11 line is not valid');
-      if (!isText(l.stream, 60) || !isText(l.blocks, 300) || !isText(l.formwork, 80) || !isText(l.product, 80) || !isText(l.terms, 80) || !isText(l.label, 60)) fail('MR11 line text is not valid');
+      if (!isText(l.stream, 60) || !isText(l.blocks, 300) || !isText(l.formwork, 80) || !isText(l.product, 80) || !isText(l.terms, 80) || !isText(l.label, 500)) fail('MR11 line text is not valid');
       // Props, WPB, waler & accessories: supplied or not, and the rate in USD/m²
       if (l.props !== undefined && typeof l.props !== 'boolean') fail('An MR11 line is not valid');
       // Which of props, WPB, waler and accessories MFE supplies, each ticked on its own
@@ -156,10 +158,14 @@ const VALIDATORS = {
         if (new Set(l.forecast.map(f => f.month)).size !== l.forecast.length) fail('A month can only be used once in a line forecast');
       }
     });
-    // One MR11 line per stream, formwork type and product type in a project
-    const norm = v => String(v || '').trim().toLowerCase();
-    const keys = lines.map(l => [String(l.stream || '').replace(/[^0-9.]/g, '') || '1', norm(l.formwork), norm(l.product)].join('|'));
-    if (new Set(keys).size !== keys.length) fail('Two MR11 lines have the same stream, formwork type and product type');
+    // Two lines may share a formwork and product type (Tower A and Tower B each have their own), but not an id
+    if (new Set(lines.map(l => l.id)).size !== lines.length) fail('Two MR11 lines have the same id');
+    // Each tower's contract LME in USD/MT; null while it is still to be filled in
+    if (d.towerLme !== undefined) {
+      const t = d.towerLme;
+      if (!t || typeof t !== 'object' || Array.isArray(t) || Object.keys(t).length > 200
+        || !Object.entries(t).every(([k, v]) => k.trim() && k.length <= 300 && (v === null || (isNum(v) && v >= 0 && v <= 100000)))) fail('A tower\'s contract LME is not valid');
+    }
     // Each tower or block with BD's estimated NCA m², then the actual NCA m²
     if (d.blockNca !== undefined) {
       const b = list(d, 'blockNca');
@@ -219,13 +225,26 @@ const VALIDATORS = {
   },
   summary(d) {
     if (JSON.stringify(d).length > 400000) fail('The project summary is too large');
-    if (d.lines !== undefined && (!Array.isArray(d.lines) || d.lines.length > 60)) fail('The project summary is not valid');
+    if (d.lines !== undefined && (!Array.isArray(d.lines) || d.lines.length > 600)) fail('The project summary is not valid');
     if (!isText(d.name, 160)) fail('The project summary is not valid');
   },
   shell(d) {
     list(d, 'shellRevisions').forEach(r => {
       if (!Number.isInteger(r.rev) || !isText(r.status, 60) || !isText(r.date, 20) || !isText(r.remarks, 500)) fail('A Shell Plan revision is not valid');
     });
+    // Each stream and building type's shell plan, with its lettered revisions (A, B, C ...): only the
+    // newest can still be open
+    const plans = list(d, 'shellPlans');
+    if (plans.length > 300) fail('There are too many shell plans');
+    plans.forEach(p => {
+      const ok = p && SAFE_KEY.test(String(p.id || '')) && typeof p.stream === 'string' && p.stream.length <= 60 && typeof p.type === 'string' && p.type.trim() && p.type.length <= 80
+        && Array.isArray(p.revs) && p.revs.length > 0 && p.revs.length <= 100 && p.revs.every((r, i) => r && r.rev === revLetter(i)
+          && ['Pending Consultant Drawings', 'Submitted', 'To Be Approved', 'Approved'].includes(r.status)
+          && (DATE.test(String(r.date || '')) || (r.date === '' && r.status !== 'Approved')) && isText(r.remarks, 500) && isText(r.by, 120)
+          && (i === p.revs.length - 1 || r.status === 'Approved'));
+      if (!ok) fail('A shell plan is not valid');
+    });
+    if (new Set(plans.map(p => p.id)).size !== plans.length) fail('A shell plan is not valid');
     // A building broken down into levels: [{ id, block, level, m2 }]
     list(d, 'levels').forEach(l => {
       if (!l || !SAFE_KEY.test(String(l.id || '')) || typeof l.block !== 'string' || l.block.length > 80 || typeof l.level !== 'string' || !l.level.trim() || l.level.length > 40
@@ -239,11 +258,27 @@ const VALIDATORS = {
     if (pos.length > 200) fail('There are too many POs');
     pos.forEach(p => {
       if (!p || !SAFE_KEY.test(String(p.id || '')) || typeof p.no !== 'string' || !p.no.trim() || p.no.length > 60 || !(p.date === '' || p.date === undefined || DATE.test(p.date))
-        || !(p.amount === null || p.amount === undefined || (isNum(p.amount) && p.amount >= 0 && p.amount <= 1e12)) || !isText(p.note, 300)) fail('A PO is not valid');
-      // The shipments a PO goes in: not one to one (2 POs in 1 shipment, or 1 PO in 2 shipments)
+        || !(p.amount === null || p.amount === undefined || (isNum(p.amount) && p.amount >= 0 && p.amount <= 1e12))
+        || !(p.m2 === null || p.m2 === undefined || (isNum(p.m2) && p.m2 >= 0 && p.m2 <= 10000000)) || !isText(p.note, 300)) fail('A PO is not valid');
+      // POs are no longer linked to shipments (16 Dec 2026); links saved before still load
       if (p.shipments !== undefined && (!Array.isArray(p.shipments) || p.shipments.length > 20
         || p.shipments.some(x => typeof x !== 'string' || !x.trim() || x.length > 80) || new Set(p.shipments).size !== p.shipments.length)) fail('A PO is not valid');
     });
+    // Payments keyed in by hand, each against a payment line (idx), in USD and as received
+    const CURRENCIES = ['USD', 'MYR', 'EUR'];
+    const amount = v => isNum(v) && v > 0 && v <= 1e12;
+    const receipts = list(d, 'payReceipts');
+    if (receipts.length > 1000) fail('There are too many payments');
+    receipts.forEach(r => {
+      if (!r || !SAFE_KEY.test(String(r.id || '')) || !Number.isInteger(r.idx) || r.idx < 0 || r.idx > 50 || !amount(r.amount) || !amount(r.local) || !amount(r.rate)
+        || !CURRENCIES.includes(r.currency) || !DATE.test(String(r.date || '')) || !isText(r.note, 300) || !isText(r.by, 120)) fail('A payment is not valid');
+    });
+    if (new Set(receipts.map(r => r.id)).size !== receipts.length) fail('A payment is not valid');
+    // Invoices issued: the amount and the FX rate fixed that day, by payment line
+    if (d.payInvoices !== undefined) {
+      const entries = Object.entries(object(d.payInvoices));
+      if (entries.length > 51 || !entries.every(([k, v]) => /^\d{1,2}$/.test(k) && v && CURRENCIES.includes(v.currency) && amount(v.rate) && isNum(v.usd) && v.usd >= 0 && v.usd <= 1e12 && DATE.test(String(v.date || '')) && isText(v.by, 120))) fail('An invoice is not valid');
+    }
   },
   planning(d) {
     const ids = v => v === undefined || (v && typeof v === 'object' && !Array.isArray(v) && Object.keys(v).length <= 500
@@ -390,7 +425,7 @@ function checkLineTrack(d, key) {
   const v = d[key];
   if (v === undefined) return;
   const lines = object(v);
-  if (Object.keys(lines).length > 60) fail('There are too many MR11 lines');
+  if (Object.keys(lines).length > 600) fail('There are too many MR11 lines');
   Object.entries(lines).forEach(([id, entry]) => {
     if (!SAFE_KEY.test(id)) fail('An MR11 line is not valid');
     Object.entries(object(entry)).forEach(([field, x]) => {
@@ -458,6 +493,15 @@ function checkRoleRules(name, before, after, user, newProject) {
   // its history starts; after that see checkNcaRevisions
   if (name === 'nca' && before) checkNcaRevisions(before, after);
   else if (name === 'nca' && (after.ncaVersions || []).some(v => v.status === 'PENDING')) fail('A new NCA revision counts as soon as it is saved');
+  // An approved shell plan revision is frozen for good, for administrators too
+  if (name === 'shell') {
+    const next = new Map((after.shellPlans || []).map(p => [p.id, p]));
+    (before?.shellPlans || []).forEach(p => (p.revs || []).forEach((r, i) => {
+      if (r.status !== 'Approved') return;
+      const now = next.get(p.id);
+      if (!now || now.stream !== p.stream || now.type !== p.type || !same(now.revs[i], r)) fail(`Revision ${r.rev} is approved and frozen. Start the next revision instead`);
+    }));
+  }
   if (name === 'approvals' && !admin) {
     const old = new Map((before?.approvals || []).map(a => [a.id, a]));
     (after.approvals || []).forEach(a => {

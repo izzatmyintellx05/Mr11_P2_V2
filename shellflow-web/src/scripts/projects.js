@@ -34,7 +34,14 @@
       // Variable LME are re-priced with today's cash price: the LME adjustment, final price and
       // value move by the difference. Other figures stay as that project saved them.
       const lmeAdjAt = (cash, base) => ((cash - base) / 1000) * 21.5;
+      // Only new and refurbished lines have an LME; a saved summary from before that rule loses its own
+      function withoutLme(l) {
+        const adj = Number(l.lmeAdj) || 0, final = Number(l.finalPrice) || 0, value = Number(l._value) || 0;
+        if (!l.lmeType && !adj && !Number(l.lme)) return l;
+        return { ...l, lmeType: '', lme: 0, lmeAdj: 0, finalPrice: final - adj, _value: final > 0 ? value * (final - adj) / final : value };
+      }
       function reprice(l, cash) {
+        if (!lmeApplies(l.product)) return withoutLme(l);
         const base = Number(l.lme), adj = Number(l.lmeAdj);
         // No contract LME (saved as 0) or no figures: nothing to re-price
         if (l.lmeType !== 'Variable' || !(base > 0) || !Number.isFinite(adj)) return l;

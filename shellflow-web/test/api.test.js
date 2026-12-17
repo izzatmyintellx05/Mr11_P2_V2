@@ -52,7 +52,7 @@ before(async () => {
     await store.init();
     await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail');
   }
-  const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
+  const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, fxSource: async () => ({ base: 'USD', date: '2026-12-16', rates: { MYR: 4.1, EUR: 0.86 } }), env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
   await app.locals.ready();
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -185,27 +185,27 @@ test('alerts: heads switch them per person for their own departments only, and s
   await admin.call('PATCH', `/api/users/${head.id}`, { headOf: ['DISPATCH'] });
   const set = (who, id, off) => who.call('PUT', `/api/department/users/${id}/alerts`, { off });
   // Members and people outside the departments they head are refused
-  assert.strictEqual((await set(both, head.id, ['LORRY_LATE'])).status, 403);
+  assert.strictEqual((await set(both, head.id, ['DISPATCH_NOT_READY'])).status, 403);
   assert.strictEqual((await set(head, other.id, ['LME_NO_RATE'])).status, 403);
   // Only known kinds of alert, each once
   assert.strictEqual((await set(head, both.id, ['NOT_A_RULE'])).status, 400);
-  assert.strictEqual((await set(head, both.id, ['LORRY_LATE', 'LORRY_LATE'])).status, 400);
+  assert.strictEqual((await set(head, both.id, ['DISPATCH_NOT_READY', 'DISPATCH_NOT_READY'])).status, 400);
   // A Dispatch alert can be switched off; a Planning-only alert cannot (they head Dispatch, not Planning)
-  const done = await set(head, both.id, ['LORRY_LATE']);
+  const done = await set(head, both.id, ['DISPATCH_NOT_READY']);
   assert.strictEqual(done.status, 200);
-  assert.deepStrictEqual(done.data.user.alertsOff, ['LORRY_LATE']);
-  assert.strictEqual((await set(head, both.id, ['LORRY_LATE', 'PRODUCTION_OVER_CAPACITY'])).status, 403);
+  assert.deepStrictEqual(done.data.user.alertsOff, ['DISPATCH_NOT_READY']);
+  assert.strictEqual((await set(head, both.id, ['DISPATCH_NOT_READY', 'PRODUCTION_OVER_CAPACITY'])).status, 403);
   // An admin switched off a Planning alert: the head keeps it when changing their own departments' alerts
-  assert.strictEqual((await set(admin, both.id, ['LORRY_LATE', 'PRODUCTION_OVER_CAPACITY'])).status, 200);
+  assert.strictEqual((await set(admin, both.id, ['DISPATCH_NOT_READY', 'PRODUCTION_OVER_CAPACITY'])).status, 200);
   assert.strictEqual((await set(head, both.id, ['PRODUCTION_OVER_CAPACITY'])).status, 200);
   assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsOff, ['PRODUCTION_OVER_CAPACITY']);
   // Seen belongs to the person who marked it
   assert.strictEqual((await both.call('POST', '/api/me/alerts-seen', { id: '<script>', seen: true })).status, 400);
-  const seen = await both.call('POST', '/api/me/alerts-seen', { id: 'LORRY_LATE:L-1', seen: true });
-  assert.deepStrictEqual(seen.data.alertsSeen, ['LORRY_LATE:L-1']);
-  assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsSeen, ['LORRY_LATE:L-1']);
+  const seen = await both.call('POST', '/api/me/alerts-seen', { id: 'DISPATCH_NOT_READY:L-1', seen: true });
+  assert.deepStrictEqual(seen.data.alertsSeen, ['DISPATCH_NOT_READY:L-1']);
+  assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsSeen, ['DISPATCH_NOT_READY:L-1']);
   assert.deepStrictEqual((await head.call('GET', '/api/me')).data.user.alertsSeen, []);
-  assert.deepStrictEqual((await both.call('POST', '/api/me/alerts-seen', { id: 'LORRY_LATE:L-1', seen: false })).data.alertsSeen, []);
+  assert.deepStrictEqual((await both.call('POST', '/api/me/alerts-seen', { id: 'DISPATCH_NOT_READY:L-1', seen: false })).data.alertsSeen, []);
   // Other people's seen lists are not handed out
   const list = await head.call('GET', '/api/department/users');
   assert.ok(!JSON.stringify(list.data).includes('alertsSeen'));
@@ -217,10 +217,10 @@ test('alert emails: a new high alert goes once to the people it is for; the rest
   const fin = await signedInUser('mail.fin@example.com', ['FINANCE']);
   const ceo = await signedInUser('mail.ceo@example.com', ['CEO']);
   const quiet = await signedInUser('mail.quiet@example.com', ['DISPATCH']);
-  await admin.call('PUT', `/api/department/users/${quiet.id}/alerts`, { off: ['LORRY_GATE'] });
+  await admin.call('PUT', `/api/department/users/${quiet.id}/alerts`, { off: ['DISPATCH_NOT_READY'] });
   const report = (who, alerts, project = 'MAILTEST') => who.call('POST', '/api/alerts/report', { project, projectName: 'Mail Test Tower', alerts });
-  const gate = { id: 'LORRY_GATE:L-9', rule: 'LORRY_GATE', severity: 'HIGH', message: 'L-9 is booked on a row that is no longer green' };
-  const late = { id: 'LORRY_LATE:L-8', rule: 'LORRY_LATE', severity: 'MEDIUM', message: 'L-8 was due and has not left' };
+  const gate = { id: 'DISPATCH_NOT_READY:L-9', rule: 'DISPATCH_NOT_READY', severity: 'HIGH', message: 'L-9 is booked on a row that is no longer green' };
+  const late = { id: 'SITE_DISPATCH_MISMATCH:L-8', rule: 'SITE_DISPATCH_MISMATCH', severity: 'MEDIUM', message: 'L-8 was due and has not left' };
   // Only this test's people (earlier tests leave a few accounts behind)
   const to = () => sentMail.map(m => m.to).filter(e => e.startsWith('mail.') || e === 'owner@example.com').sort();
   // Refused: unknown kinds, ids that do not match their kind, a bad project, signed-out callers
@@ -249,7 +249,7 @@ test('alert emails: a new high alert goes once to the people it is for; the rest
   // The daily summary: only with the cron secret; each person's open alerts, minus what they marked seen
   assert.strictEqual((await new Client().call('GET', '/api/cron/digest')).status, 401);
   assert.strictEqual((await new Client().call('GET', '/api/cron/digest', undefined, { Authorization: 'Bearer wrong' })).status, 401);
-  await disp.call('POST', '/api/me/alerts-seen', { id: 'LORRY_LATE:L-8', seen: true });
+  await disp.call('POST', '/api/me/alerts-seen', { id: 'SITE_DISPATCH_MISMATCH:L-8', seen: true });
   const cron = () => new Client().call('GET', '/api/cron/digest', undefined, { Authorization: `Bearer ${CRON_SECRET}` });
   assert.strictEqual((await cron()).status, 200);
   const byTo = e => sentMail.find(m => m.to === e);
@@ -267,10 +267,10 @@ test('alert emails: a new high alert goes once to the people it is for; the rest
   assert.ok(!(await store.listOpenAlerts()).some(a => a.project === 'MAILTEST'));
   // The allow-list: people not on it are skipped and recorded, so removing the list sends no backlog
   fakeMailer.allowOnly = ['mail.disp@example.com'];
-  await report(fin, [{ ...gate, id: 'LORRY_GATE:L-10' }]);
+  await report(fin, [{ ...gate, id: 'DISPATCH_NOT_READY:L-10' }]);
   assert.deepStrictEqual(to(), ['mail.disp@example.com']);
   fakeMailer.allowOnly = [];
-  await report(fin, [{ ...gate, id: 'LORRY_GATE:L-10' }]);
+  await report(fin, [{ ...gate, id: 'DISPATCH_NOT_READY:L-10' }]);
   assert.deepStrictEqual(to(), ['mail.disp@example.com']);
   await report(fin, []);
   sentMail.length = 0;
@@ -816,4 +816,59 @@ test('Viacron choices: Production remembers where unmatched short names and unit
   }
   const state = await production.call('GET', '/api/state');
   assert.strictEqual(state.data.sections.viacronMap.data.viacronMap.projects.MON, 'P1');
+});
+
+test('exchange rates: signed-in people get the day\'s rates', async () => {
+  assert.strictEqual((await new Client().call('GET', '/api/fx')).status, 401);
+  assert.deepStrictEqual((await admin.call('GET', '/api/fx')).data, { rates: { USD: 1, MYR: 4.1, EUR: 0.86 }, date: '2026-12-16' });
+});
+
+test('BD lines: several towers may share a formwork and product, with a contract LME each and long comments', async () => {
+  const bd = await signedInUser('bd.towers@example.com', ['BD']);
+  const line = { id: 'L1', stream: 'Stream 1', blocks: 'Tower A', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600, label: 'c'.repeat(500) };
+  const data = { mr11Lines: [line, { ...line, id: 'L2', blocks: 'Tower B' }], towerLme: { 'Tower A': 2600, 'Tower B': null } };
+  const put = (version, d) => bd.call('PUT', '/api/state', { changes: { 'lines@TOWER1': { baseVersion: version, data: d } } });
+  assert.deepStrictEqual((await put(0, data)).data.saved, ['lines@TOWER1']);
+  for (const wrong of [{ towerLme: { 'Tower A': -1 } }, { towerLme: { 'Tower A': '2600' } }, { towerLme: [] }, { mr11Lines: [line, line] }, { mr11Lines: [{ ...line, label: 'c'.repeat(501) }] }]) {
+    assert.ok(((await put(1, { ...data, ...wrong })).data.invalid || []).length, JSON.stringify(wrong).slice(0, 80));
+  }
+});
+
+test('Finance: part payments and issued invoices are saved by Finance, and bad ones are refused', async () => {
+  const finance = await signedInUser('finance.part@example.com', ['FINANCE']);
+  const bd = await signedInUser('bd.part@example.com', ['BD']);
+  const r = { id: 'pr-1', idx: 1, amount: 1000, local: 4100, currency: 'MYR', rate: 4.1, date: '2026-12-16', note: '', by: 'F' };
+  const inv = { currency: 'MYR', rate: 4.1, usd: 5000, date: '2026-12-16', by: 'F' };
+  const data = { payReceipts: [r, { ...r, id: 'pr-2' }], payInvoices: { 1: inv }, purchaseOrders: [{ id: 'po-1', no: 'PO-1', date: '', amount: 10, note: '', m2: 250 }] };
+  const put = (who, version, d) => who.call('PUT', '/api/state', { changes: { 'finance@PART1': { baseVersion: version, data: d } } });
+  assert.deepStrictEqual((await put(bd, 0, data)).data.denied, ['finance@PART1']);
+  assert.deepStrictEqual((await put(finance, 0, data)).data.saved, ['finance@PART1']);
+  for (const wrong of [{ payReceipts: [r, r] }, { payReceipts: [{ ...r, amount: -1 }] }, { payReceipts: [{ ...r, currency: 'XXX' }] }, { payReceipts: [{ ...r, date: 'today' }] },
+    { payInvoices: { 1: { ...inv, rate: 0 } } }, { payInvoices: { x: inv } }, { purchaseOrders: [{ ...data.purchaseOrders[0], m2: -1 }] }]) {
+    assert.ok(((await put(finance, 1, { ...data, ...wrong })).data.invalid || []).length, JSON.stringify(wrong));
+  }
+});
+
+test('Shell plans: streams are approved on their own, and an approved revision is frozen for everyone', async () => {
+  const sp = await signedInUser('shellplan.rev@example.com', ['SHELLPLAN']);
+  const bd = await signedInUser('bd.rev@example.com', ['BD']);
+  const open = { rev: 'A', status: 'To Be Approved', date: '2026-12-20', remarks: '', by: 'S' };
+  const a = { ...open, status: 'Approved', date: '2026-12-16' };
+  const b = { rev: 'B', status: 'Submitted', date: '', remarks: 'Customer change', by: 'S' };
+  const one = revs => ({ id: 'sp-1', stream: 'Stream 1', type: 'Typical floor', revs });
+  const two = { id: 'sp-2', stream: 'Stream 2', type: 'Podium', revs: [open] };
+  const put = (who, version, shellPlans) => who.call('PUT', '/api/state', { changes: { 'shell@REV1': { baseVersion: version, data: { shellRevisions: [], levels: [], shellPlans } } } });
+  const refused = async (who, version, plans) => assert.ok(((await put(who, version, plans)).data.invalid || []).length, JSON.stringify(plans));
+  assert.deepStrictEqual((await put(bd, 0, [one([open]), two])).data.denied, ['shell@REV1']);
+  assert.deepStrictEqual((await put(sp, 0, [one([open]), two])).data.saved, ['shell@REV1']);
+  // Letters in order, a real status, an approval with a date, and no next letter before approval
+  for (const revs of [[], [{ ...open, rev: 'B' }], [{ ...open, rev: 0 }], [{ ...open, status: 'Done' }], [{ ...a, date: '' }], [open, b]]) await refused(sp, 1, [one(revs), two]);
+  // Stream 1 only is approved; Stream 2 stays open
+  assert.deepStrictEqual((await put(sp, 1, [one([a]), two])).data.saved, ['shell@REV1']);
+  // A is frozen, for an administrator too: not reopened, re-dated, renamed or removed
+  for (const who of [sp, admin]) {
+    for (const plans of [[one([open]), two], [one([{ ...a, date: '2026-12-15' }]), two], [{ ...one([a]), type: 'Other' }, two], [two], []]) await refused(who, 2, plans);
+  }
+  // A customer change adds B and keeps A
+  assert.deepStrictEqual((await put(sp, 2, [one([a, b]), two])).data.saved, ['shell@REV1']);
 });

@@ -1,7 +1,7 @@
     // =========================================================================
     // Dispatch follow-up (4 Dec 2026, from Dispatch's comments and the team):
-    //   Local and outstation lorries: a log of the lorries that went out, kept on the Dispatch page
-    //     under the Local projects sheet. It replaces booking lorries ahead (app.js logLorry).
+    //   (The log of local and outstation lorries was removed on 16 Dec 2026; shipped m² is keyed into
+    //     the Dispatch sheet. Lorries logged before stay in the saved data.)
     //   Containers: a page of its own, across every project, each container linked to its
     //     shipment's freight booking reference. Dispatch keeps it until MFE says which team does.
     //     It opens from the Containers button on the Dispatch page (no menu entry).
@@ -30,20 +30,14 @@
       // The freight booking Dispatch saved for the open project (readiness check 5)
       const liveBooking = () => String(appState.freightRef || '').trim();
 
-      // ---- Dispatch page: the lorry log under the Local sheet, a pointer to Containers under Overseas ----
+      // ---- Dispatch page: a pointer to Containers under the Overseas sheet ----
       function mount() {
-        const sheet = $d('lt-lineDispatch'), log = $d('lorry-log');
-        if (!sheet || !log || $d('dl-lorries')) return;
-        const card = document.createElement('div');
-        card.id = 'dl-lorries';
-        card.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
-        card.appendChild(log);
+        const sheet = $d('lt-lineDispatch');
+        if (!sheet || $d('dl-overseas')) return;
         const over = document.createElement('div');
         over.id = 'dl-overseas';
         over.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
-        sheet.after(card, over);
-        const date = $d('lorry-date');
-        if (date) date.value = DEMO_TODAY;
+        sheet.after(over);
       }
       const dispatchMode = () => {
         const on = document.querySelector('#lt-lineDispatch [data-dt-mode][aria-pressed="true"]');
@@ -59,10 +53,9 @@
       }
       function renderDispatch() {
         placeContainersButton();
-        const card = $d('dl-lorries'), over = $d('dl-overseas');
-        if (!card || !over) return;
+        const over = $d('dl-overseas');
+        if (!over) return;
         const overseas = dispatchMode() === 'Overseas';
-        card.hidden = overseas;
         over.hidden = !overseas;
         if (!overseas) return;
         const ref = liveBooking();

@@ -156,12 +156,7 @@
       const out = [];
       const off = (a, b, tol) => Math.abs(a - b) > tol;
       const lines = liveLinesTotal();
-      appState.mr11Lines.forEach((l, i) => {
-        if (!isSplit(l)) return;
-        const est = Number(l.m2) || 0, act = lineActual(l);
-        const what = [l.blocks, l.formwork].filter(Boolean).join(' · ');
-        if (off(act, est, 0.005)) out.push(`Line ${i + 1}${what ? ` (${esc(what)})` : ''}: Shell Plan's streams add up to ${fmtNum(act)} m²; BD estimated ${fmtNum(est)} m².`);
-      });
+      // A line's amount on the BD page follows Shell Plan's m², so a changed line is not a mismatch
       const last = typeof latestNca === 'function' ? latestNca() : null;
       if (last && off(Number(last.qty) || 0, lines, 0.005)) out.push(`The latest NCA version (v${esc(last.version)}) is ${fmtNum(last.qty)} m²; the MR11 lines add up to ${fmtNum(lines)} m².`);
       const blocks = appState.blockNca || [];
@@ -340,6 +335,21 @@
     // with nothing saved uses the project's values from before this change (appState.pricingDefaults),
     // so existing projects keep their prices until BD changes them.
     const LME_MODES = ['Variable', 'Fixed', 'Freeze'];
+    // LME applies to new and refurbished (used) formwork only. Direct, Modification and Re-Design
+    // lines have none: their LME stays blank and adds nothing (BD, 16 Dec 2026)
+    const lmeApplies = type => /^MFE (New|Used)/i.test(String(type || '').trim());
+    window.lmeApplies = lmeApplies;
+    // The contract LME is set for each tower: appState.towerLme[tower] (USD/MT, saved with the lines).
+    // A tower with none of its own uses the rate saved for the product type before this.
+    if (!appState.towerLme || typeof appState.towerLme !== 'object' || Array.isArray(appState.towerLme)) appState.towerLme = {};
+    const NO_TOWER = 'No tower set';
+    const towersOf = l => { const t = String((l && l.blocks) || '').split(',').map(x => x.trim()).filter(Boolean); return t.length ? t : [NO_TOWER]; };
+    const towerRate = (tower, fallback) => { const v = (appState.towerLme || {})[tower]; return v === undefined ? fallback : (Number.isFinite(v) ? v : null); };
+    // A line over several towers uses the average of their rates; any tower without one leaves it open
+    function lineLmeBase(l, fallback) {
+      const rates = towersOf(l).map(t => towerRate(t, fallback));
+      return rates.some(v => v === null || v === undefined) ? null : rates.reduce((a, v) => a + v, 0) / rates.length;
+    }
     if (!appState.typePricing || typeof appState.typePricing !== 'object') appState.typePricing = {};
     function pricingDefaults() {
       const d = appState.pricingDefaults || {};
@@ -359,8 +369,10 @@
     }
     // A product type's add-ons per m²: LME adjustment (Variable: (cash - contract) / 1000 x 21.5,
     // Fixed: 0, Freeze: the frozen figure), aluminium and freight
-    function typeAddOns(type) {
+    function typeAddOns(type, line) {
       const t = typePricingOf(type);
+      if (!lmeApplies(type)) return { ...t, lmeMode: '', lmeBase: null, lmeAdj: 0, total: t.aluminium + t.freight, hasRate: true };
+      if (line) t.lmeBase = lineLmeBase(line, t.lmeBase);
       const cash = Number(appState.lmeCash?.value) || 0;
       const lmeAdj = t.lmeMode === 'Variable' ? (t.lmeBase === null ? 0 : ((cash - t.lmeBase) / 1000) * 21.5) : t.lmeMode === 'Freeze' ? t.freezeAdj : 0;
       return { ...t, lmeAdj, total: lmeAdj + t.aluminium + t.freight, hasRate: t.lmeMode !== 'Variable' || t.lmeBase !== null };
@@ -399,6 +411,7 @@
     window.lineSelling = lineSelling;
     // The live lines with no selling price, by line number
     window.linesWithoutPrice = () => appState.mr11Lines.map((l, i) => (lineSelling(l).missing ? i + 1 : 0)).filter(Boolean);
+    const lineAddOns = l => typeAddOns(l.product || appState.productType, l);
     // The product types the live lines use, in the order they first appear
     function liveProductTypes() { return [...new Set(appState.mr11Lines.map(l => String(l.product || appState.productType || '').trim()).filter(Boolean))]; }
     // The project's figures: each line's product type weighted by its m² (recalculateCommercial reads this)
@@ -407,14 +420,29 @@
       const m2 = lines.reduce((a, l) => a + lineActual(l), 0);
       const types = liveProductTypes();
       if (!types.length) return null;
-      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * f(typeAddOns(l.product || appState.productType)), 0) / m2 : f(typeAddOns(types[0])));
-      const each = types.map(typeAddOns);
-      const one = each.length === 1;
+      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * f(lineAddOns(l)), 0) / m2 : f(lineAddOns(lines[0])));
+      // A product type's figures: its lines weighted by m², as each tower has its own contract LME
+      const each = types.map(type => {
+        const own = lines.filter(l => (l.product || appState.productType) === type);
+        const m = own.reduce((a, l) => a + lineActual(l), 0);
+        const adds = own.map(lineAddOns);
+        const lmeAdj = m > 0 ? own.reduce((a, l, i) => a + lineActual(l) * adds[i].lmeAdj, 0) / m : adds[0].lmeAdj;
+        const t = typeAddOns(type);
+        return { ...t, lmeAdj, total: lmeAdj + t.aluminium + t.freight, hasRate: adds.every(x => x.hasRate) };
+      });
+      const withLme = lines.map(lineAddOns).filter(t => t.lmeMode);
+      const modes = [...new Set(withLme.map(t => t.lmeMode))], bases = [...new Set(withLme.map(t => t.lmeBase))];
       const props = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
       const base = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
       return {
         base, props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
-        lmeMode: one ? each[0].lmeMode : 'By product type', lmeBase: one ? (each[0].lmeBase ?? NaN) : NaN,
+        lmeMode: modes.length > 1 ? 'By product type' : (modes[0] || ''), lmeBase: bases.length === 1 ? (bases[0] ?? NaN) : NaN,
+        // The final price per m² is shown for new formwork only (BD, 16 Dec 2026): priced MFE New lines by m²
+        finalNew: (() => {
+          const own = lines.filter(l => /^MFE New$/i.test(String(l.product || appState.productType || '').trim()) && !lineSelling(l).missing);
+          const m = own.reduce((a, l) => a + lineActual(l), 0);
+          return m > 0 ? own.reduce((a, l) => a + lineActual(l) * (lineSelling(l).price + lineProps(l).rate + lineAddOns(l).total), 0) / m : null;
+        })(),
         hasRate: each.every(t => t.hasRate), byType: types.map((type, i) => ({ type, ...each[i] }))
       };
     };
@@ -426,7 +454,7 @@
       const terms = ownTerms(l) ? parseTerms(l.terms) : projectTermsOf(p);
       // A live line's final price: its selling price, its own props rate, and its product type's
       // add-ons. Other projects' lines keep their project's add-ons.
-      const type = p.isLive ? typeAddOns(l.product || appState.productType) : null;
+      const type = p.isLive ? lineAddOns(l) : null;
       const props = p.isLive ? lineProps(l) : null;
       const final = type ? base + props.rate + type.total : listFinal + (base - listBase);
       return {
@@ -495,7 +523,8 @@
       appState.totalContractValue = live.value;
       ['summary-total-contract', 'ctx-contract', 'fin-banner-total', 'fin-table-header-total'].forEach(id => { const el = $(id); if (el) el.textContent = formatUSD(live.value); });
       const rate = $('summary-unit-rate');
-      if (rate && live.priced) rate.textContent = `${formatUSD(live.rate)} / m² (lines)`;
+      const mix = window.liveTypeMix();
+      if (rate) rate.textContent = mix && mix.finalNew !== null ? `${formatUSD(mix.finalNew)} / m²` : '-';
     }
     window.recalculateCommercial = (orig => function () {
       const out = orig.apply(this, arguments);
@@ -512,10 +541,9 @@
     }))(window.openFinanceLines);
     // A live line receives its part of each milestone that has been paid, by its own terms
     function liveLineReceived(r) {
-      const adv = advanceTerm();
       const byType = {};
       termsList().forEach(t => {
-        const got = t.idx === adv.idx ? (appState.advanceCleared ? (appState.advanceReceived ?? t.amount) : 0) : (appState.otherPaid[t.idx]?.amount || 0);
+        const got = window.payState(t).got;
         const e = byType[t.type] || (byType[t.type] = { amount: 0, got: 0 });
         e.amount += t.amount; e.got += got;
       });
@@ -524,6 +552,10 @@
     window.actualReceivedOf = (orig => r => (r && r.isLive && r._line ? liveLineReceived(r) : orig(r)))(window.actualReceivedOf);
 
     // ---- The BD page: the live project's MR11 lines ----
+    // An m² that is not there yet reads "-", not 0
+    const m2Text = v => ((Number(v) || 0) > 0 ? fmtNum(v) : '-');
+    window.m2Text = m2Text;
+    const isNewLine = l => /^MFE New$/i.test(String(l.product || '').trim());
     function renderBdLines() {
       // The contract value shown on the BD and Finance pages always comes from the lines
       syncLiveContract();
@@ -559,17 +591,20 @@
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
           <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Its m² is BD's estimate until Shell Plan splits it into streams. Blank payment terms use the project's, below.</p>
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">NCA ${fmtNum(total)} m² · estimated ${fmtNum(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
+          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">Actual ${m2Text(total)} m² · estimated ${m2Text(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
-        ${editable ? `<div class="sf-lc-add" aria-label="Add lines">
-          <span class="sf-line-k">Add lines: pick the formwork type, then tick the product types (one line each)</span>
+        ${editable ? (() => { const known = knownTowers(); const picked = addTowers(); const n = Math.max(1, picked.length) * addDraft.products.length; return `<div class="sf-lc-add" aria-label="Add lines">
+          <span class="sf-line-k">Add lines: tick the towers and the product types. Each tower gets one line for each product type.</span>
+          ${known.length ? `<div class="sf-lc-add-types" role="group" aria-label="Towers / blocks">${known.map(t => `<label class="sf-lc-tick"><input type="checkbox" data-add="tower" value="${esc(t)}" ${addDraft.towers.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>` : ''}
           <div class="sf-lc-add-row">
-            <label class="sf-lc-f"><span class="sf-line-k">Building / block</span><input data-add="blocks" list="bd-lines-blocks" value="${esc(addDraft.blocks)}" class="${inp}"></label>
+            <label class="sf-lc-f"><span class="sf-line-k">New towers / blocks (comma separated)</span><input data-add="blocks" maxlength="300" value="${esc(addDraft.blocks)}" placeholder="Tower A, Tower B" class="${inp}"></label>
             <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
+            <label class="sf-lc-f"><span class="sf-line-k">Estimated m² for each line</span><input data-add="m2" type="number" min="0" step="0.01" value="${esc(addDraft.m2)}" placeholder="-" class="${inp} text-right font-mono"></label>
+            <label class="sf-lc-f"><span class="sf-line-k">Selling price (USD/m²)</span><input data-add="price" type="number" min="0" step="0.01" value="${esc(addDraft.price)}" placeholder="Later" class="${inp} text-right font-mono"></label>
           </div>
-          <div class="sf-lc-add-types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
-          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">Add lines</button></div>
-        </div>` : ''}
+          <div class="sf-lc-add-types" role="group" aria-label="Product types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
+          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">${n ? `Add ${plural(n, 'line')}` : 'Add lines'}</button></div>
+        </div>`; })() : ''}
         <div class="sf-lc-list">${live.rows.map(({ l, money }, i) => {
           const fc = lineForecast(l);
           const pcts = linePcts(l);
@@ -582,27 +617,29 @@
           return `<article data-line="${i}" class="sf-lc" aria-label="MR11 line ${i + 1}">
           <header class="sf-lc-h">
             <span class="sf-lc-no"><span class="sf-fill-dot" style="background:${fillOf(l.formwork) || 'transparent'}" title="MR11 fill colour"></span>Line ${i + 1}</span>
-            <span class="sf-lc-sum">${[l.label, l.blocks, l.formwork].filter(Boolean).map(esc).join(' · ')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
+            <span class="sf-lc-sum">${[l.blocks, l.formwork].filter(Boolean).map(esc).join(' · ')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
+            ${editable ? `<button type="button" data-lines="copy" class="sf-btn sf-btn-sm" aria-label="Copy line ${i + 1} to another tower">Copy to tower</button>` : ''}
             ${editable && appState.mr11Lines.length > 1 ? `<button type="button" data-lines="remove" class="sf-btn sf-btn-sm" aria-label="Remove line ${i + 1}">Remove</button>` : ''}
           </header>
           <div class="sf-lc-grid sf-lc-scope">
             ${field('Building / block', `<input data-field="blocks" list="bd-lines-blocks" value="${esc(l.blocks)}" class="${inp}" ${dis}>`)}
             ${field('Formwork type', `<select data-field="formwork" title="${esc(l.formwork)}" class="${inp}" ${dis}>${opt(Object.keys(FORMWORK_FILL), l.formwork)}</select>`)}
             ${field('Product type', `<select data-field="product" title="${esc(l.product)}" class="${inp}" style="color:${PRODUCT_FONT[l.product] || '#000000'}" ${dis}>${opt(Object.keys(PRODUCT_FONT), l.product)}</select>`)}
-            ${field('Estimated m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) || 0}" class="${inp} text-right font-mono" ${dis}>`)}
-            ${field('Label (optional)', `<input data-field="label" maxlength="60" value="${esc(l.label || '')}" placeholder="e.g. Promo Q1" class="${inp}" ${dis}>`)}
+            ${isSplit(l)
+              ? field('Actual m²', `<input type="text" value="${m2Text(lineActual(l))}" readonly class="${inp} text-right font-mono bg-slate-50" title="Shell Plan's amended m². It replaces the first amount"><span class="sf-line-n">${Math.abs(lineActual(l) - (Number(l.m2) || 0)) < 0.005 ? 'Confirmed by Shell Plan' : `Amended by Shell Plan · was ${m2Text(l.m2)}`}</span>`)
+              : field('Estimated m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) > 0 ? Number(l.m2) : ''}" placeholder="-" class="${inp} text-right font-mono" ${dis}>`)}
           </div>
           ${(() => { const pieces = linePieces(l); return `<p class="sf-lc-streams text-[11px] ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">Streams (Shell Plan)</span> ${isSplit(l)
             ? `${pieces.map(pc => `${esc(pc.stream)}: ${fmtNum(pc.m2)} m²`).join(' · ')} · actual ${fmtNum(lineActual(l))} m²`
             : `Not split yet: counts at the estimate${l.stream ? ` under ${esc(l.stream)}` : ''}`}</p>`; })()}
           <div class="sf-lc-grid sf-lc-money">
-            ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before · ' : ''}final ${formatUSD(money.final)}`}</span>`); })()}
+            ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before' : ''}${isNewLine(l) ? `${sp.legacy ? ' · ' : ''}final ${formatUSD(money.final)}` : ''}`}</span>`); })()}
             ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
             <div class="sf-lc-f"><span class="sf-line-k">Line value</span><span class="sf-line-v">${formatUSD(lineValue(l, money))}</span></div>
           </div>
           ${(() => { const pr = lineProps(l); return `<div class="sf-lc-props">
             <div class="sf-lc-supply" role="group" aria-label="What MFE supplies on line ${i + 1}"><span class="sf-line-k">MFE supplies</span>${(() => { const su = lineSupply(l); return SUPPLY_ITEMS.map(([k, label]) => `<label class="sf-lc-tick"><input type="checkbox" data-field="supply" data-item="${k}" ${su[k] ? 'checked' : ''} ${dis}><span>${label}</span></label>`).join(''); })()}</div>
-            ${pr.on ? `<label class="sf-lc-f sf-lc-props-rate"><span class="sf-line-k">Props rate (USD/m²)</span><input data-field="propsRate" type="number" min="0" step="0.01" value="${round2(pr.rate)}" aria-label="Props rate for line ${i + 1}" class="${inp} text-right font-mono" ${dis}>${pr.legacy ? '<span class="sf-line-n">The project\'s rate from before. Untick if MFE is not supplying them.</span>' : pr.rate > 0 ? '' : '<span class="sf-line-n sf-lc-bad">Enter the rate per m².</span>'}</label>` : '<span class="sf-line-n">Not supplied: nothing added to this line\'s price.</span>'}
+            ${pr.on ? `<label class="sf-lc-f sf-lc-props-rate"><span class="sf-line-k">Rate</span><input data-field="propsRate" type="number" min="0" step="0.01" value="${round2(pr.rate)}" aria-label="Rate in USD per m² for line ${i + 1}" class="${inp} text-right font-mono" ${dis}>${pr.legacy ? '<span class="sf-line-n">The project\'s rate from before. Untick if MFE is not supplying them.</span>' : pr.rate > 0 ? '' : '<span class="sf-line-n sf-lc-bad">Enter the rate per m².</span>'}</label>` : '<span class="sf-line-n">Not supplied: nothing added to this line\'s price.</span>'}
           </div>`; })()}
           <div class="sf-lc-fc">
             <div class="sf-lc-fc-h">
@@ -617,11 +654,12 @@
             </div>`).join('')}</div>
             ${dupes.length ? `<p class="sf-lc-bad text-[11px]">${[...new Set(dupes)].map(monthLabel).join(', ')} is picked more than once. Pick a different month.</p>` : ''}
           </div>
+          ${field('Comments', `<textarea data-field="label" maxlength="500" rows="2" class="${inp}" ${dis}>${esc(l.label || '')}</textarea>`, 'sf-lc-comments')}
         </article>`; }).join('')}</div>
-        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${live.priced ? ` · average final price ${formatUSD(valueTotal / (total || 1))} / m²` : ''}</span><strong class="font-mono">NCA ${fmtNum(total)} m²</strong></div>
+        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${(m => (m && m.finalNew !== null ? ` · final price, new only ${formatUSD(m.finalNew)} / m²` : ''))(window.liveTypeMix())}</span><strong class="font-mono">Actual ${m2Text(total)} m²</strong></div>
         <datalist id="bd-lines-blocks">${appState.blocks.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist>
         <datalist id="bd-lines-terms">${TERM_PRESETS.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
-        <div class="flex flex-wrap items-center gap-2">${editable ? '<button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>' : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
+        <div class="flex flex-wrap items-center gap-2">${editable ? '<button type="button" data-sf-save class="sf-btn sf-btn-sm sf-primary">Save</button><button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>' : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
       if (keep) {
@@ -648,17 +686,28 @@
       if (changed) propagateBDData();
     }
     // What BD has picked in "Add lines" so far, kept across redraws
-    const addDraft = { blocks: '', formwork: '', products: [] };
+    const addDraft = { blocks: '', formwork: '', products: [], towers: [], m2: '', price: '' };
+    // The towers the project already has, and the ones picked or typed for the new lines
+    const knownTowers = () => [...new Set([...appState.mr11Lines.flatMap(l => String(l.blocks || '').split(',')), ...(appState.blockNca || []).map(b => b.block)].map(t => String(t || '').trim()).filter(Boolean))];
+    const addTowers = () => [...new Set([...addDraft.towers.filter(t => knownTowers().includes(t)), ...addDraft.blocks.split(',').map(t => t.trim()).filter(Boolean)])];
+    // The button says how many lines it will add
+    function showAddCount() {
+      const b = document.querySelector('#bd-lines [data-lines="add"]');
+      const n = Math.max(1, addTowers().length) * addDraft.products.length;
+      if (b) b.textContent = n ? `Add ${plural(n, 'line')}` : 'Add lines';
+    }
     document.addEventListener('change', e => {
       const el = e.target;
       if (!el.closest || !el.closest('#bd-lines') || !el.dataset.add) return;
       if (el.dataset.add === 'product') addDraft.products = el.checked ? [...new Set([...addDraft.products, el.value])] : addDraft.products.filter(p => p !== el.value);
+      else if (el.dataset.add === 'tower') addDraft.towers = el.checked ? [...new Set([...addDraft.towers, el.value])] : addDraft.towers.filter(t => t !== el.value);
       else addDraft[el.dataset.add] = el.value.trim();
+      showAddCount();
     });
     // The line field whose change is being applied, so the redraw after it is not held back
     let lineChangeSource = null;
     let pendingLineField = null;
-    window.addEventListener('mr11:project', () => { Object.assign(addDraft, { blocks: '', formwork: '', products: [] }); lineChangeSource = null; pendingLineField = null; });
+    window.addEventListener('mr11:project', () => { Object.assign(addDraft, { blocks: '', formwork: '', products: [], towers: [], m2: '', price: '' }); lineChangeSource = null; pendingLineField = null; });
     function changeBdLines(mutate, what) {
       lineChangeSource = pendingLineField;
       pendingLineField = null;
@@ -761,14 +810,30 @@
         if (text && !parsed.length) { notify('Write payment terms like "20% Advance / 80% CAD".', 'error'); el.value = ownTerms(appState.mr11Lines[i]) ? before : ''; return; }
         value = text ? formatTerms(parsed) : '';
         el.value = value;
+        // Line 1's terms go to every other line too, except those BD has given different terms
+        if (i === 0 && String(before ?? '') !== value) {
+          const was = String(before ?? '').trim();
+          const follows = l => !ownTerms(l) || (was && String(l.terms).trim() === was);
+          const n = appState.mr11Lines.slice(1).filter(follows).length;
+          changeBdLines(lines => lines.forEach((l, k) => { if (k === 0 || follows(l)) l.terms = value; }),
+            `Payment terms set to ${value ? `"${value}"` : "the project's"} on line 1${n ? ` and ${plural(n, 'other line')}` : ''}`);
+          if (n) notify(`Line 1's payment terms now apply to ${plural(n, 'other line')} too. You can still change any line.`, 'success');
+          return;
+        }
       } else value = el.value.trim();
       // The same building, formwork and product type can have more than one line (for example at a
       // different selling price): give them a label to tell them apart
       if (String(before ?? '') === String(value ?? '')) return;
-      const name = { m2: 'estimated m²', price: 'selling price', terms: 'payment terms' }[field] || field;
+      const name = { m2: 'estimated m²', price: 'selling price', terms: 'payment terms', label: 'comments' }[field] || field;
       const shown = v => (v === null || v === undefined || v === '' ? "the project's" : `"${v}"`);
       changeBdLines(lines => { if (field === 'm2' && !hasPct(lines[i]) && (Array.isArray(lines[i].forecast) || Array.isArray(lines[i].months))) { lines[i].forecast = linePcts(lines[i]).map(f => ({ month: f.month, pct: Math.round(f.pct * 10000) / 10000 })); delete lines[i].months; } lines[i][field] = value; }, `MR11 line ${i + 1}: ${name} changed from ${shown(before)} to ${shown(value)}`);
     });
+    // Ids no line and no stream piece has used (removed lines' ids are not reused)
+    function newLineIds(count) {
+      const taken = new Set([...appState.mr11Lines.map(l => l.id), ...Object.values(splitOf()).flat().map(pc => pc && pc.id)]);
+      let n = Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0));
+      return Array.from({ length: count }, () => { do n++; while (taken.has(`L${n}`)); taken.add(`L${n}`); return `L${n}`; });
+    }
     document.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('#bd-lines [data-lines]');
       if (b) pendingLineField = null;
@@ -780,15 +845,36 @@
         const products = Object.keys(PRODUCT_FONT).filter(p => addDraft.products.includes(p));
         if (!products.length) { notify('Tick at least one product type to add lines for.', 'error'); return; }
         const formwork = addDraft.formwork || appState.formworkType;
-        const blocks = addDraft.blocks;
-        // An id no line and no stream piece has used (removed lines' ids are not reused)
-        const taken = new Set([...appState.mr11Lines.map(l => l.id), ...Object.values(splitOf()).flat().map(pc => pc && pc.id)]);
-        let n = Math.max(0, ...appState.mr11Lines.map(l => Number(String(l.id).replace(/\D/g, '')) || 0));
-        const ids = products.map(() => { do n++; while (taken.has(`L${n}`)); return `L${n}`; });
+        const towers = addTowers();
+        const combos = (towers.length ? towers : ['']).flatMap(blocks => products.map(product => ({ blocks, product })));
+        if (appState.mr11Lines.length + combos.length > 120) { notify('A project can have up to 120 lines.', 'error'); return; }
+        const m2 = Math.max(0, round2(parseFloat(addDraft.m2) || 0));
+        const price = parseFloat(addDraft.price);
+        const priced = Number.isFinite(price) && price >= 0;
+        const ids = newLineIds(combos.length);
         const first = appState.mr11Lines.length + 1;
-        changeBdLines(lines => products.forEach((product, k) => lines.push({ id: ids[k], blocks, formwork, product, m2: 0, price: null, needsPrice: true, terms: '', props: false })),
-          `Added MR11 line${products.length === 1 ? ` ${first}` : `s ${first}–${first + products.length - 1}`} (${[blocks, formwork].filter(Boolean).join(', ')}: ${products.join(', ')})`);
-        addDraft.products = [];
+        // New lines start with line 1's payment terms
+        const terms = ownTerms(appState.mr11Lines[0]) ? appState.mr11Lines[0].terms : '';
+        changeBdLines(lines => combos.forEach((c, k) => lines.push({ id: ids[k], blocks: c.blocks, formwork, product: c.product, m2, price: priced ? round2(price) : null, ...(priced ? {} : { needsPrice: true }), terms, props: false })),
+          `Added MR11 line${combos.length === 1 ? ` ${first}` : `s ${first}–${first + combos.length - 1}`} (${[towers.join(', '), formwork].filter(Boolean).join(', ')}: ${products.join(', ')})`);
+        Object.assign(addDraft, { products: [], towers: [], blocks: '', m2: '', price: '' });
+        refreshAll();
+      } else if (act === 'copy') {
+        const i = Number(b.closest('[data-line]').dataset.line);
+        const from = appState.mr11Lines[i];
+        askModal({
+          title: `Copy line ${i + 1} to another tower`, desc: 'The formwork, product, price, payment terms and forecast are copied. Type one or more towers, comma separated; each gets its own line.',
+          label: 'Towers / blocks', confirm: 'Copy line', min: 1,
+          onOk: text => {
+            const towers = [...new Set(String(text).split(',').map(t => t.trim()).filter(Boolean))];
+            if (!towers.length) return;
+            if (appState.mr11Lines.length + towers.length > 120) { notify('A project can have up to 120 lines.', 'error'); return; }
+            const ids = newLineIds(towers.length);
+            changeBdLines(lines => towers.forEach((t, k) => { const { stream, ...rest } = JSON.parse(JSON.stringify(from)); lines.push({ ...rest, id: ids[k], blocks: t.slice(0, 300), m2: 0 }); }),
+              `Copied MR11 line ${i + 1} to ${towers.join(', ')}`);
+            notify(`${plural(towers.length, 'line')} added. Enter the m² for each.`, 'success');
+          }
+        });
       } else if (act === 'remove') {
         const i = Number(b.closest('[data-line]').dataset.line);
         changeBdLines(lines => lines.splice(i, 1), `Removed MR11 line ${i + 1}`);
@@ -796,6 +882,34 @@
         changeBdLines(lines => lines.forEach(l => { delete l.months; delete l.forecast; }), 'Spread every MR11 line evenly over the default months');
 
       }
+    });
+
+    // The towers whose lines need a contract LME: new or refurbished lines with Variable LME
+    function lmeTowers() {
+      const out = new Map();
+      appState.mr11Lines.forEach(l => {
+        const type = l.product || appState.productType;
+        const t = typePricingOf(type);
+        if (lmeApplies(type) && t.lmeMode === 'Variable') towersOf(l).forEach(tower => { if (!out.has(tower)) out.set(tower, { tower, fallback: t.lmeBase }); });
+      });
+      return [...out.values()];
+    }
+    document.addEventListener('change', e => {
+      const el = e.target;
+      if (!el.dataset || el.dataset.towerLme === undefined) return;
+      if (!guard(['BD'], 'change the contract LME')) { el.blur(); renderTypePricing(); return; }
+      const tower = el.dataset.towerLme, n = parseFloat(el.value);
+      const before = (appState.towerLme || {})[tower];
+      const value = Number.isFinite(n) && n >= 0 ? round2(n) : null;
+      if (before === value) return;
+      // A cleared rate is open again (null), not the old product type's rate
+      appState.towerLme = { ...(appState.towerLme || {}), [tower]: value };
+      logActivity(`Contract LME of ${tower} changed from ${before ?? 'none'} to ${value ?? 'none'} $/MT`);
+      const next = document.activeElement && document.activeElement !== el && document.activeElement.dataset ? document.activeElement.dataset.towerLme : undefined;
+      if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.towerLme !== undefined) document.activeElement.blur();
+      recalculateCommercial();
+      refreshAll();
+      if (next !== undefined) document.querySelector(`#bd-type-pricing [data-tower-lme="${CSS.escape(next)}"]`)?.focus();
     });
 
     // ---- The BD price card: one block per product type the lines use ----
@@ -811,17 +925,18 @@
       const money = v => `${v >= 0 ? '+' : '-'}$${Math.abs(v).toFixed(3)}`;
       const num = (field, type, value, label, step) => `<label class="sf-tp-field"><span>${label}</span><input type="number" step="${step}" value="${value === null || value === undefined ? '' : esc(value)}" data-tp="${field}" data-type="${esc(type)}" ${dis} class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800"></label>`;
       box.innerHTML = !mix ? '<p class="text-xs text-slate-500">Add an MR11 line to set its product type\'s LME, aluminium and freight.</p>' : `
-        <div class="sf-tp-head"><span class="sf-bd-label">LME, aluminium and freight by product type</span><span class="text-[11px] text-slate-500">Each line uses its product type's figures.</span></div>
+        <div class="sf-tp-head"><span class="sf-bd-label">Contract LME by tower ($/MT)</span><span class="text-[11px] text-slate-500">New and refurbished formwork only.</span></div>
+        ${lmeTowers().length ? `<div class="sf-tp-block"><div class="sf-tp-grid">${lmeTowers().map(t => { const set = (appState.towerLme || {})[t.tower]; return `<label class="sf-tp-field"><span>${esc(t.tower)}</span><input type="number" min="0" step="1" value="${Number.isFinite(set) ? set : ''}" placeholder="${set === undefined && t.fallback !== null ? esc(fmtNum(t.fallback, 0)) : 'Enter rate'}" data-tower-lme="${esc(t.tower)}" ${dis} class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono text-slate-800"></label>`; }).join('')}</div><p class="sf-tp-sum">Grey = the rate saved before towers had their own. Each tower's lines use its own rate.</p></div>` : '<p class="text-xs text-slate-500">No new or refurbished line with Variable LME.</p>'}
+        <div class="sf-tp-head"><span class="sf-bd-label">LME type, aluminium and freight by product type</span><span class="text-[11px] text-slate-500">Each line uses its product type's figures.</span></div>
         ${mix.byType.map(t => { const n = ofType(t.type).length; return `<div class="sf-tp-block" data-type-block="${esc(t.type)}">
           <div class="sf-tp-title"><strong>${esc(t.type)}</strong><span>${n} line${n === 1 ? '' : 's'} · ${fmtNum(m2Of(t.type))} m²${t.own ? '' : ' · project values until changed'}</span></div>
           <div class="sf-tp-grid">
-            <label class="sf-tp-field"><span>LME type</span><select data-tp="lmeMode" data-type="${esc(t.type)}" ${dis} class="w-full px-2 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">${LME_MODES.map(m => `<option value="${m}" ${m === t.lmeMode ? 'selected' : ''}>${m === 'Fixed' ? 'Fixed ($0)' : m}</option>`).join('')}</select></label>
-            ${t.lmeMode === 'Variable' ? num('lmeBase', t.type, t.lmeBase, 'Contract LME ($/MT)', '1') : ''}
+            ${!lmeApplies(t.type) ? '<div class="sf-tp-field"><span>LME type</span><span class="text-xs text-slate-500 py-2">- (not for this product type)</span></div>' : `<label class="sf-tp-field"><span>LME type</span><select data-tp="lmeMode" data-type="${esc(t.type)}" ${dis} class="w-full px-2 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">${LME_MODES.map(m => `<option value="${m}" ${m === t.lmeMode ? 'selected' : ''}>${m === 'Fixed' ? 'Fixed ($0)' : m}</option>`).join('')}</select></label>`}
             ${t.lmeMode === 'Freeze' ? num('freezeAdj', t.type, t.freezeAdj, 'Freeze adjustment ($/m²)', '0.01') : ''}
             ${num('aluminium', t.type, t.aluminium, 'Aluminium weight ($/m²)', '0.5')}
             ${num('freight', t.type, t.freight, 'Freight ($/m²)', '0.005')}
           </div>
-          <p class="sf-tp-sum">LME ${money(t.lmeAdj)} · aluminium ${money(t.aluminium)} · freight ${money(t.freight)} = <strong>${money(t.total)} / m²</strong> on top of each line's selling price${t.hasRate ? '' : ' · <span class="text-rose-700 font-semibold">fill in the contract LME</span>'}</p>
+          <p class="sf-tp-sum">${lmeApplies(t.type) ? `LME ${money(t.lmeAdj)} · ` : ''}aluminium ${money(t.aluminium)} · freight ${money(t.freight)} = <strong>${money(t.total)} / m²</strong> on top of each line's selling price${t.hasRate ? '' : ' · <span class="text-rose-700 font-semibold">fill in the contract LME of each tower</span>'}</p>
         </div>`; }).join('')}`;
     }
     window.renderTypePricing = renderTypePricing;

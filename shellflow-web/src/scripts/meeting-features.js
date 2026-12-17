@@ -50,12 +50,12 @@
           (at || p).insertAdjacentHTML(at && anchor ? 'afterend' : where, html);
         };
         // BD
-        put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual NCA', 'Each block with its estimated NCA m² from BD, then the actual NCA m² once known.'), 'beforeend', '.sf-bd-card');
+        put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual m²', 'Each block with its estimated m² from BD, then the actual m² once known.'), 'beforeend', '.sf-bd-card');
         put('step-panel-1', card('mf-bd-types', 'Selling price by product type', 'From the MR11 lines: the selling price of each product type, mainly for MFE New. The same product can carry different prices on different lines (for example a promotion).')
           + card('mf-bd-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks this project down: streams, the lines in each, and the building levels.'), 'beforeend', '.sf-bd-stream');
         // Finance
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
-        put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. POs and shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments. Planning ticks each PO once checked.'));
+        put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. Planning ticks each PO once checked.'));
         // Design & Shell Plan: their master table is a sheet (dept-tables.js)
         put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.'));
         // Planning
@@ -66,8 +66,8 @@
         // CEO: every month has its own m², new formwork only (a mockup for the CEO's feedback)
         put('step-panel-15', card('mf-ceo-months', 'Monthly m²: new formwork only', 'Every month has its own forecast m², from the MFE New lines of every live project. Other product types (used, modification, re-design, direct) are left out.'), 'afterbegin');
         // Dispatch
-        // The Local / Overseas sheet comes first (Aiteswar, 10 Dec 2026); packaging goes under it and
-        // its lorry log, just above the folded "More" forms
+        // The Local / Overseas sheet comes first (Aiteswar, 10 Dec 2026); packaging goes under it,
+        // just above the folded "More" forms
         const disMore = document.querySelector('#step-panel-7 > .sf-dt-more');
         if (disMore) disMore.insertAdjacentHTML('beforebegin', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'));
         else put('step-panel-7', card('mf-dis-pack', 'Daily packaging output', 'Packed m² each day, with the number of pieces (pcs).'));
@@ -239,15 +239,15 @@
         const list = appState.blockNca;
         const est = list.reduce((a, x) => a + n0(x.est), 0), act = list.reduce((a, x) => a + n0(x.actual), 0);
         const hasAct = list.some(x => x.actual !== null && x.actual !== undefined && x.actual !== '');
-        const num = (x, f) => edit ? `<input type="number" min="0" step="0.01" data-mf-blk="${esc(x.id)}" data-f="${f}" value="${x[f] === null || x[f] === undefined ? '' : x[f]}" class="${inp} mf-num" aria-label="${f === 'est' ? 'Estimated' : 'Actual'} NCA m² for ${esc(x.block)}">` : (x[f] === null || x[f] === undefined ? '—' : fmtNum(x[f]));
+        const num = (x, f) => edit ? `<input type="number" min="0" step="0.01" data-mf-blk="${esc(x.id)}" data-f="${f}" value="${n0(x[f]) > 0 ? x[f] : ''}" placeholder="-" class="${inp} mf-num" aria-label="${f === 'est' ? 'Estimated' : 'Actual'} m² for ${esc(x.block)}">` : (n0(x[f]) > 0 ? fmtNum(x[f]) : '-');
         const rows = list.map(x => `<tr><td><strong>${esc(x.block)}</strong></td><td>${num(x, 'est')}</td><td>${num(x, 'actual')}</td><td class="mf-num">${x.actual === null || x.actual === undefined || x.est === null || x.est === undefined ? '—' : fmtNum(n0(x.actual) - n0(x.est))}</td><td class="mf-right">${edit ? btn(`data-mf="blk-del" data-id="${esc(x.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
         const foot = list.length ? `<tfoot><tr><td>Total</td><td class="mf-num">${fmtNum(est)}</td><td class="mf-num">${hasAct ? fmtNum(act) : '—'}</td><td class="mf-num">${hasAct ? fmtNum(act - est) : '—'}</td><td></td></tr></tfoot>` : '';
         const nca = n0(appState.ncaArea);
         const warn = list.length && Math.abs(est - nca) > 0.5 ? `<p class="mf-note mf-warn-t">The blocks' estimates add up to ${fmtNum(est)} m²; the project NCA is ${fmtNum(nca)} m².</p>` : '';
         const known = [...new Set([...(appState.blocks || []), ...appState.mr11Lines.flatMap(l => String(l.blocks || '').split(',').map(s => s.trim()))].filter(Boolean))];
         const form = !edit ? readOnlyNote('BD') : `<form class="mf-form" data-mf-form="blk-add"><label>Tower / block *<input name="block" list="mf-blocks-dl" required maxlength="80" class="${inp}"></label><datalist id="mf-blocks-dl">${known.map(k => `<option value="${esc(k)}">`).join('')}</datalist>
-          <label>Estimated NCA m²<input name="est" type="number" min="0" step="0.01" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add block', 'mf-primary')}</div></form>`;
-        b.innerHTML = tbl(['Tower / block', 'Estimated NCA m²', 'Actual NCA m²', 'Difference', ''], rows, foot) + warn + form;
+          <label>Estimated m²<input name="est" type="number" min="0" step="0.01" placeholder="-" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add block', 'mf-primary')}</div></form>`;
+        b.innerHTML = tbl(['Tower / block', 'Estimated m²', 'Actual m²', 'Difference', ''], rows, foot) + warn + form;
       }
 
       function renderPriceTypes() {
@@ -258,16 +258,21 @@
         const groups = {};
         lines.forEach(l => {
           const k = l.product || 'Not set';
-          const g = groups[k] = groups[k] || { n: 0, m2: 0, prices: [], value: 0, finalW: 0 };
-          g.n++; g.m2 += n0(l.ncaQty); g.value += n0(l._value); g.finalW += n0(l.finalPrice) * n0(l.ncaQty);
-          if (l._ownPrice || n0(l.basePrice) > 0) g.prices.push(n0(l.basePrice));
+          const g = groups[k] = groups[k] || { n: 0, m2: 0, prices: [], value: 0, finalW: 0, sellW: 0, priced: 0, open: 0 };
+          g.n++; g.m2 += n0(l.ncaQty); g.value += n0(l._value);
+          // The average counts only lines that have a selling price and an m²; a line still without a
+          // price used to count at just its add-ons, which pulled the average down
+          if (n0(l.basePrice) > 0) {
+            g.prices.push(n0(l.basePrice));
+            g.priced += n0(l.ncaQty); g.sellW += n0(l.basePrice) * n0(l.ncaQty); g.finalW += n0(l.finalPrice) * n0(l.ncaQty);
+          } else g.open++;
         });
         const rows = Object.entries(groups).sort((a, b) => (a[0] === 'MFE New' ? -1 : b[0] === 'MFE New' ? 1 : a[0].localeCompare(b[0]))).map(([k, g]) => {
           const lo = Math.min(...g.prices), hi = Math.max(...g.prices);
           const sell = !g.prices.length ? '—' : lo === hi ? fmtNum(lo) : `${fmtNum(lo)} – ${fmtNum(hi)}`;
-          return `<tr${k === 'MFE New' ? ' class="mf-hl"' : ''}><td><strong>${esc(k)}</strong></td><td class="mf-num">${g.n}</td><td class="mf-num">${fmtNum(g.m2)}</td><td class="mf-num">${sell}</td><td class="mf-num">${g.m2 ? fmtNum(g.finalW / g.m2) : '—'}</td><td class="mf-num">${formatUSD(g.value)}</td></tr>`;
+          return `<tr${k === 'MFE New' ? ' class="mf-hl"' : ''}><td><strong>${esc(k)}</strong></td><td class="mf-num">${g.n}</td><td class="mf-num">${g.m2 > 0 ? fmtNum(g.m2) : '-'}</td><td class="mf-num">${sell}${g.open ? `<br><span class="mf-warn-t">${plural(g.open, 'line')} without a price</span>` : ''}</td><td class="mf-num">${g.priced ? fmtNum(g.sellW / g.priced) : '—'}</td><td class="mf-num">${k === 'MFE New' && g.priced ? fmtNum(g.finalW / g.priced) : '—'}</td><td class="mf-num">${formatUSD(g.value)}</td></tr>`;
         });
-        b.innerHTML = tbl(['Product type', 'Lines', 'm²', 'Selling price (USD/m²)', 'Average final price (USD/m²)', 'Value'], rows) + '<p class="mf-note">Prices are set on each MR11 line above. A range means lines of that product type have different prices.</p>';
+        b.innerHTML = tbl(['Product type', 'Lines', 'm²', 'Selling price (USD/m²)', 'Average selling price (USD/m²)', 'Average final price, new only (USD/m²)', 'Value'], rows) + '<p class="mf-note">Averages are weighted by m² and leave out lines with no price yet. A range means lines of that product type have different prices.</p>' + (may('BD') ? `<div class="mt-3"><button type="button" data-sf-save class="mf-btn mf-primary">Save</button></div>` : '');
       }
 
       // How Shell Plan breaks the open project down: streams, the lines in each, and building levels
@@ -309,69 +314,38 @@
       // Finance
       // =====================================================================
       const poKey = id => `${activeId()}:${id}`;
-      // A PO's own document (the only attachment asked for so far) and its shipments. POs and
-      // shipments are not one to one: 2 POs can go in 1 shipment, or 1 PO in 2 shipments.
+      // A PO's own document (the only attachment asked for so far)
       const poFiles = id => appState.attachFiles.filter(f => f.dept === 'FINANCE' && f.kind === 'po' && f.po === id);
       const fileLink = f => (HOSTED ? `<a href="/api/files/${encodeURIComponent(f.id)}" class="mf-link" download>${esc(f.name)}</a>` : esc(f.name));
-      const shipsOf = p => (Array.isArray(p.shipments) ? p.shipments : []);
-      const cleanShips = text => [...new Set(String(text || '').split(/[,;\n]/).map(x => x.trim().slice(0, 80)).filter(x => x && x !== '-'))].slice(0, 20);
-      // The shipments Dispatch already knows for the open project: the freight booking, its containers' bookings, its lorries
-      function knownShipments() {
-        const out = [];
-        const add = (ref, what) => { if (ref && !out.some(o => o.ref === ref)) out.push({ ref, what }); };
-        add(String(appState.freightRef || '').trim(), 'Freight booking');
-        (appState.containers || []).filter(c => c.project === activeId()).forEach(c => add(String(c.booking || '').trim(), 'Container booking'));
-        (appState.lorries || []).filter(l => l.row === 'LIVE' && l.status !== 'Cancelled').forEach(l => add(l.id, `${l.kind || ''} lorry${l.ref ? ` ${l.ref}` : ''}`.trim()));
-        return out;
-      }
       function renderPOs() {
         const b = body('mf-fin-pos');
         if (!b) return;
         const edit = may('FINANCE');
         const list = appState.purchaseOrders;
-        const total = list.reduce((a, p) => a + n0(p.amount), 0);
+        const total = list.reduce((a, p) => a + n0(p.amount), 0), totalM2 = list.reduce((a, p) => a + n0(p.m2), 0);
         const rows = list.map(p => {
           const chk = appState.poChecks[poKey(p.id)];
           const files = poFiles(p.id);
           const doc = (files.length ? files.map(f => `<div class="mf-file">${fileLink(f)}${edit && HOSTED ? ` ${btn(`data-mf="file-del" data-id="${esc(f.id)}" aria-label="Remove ${esc(f.name)}"`, '×', 'mf-danger mf-xs')}` : ''}</div>`).join('') : '<span class="mf-muted">No document</span>')
             + (edit && HOSTED ? `<form class="mf-form mf-inline" data-mf-form="file-add" data-dept="FINANCE" data-po="${esc(p.id)}"><input type="hidden" name="kind" value="po"><input name="file" type="file" required aria-label="PO document for ${esc(p.no)}" class="${inp} mf-file-in" accept=".pdf,.png,.jpg,.jpeg,.webp,.xlsx,.xls,.docx,.doc,.csv,.zip">${btn('type="submit"', files.length ? 'Add file' : 'Attach PO', 'mf-xs')}</form>` : '');
-          const ships = shipsOf(p);
-          const shipCell = (ships.length ? ships.map(x => `<span class="mf-chip mf-mono">${esc(x)}</span>`).join(' ') : '<span class="mf-muted">Not linked</span>')
-            + (edit ? ` ${btn(`data-mf="po-ship" data-id="${esc(p.id)}"`, ships.length ? 'Change' : 'Link shipments', 'mf-xs')}` : '');
-          return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || '')) || '<span class="mf-muted">Not yet</span>'}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td>
-            <td>${doc}</td><td>${shipCell}</td><td>${esc(p.note || '')}</td>
+          return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || '')) || '<span class="mf-muted">Not yet</span>'}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td><td class="mf-num">${n0(p.m2) > 0 ? fmtNum(p.m2) : '-'}</td>
+            <td>${doc}</td><td>${esc(p.note || '')}</td>
             <td>${chk ? pill(`Checked by ${chk.by || 'Planning'}, ${fmtD(chk.date)}`, 'ok') : pill('Not checked', 'warn')}</td><td class="mf-right">${edit ? btn(`data-mf="po-del" data-id="${esc(p.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`;
         });
-        const foot = list.length ? `<tfoot><tr><td>${plural(list.length, 'PO')}</td><td></td><td class="mf-num">${formatUSD(total)}</td><td colspan="5"></td></tr></tfoot>` : '';
+        const foot = list.length ? `<tfoot><tr><td>${plural(list.length, 'PO')}</td><td></td><td class="mf-num">${formatUSD(total)}</td><td class="mf-num">${totalM2 > 0 ? fmtNum(totalM2) : '-'}</td><td colspan="4"></td></tr></tfoot>` : '';
         const old = !list.length && appState.poNo ? `<p class="mf-note">BD's PO from before: <strong>${esc(appState.poNo)}</strong>. Add it here to keep it with the others.</p>` : '';
-        const known = knownShipments();
         const form = !edit ? readOnlyNote('Finance') : `<form class="mf-form" data-mf-form="po-add"><label>PO no. *<input name="no" required maxlength="60" class="${inp} mf-mono"></label><label>PO date<input name="date" type="date" class="${inp}"></label>
-          <label>Amount (USD)<input name="amount" type="number" min="0" step="0.01" class="${inp}"></label><label>Shipments<input name="ships" list="mf-ship-dl" maxlength="400" placeholder="Booking or lorry refs, comma separated" class="${inp} mf-mono"></label><datalist id="mf-ship-dl">${known.map(k => `<option value="${esc(k.ref)}">${esc(k.what)}</option>`).join('')}</datalist>
+          <label>Amount (USD)<input name="amount" type="number" min="0" step="0.01" class="${inp}"></label><label>m²<input name="m2" type="number" min="0" step="0.01" placeholder="-" class="${inp}"></label>
           <label>Note<input name="note" maxlength="300" placeholder="For example: delivery 3, after delivery" class="${inp}"></label><div class="mf-form-go">${btn('type="submit"', 'Add PO', 'mf-primary')}</div></form>`;
-        b.innerHTML = tbl(['PO no.', 'PO date', 'Amount', 'PO document', 'Shipments', 'Note', 'Planning check', ''], rows, foot) + old + form + shipmentView(list, known);
+        b.innerHTML = tbl(['PO no.', 'PO date', 'Amount', 'm²', 'PO document', 'Note', 'Planning check', ''], rows, foot) + old + form;
       }
-      // The other way round: each shipment and the POs in it
-      function shipmentView(list, known) {
-        const refs = [...new Set(list.flatMap(shipsOf))];
-        if (!refs.length) return '';
-        const what = ref => { const k = known.find(x => x.ref === ref); return k ? esc(k.what) : '<span class="mf-muted">Not in Dispatch yet</span>'; };
-        const rows = refs.map(ref => {
-          const pos = list.filter(p => shipsOf(p).includes(ref));
-          const shared = pos.filter(p => shipsOf(p).length > 1).map(p => p.no);
-          const tag = pos.length > 1 ? pill(`${pos.length} POs in 1 shipment`, 'info') : shared.length ? pill(`${pos[0].no} is split over ${shipsOf(pos[0]).length} shipments`, 'info') : pill('1 PO, 1 shipment', 'ok');
-          return `<tr><td class="mf-mono"><strong>${esc(ref)}</strong></td><td>${what(ref)}</td><td>${pos.map(p => `<span class="mf-chip mf-mono">${esc(p.no)}</span>`).join(' ')}</td><td>${tag}</td></tr>`;
-        });
-        const none = list.filter(p => !shipsOf(p).length).length;
-        return `<h4 class="text-xs font-bold text-slate-700 mt-3">By shipment</h4>` + tbl(['Shipment', 'From Dispatch', 'POs in it', ''], rows) + (none ? `<p class="mf-note">${plural(none, 'PO')} not linked to a shipment yet.</p>` : '');
-      }
-
       function renderPlanPOs() {
         const b = body('mf-plan-pos');
         if (!b) return;
         const edit = may('PLANNING');
-        const rows = appState.purchaseOrders.map(p => { const chk = appState.poChecks[poKey(p.id)]; return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || ''))}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td><td>${poFiles(p.id).map(fileLink).join('<br>') || '<span class="mf-muted">No document</span>'}</td><td>${shipsOf(p).map(x => `<span class="mf-chip mf-mono">${esc(x)}</span>`).join(' ') || '<span class="mf-muted">Not linked</span>'}</td><td>${esc(p.note || '')}</td>
+        const rows = appState.purchaseOrders.map(p => { const chk = appState.poChecks[poKey(p.id)]; return `<tr><td class="mf-mono"><strong>${esc(p.no)}</strong></td><td>${esc(fmtD(p.date || ''))}</td><td class="mf-num">${p.amount === null || p.amount === undefined ? '—' : formatUSD(p.amount)}</td><td class="mf-num">${n0(p.m2) > 0 ? fmtNum(p.m2) : '-'}</td><td>${poFiles(p.id).map(fileLink).join('<br>') || '<span class="mf-muted">No document</span>'}</td><td>${esc(p.note || '')}</td>
           <td>${chk ? pill(`Checked by ${chk.by || 'Planning'}, ${fmtD(chk.date)}`, 'ok') : pill('Not checked', 'warn')}</td><td class="mf-right">${edit ? btn(`data-mf="po-check" data-id="${esc(p.id)}" data-on="${chk ? '0' : '1'}"`, chk ? 'Undo check' : 'Mark checked', chk ? '' : 'mf-primary') : ''}</td></tr>`; });
-        b.innerHTML = `<p class="text-[11px] font-semibold text-slate-600">${esc(appState.projectName)}</p>` + tbl(['PO no.', 'PO date', 'Amount', 'PO document', 'Shipments', 'Note', 'Check', ''], rows) + (edit ? '' : readOnlyNote('Planning'));
+        b.innerHTML = `<p class="text-[11px] font-semibold text-slate-600">${esc(appState.projectName)}</p>` + tbl(['PO no.', 'PO date', 'Amount', 'm²', 'PO document', 'Note', 'Check', ''], rows) + (edit ? '' : readOnlyNote('Planning'));
       }
 
       // =====================================================================
@@ -521,6 +495,17 @@
       // =====================================================================
       // What the buttons and forms do
       // =====================================================================
+      // Save: changes already save on their own a moment after each edit; this saves them now and says so
+      document.addEventListener('click', async e => {
+        const b = e.target.closest && e.target.closest('[data-sf-save]');
+        if (!b) return;
+        if (document.activeElement && document.activeElement !== b) document.activeElement.blur();
+        if (typeof window.mr11SaveAll !== 'function') { notify('This copy of the page does not save to the server.', 'info'); return; }
+        b.disabled = true;
+        const ok = await window.mr11SaveAll();
+        b.disabled = false;
+        notify(ok ? 'Saved.' : 'Not everything could be saved. Check the message above and try again.', ok ? 'success' : 'error');
+      });
       const change = (what, fn) => { fn(); logActivity(what); refreshAll(); };
       document.addEventListener('click', e => {
         const v = e.target.closest && e.target.closest('[data-mf-view]');
@@ -554,21 +539,6 @@
             return change(`Removed PO ${p.no}`, () => {
               appState.purchaseOrders = appState.purchaseOrders.filter(x => x.id !== id);
               if (files.length) appState.attachFiles = appState.attachFiles.filter(f => !files.includes(f));
-            });
-          }
-          case 'po-ship': {
-            if (!guard(['FINANCE'], 'link POs to shipments')) return;
-            const p = appState.purchaseOrders.find(x => x.id === id);
-            if (!p) return;
-            const known = knownShipments().map(k => k.ref);
-            return askModal({
-              title: `Shipments for PO ${p.no}`,
-              desc: `The shipments this PO goes in, comma separated. A PO can be split over several shipments, and one shipment can carry several POs.${known.length ? ` Known for this project: ${known.join(', ')}.` : ''} Type - to unlink them all.`,
-              label: 'Shipment references', confirm: 'Save shipments', min: 0, value: shipsOf(p).join(', '),
-              onOk: text => {
-                const ships = cleanShips(text);
-                change(`PO ${p.no}: ${ships.length ? `linked to ${ships.join(', ')}` : 'no shipments linked'}`, () => { appState.purchaseOrders = appState.purchaseOrders.map(x => (x.id === id ? { ...x, shipments: ships } : x)); });
-              }
             });
           }
           case 'blk-del': {
@@ -623,7 +593,7 @@
           case 'po-add':
             if (!guard(['FINANCE'], 'add POs')) return;
             if (appState.purchaseOrders.some(p => p.no.toLowerCase() === val('no').toLowerCase())) return notify('That PO is already listed.', 'error');
-            return change(`Added PO ${val('no')}`, () => { appState.purchaseOrders = [...appState.purchaseOrders, { id: uid('po'), no: val('no').slice(0, 60), date: val('date'), amount: num(val('amount')), note: val('note').slice(0, 300), shipments: cleanShips(val('ships')) }]; });
+            return change(`Added PO ${val('no')}`, () => { appState.purchaseOrders = [...appState.purchaseOrders, { id: uid('po'), no: val('no').slice(0, 60), date: val('date'), amount: num(val('amount')), m2: num(val('m2')), note: val('note').slice(0, 300) }]; });
           case 'lvl-add': {
             if (!guard(['SHELLPLAN', 'DESIGN'], 'change building levels')) return;
             const block = val('block').slice(0, 80);
