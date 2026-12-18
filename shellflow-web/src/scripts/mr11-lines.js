@@ -545,9 +545,12 @@
       const focused = document.activeElement;
       const applied = lineChangeSource;
       lineChangeSource = null;
+      renderBdAdd();
       if (!box || (!applied && box.contains(focused) && focused.matches('input:not([type=checkbox]), select, textarea'))) return;
       // The line field that has the cursor now (the changed one, or the next one after Tab) gets it back
-      const keep = applied && box.contains(focused) && focused.dataset.field ? { line: focused.closest('[data-line]')?.dataset.line, field: focused.dataset.field, m: focused.dataset.m } : null;
+      // (Whenever the list is redrawn with the cursor in it, not only after the change made there:
+      // another redraw can run first, and a tick box would lose the cursor)
+      const keep = box.contains(focused) && focused.dataset.field ? { line: focused.closest('[data-line]')?.dataset.line, field: focused.dataset.field, m: focused.dataset.m, item: focused.dataset.item } : null;
       // Keep keyboard focus on the same button after the redraw (Remove's line is gone, so it has none)
       const refocus = box.contains(focused) && focused.dataset.lines !== 'remove' ? focused.dataset.lines : '';
       const editable = can('BD');
@@ -562,26 +565,13 @@
       const valueTotal = live.rows.reduce((a, x) => a + lineValue(x.l, x.money), 0);
       const termsNote = money => {
         const sum = termsTotalOf(money.terms);
-        if (Math.abs(sum - 100) >= 0.01) return `<span class="block mt-0.5 text-[10px] font-bold text-rose-700">Adds up to ${fmtNum(sum, 0)}%, not 100%</span>`;
-        return `<span class="block mt-0.5 text-[10px] text-slate-500">${money.ownTerms ? 'Own terms' : 'Default terms'} · advance ${fmtNum(money.advancePct, 0)}%</span>`;
+        if (Math.abs(sum - 100) >= 0.01) return `<span class="sf-line-n sf-lc-bad">Adds up to ${fmtNum(sum, 0)}%, not 100%</span>`;
+        return `<span class="sf-line-n">${money.ownTerms ? 'Own terms' : 'Default terms'} · advance ${fmtNum(money.advancePct, 0)}%</span>`;
       };
-      const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
+      // A field's note (Shell Plan's check, the terms, a missing price) sits on its label row and wraps there
+      const field = (label, html, cls = '', note = '') => `<label class="sf-lc-f ${cls}"><span class="sf-lc-lab"><span class="sf-line-k">${label}</span>${note}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
-      box.innerHTML = `<div class="flex flex-wrap items-center justify-end gap-3">
-          <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">Actual ${m2Text(total)} m² · estimated ${m2Text(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
-        </div>
-        ${editable ? (() => { const known = knownTowers(); const picked = addTowers(); const n = Math.max(1, picked.length) * addDraft.products.length; return `<div class="sf-lc-add" aria-label="Add lines">
-          <span class="sf-line-k">Add lines: tick the towers and the product types. Each tower gets one line for each product type.</span>
-          ${known.length ? `<div class="sf-lc-add-types" role="group" aria-label="Towers / blocks">${known.map(t => `<label class="sf-lc-tick"><input type="checkbox" data-add="tower" value="${esc(t)}" ${addDraft.towers.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>` : ''}
-          <div class="sf-lc-add-row">
-            <label class="sf-lc-f"><span class="sf-line-k">New towers / blocks (comma separated)</span><input data-add="blocks" maxlength="300" value="${esc(addDraft.blocks)}" placeholder="Tower A, Tower B" class="${inp}"></label>
-            <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
-            <label class="sf-lc-f"><span class="sf-line-k">Estimated m² for each line</span><input data-add="m2" type="number" min="0" step="0.01" value="${esc(addDraft.m2)}" placeholder="-" class="${inp} text-right font-mono"></label>
-            <label class="sf-lc-f"><span class="sf-line-k">Selling price (USD/m²)</span><input data-add="price" type="number" min="0" step="0.01" value="${esc(addDraft.price)}" placeholder="Later" class="${inp} text-right font-mono"></label>
-          </div>
-          <div class="sf-lc-add-types" role="group" aria-label="Product types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
-          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">${n ? `Add ${plural(n, 'line')}` : 'Add lines'}</button></div>
-        </div>`; })() : ''}
+      box.innerHTML = `
         <div class="sf-lc-list">${live.rows.map(({ l, money }, i) => {
           const fc = lineForecast(l);
           const pcts = linePcts(l);
@@ -591,59 +581,233 @@
           const used = fc.map(f => f.month);
           const dupes = used.filter((m, k) => used.indexOf(m) !== k);
           const choices = monthChoices(used);
-          return `<article data-line="${i}" class="sf-lc" aria-label="MR11 line ${i + 1}">
+          const pr = lineProps(l);
+          const su = lineSupply(l);
+          const sp = lineSelling(l);
+          const key = lineKey(l, i);
+          // The three pop-ups: green once anything in them is set, amber while something needs fixing
+          const pops = {
+            supply: { label: 'MFE supplies', set: pr.on, warn: pr.on && !pr.legacy && !(pr.rate > 0),
+              note: pr.on ? `${SUPPLY_ITEMS.filter(([k]) => su[k]).map(([, n]) => n).join(', ')} · ${formatUSD(pr.rate)} / m²` : 'Nothing supplied' },
+            forecast: { label: 'Monthly forecast', set: Array.isArray(l.forecast) || Array.isArray(l.months), warn: !mOk || dupes.length > 0,
+              note: !mOk ? `${fmtNum(pSum)}% of 100%` : dupes.length ? 'A month is picked twice' : Array.isArray(l.forecast) || Array.isArray(l.months) ? plural(fc.length, 'month') : 'Even split over 3 months' },
+            comments: { label: 'Comments', set: !!String(l.label || '').trim(), warn: false, note: String(l.label || '').trim() || 'No comments' }
+          };
+          const popId = k => `bd-lc-pop-${i}-${k}`;
+          const isOpen = k => !!linePop && linePop.key === key && linePop.kind === k;
+          const pop = (k, inner) => `<div class="sf-lc-pop" id="${popId(k)}" data-pop="${k}" role="group" aria-label="${pops[k].label}, line ${i + 1}" ${isOpen(k) ? '' : 'hidden'}>
+            <div class="sf-lc-pop-h"><strong>${pops[k].label}</strong><span class="sf-line-n">Line ${i + 1}</span><button type="button" data-pop-close class="sf-lc-pop-x" aria-label="Close ${pops[k].label}">×</button></div>
+            ${inner}
+          </div>`;
+          return `<article data-line="${i}" data-key="${esc(key)}" class="sf-lc" aria-label="MR11 line ${i + 1}">
           <header class="sf-lc-h">
             <span class="sf-lc-no"><span class="sf-fill-dot" style="background:${fillOf(l.formwork) || 'transparent'}" title="MR11 fill colour"></span>Line ${i + 1}</span>
             <span class="sf-lc-sum">${[l.blocks, l.formwork].filter(Boolean).map(esc).join(' · ')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product)}</span></span>
-            ${editable ? `<button type="button" data-lines="copy" class="sf-btn sf-btn-sm" aria-label="Copy line ${i + 1} to another tower">Copy to tower</button>` : ''}
-            ${editable && appState.mr11Lines.length > 1 ? `<button type="button" data-lines="remove" class="sf-btn sf-btn-sm" aria-label="Remove line ${i + 1}">Remove</button>` : ''}
+            ${(() => { const pieces = linePieces(l); return `<span class="sf-lc-streams ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">${esc(lineStream(l))} (from the tower)</span> ${isSplit(l)
+              ? pieces.map(pc => `<span class="sf-lc-piece">${esc(pc.type || 'Not named')}: ${fmtNum(pc.m2)} m²</span>`).join('<span aria-hidden="true"> · </span>')
+              : 'Not broken down by building type yet: counts at the estimate'}</span>`; })()}
           </header>
           <div class="sf-lc-grid sf-lc-scope">
             ${field('Building / block', `<input data-field="blocks" list="bd-lines-blocks" value="${esc(l.blocks)}" class="${inp}" ${dis}>`)}
             ${field('Formwork type', `<select data-field="formwork" title="${esc(l.formwork)}" class="${inp}" ${dis}>${opt(Object.keys(FORMWORK_FILL), l.formwork)}</select>`)}
             ${field('Product type', `<select data-field="product" title="${esc(l.product)}" class="${inp}" style="color:${PRODUCT_FONT[l.product] || '#000000'}" ${dis}>${opt(Object.keys(PRODUCT_FONT), l.product)}</select>`)}
             ${isSplit(l)
-              ? field('Actual m²', `<input type="text" value="${m2Text(lineActual(l))}" readonly class="${inp} text-right font-mono bg-slate-50" title="Shell Plan's amended m². It replaces the first amount"><span class="sf-line-n">${Math.abs(lineActual(l) - (Number(l.m2) || 0)) < 0.005 ? 'Confirmed by Shell Plan' : `Amended by Shell Plan · was ${m2Text(l.m2)}`}</span>`)
+              ? field('Actual m²', `<input type="text" value="${m2Text(lineActual(l))}" readonly class="${inp} text-right font-mono bg-slate-50" title="Shell Plan's amended m². It replaces the first amount">`, '',
+                `<span class="sf-line-n">${Math.abs(lineActual(l) - (Number(l.m2) || 0)) < 0.005 ? 'Confirmed by Shell Plan' : `Amended by Shell Plan · was ${m2Text(l.m2)}`}</span>`)
               : field('Estimated m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) > 0 ? Number(l.m2) : ''}" placeholder="-" class="${inp} text-right font-mono" ${dis}>`)}
           </div>
-          ${(() => { const pieces = linePieces(l); return `<p class="sf-lc-streams text-[11px] ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">${esc(lineStream(l))} (from the tower)</span> ${isSplit(l)
-            ? `${pieces.map(pc => `${esc(pc.type || 'Not named')}: ${fmtNum(pc.m2)} m²`).join(' · ')} · actual ${fmtNum(lineActual(l))} m²`
-            : 'Not broken down by building type yet: counts at the estimate'}</p>`; })()}
           <div class="sf-lc-grid sf-lc-money">
-            ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before' : ''}${isNewLine(l) ? `${sp.legacy ? ' · ' : ''}final ${formatUSD(money.final)}` : ''}`}</span>`); })()}
-            ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
+            ${field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}>`, '',
+              (t => (t ? `<span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${t}</span>` : ''))(sp.missing ? 'Enter the price' : [sp.legacy ? '<span title="The project price from before">earlier price</span>' : '', isNewLine(l) ? `final ${formatUSD(money.final)}` : ''].filter(Boolean).join(' · ')))}
+            ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>`, 'sf-lc-wide', termsNote(money))}
             <div class="sf-lc-f"><span class="sf-line-k">Line value</span><span class="sf-line-v">${formatUSD(lineValue(l, money))}</span></div>
           </div>
-          ${(() => { const pr = lineProps(l); return `<div class="sf-lc-props">
-            <div class="sf-lc-supply" role="group" aria-label="What MFE supplies on line ${i + 1}"><span class="sf-line-k">MFE supplies</span>${(() => { const su = lineSupply(l); return SUPPLY_ITEMS.map(([k, label]) => `<label class="sf-lc-tick"><input type="checkbox" data-field="supply" data-item="${k}" ${su[k] ? 'checked' : ''} ${dis}><span>${label}</span></label>`).join(''); })()}</div>
-            ${pr.on ? `<label class="sf-lc-f sf-lc-props-rate"><span class="sf-line-k">Rate</span><input data-field="propsRate" type="number" min="0" step="0.01" value="${round2(pr.rate)}" aria-label="Rate in USD per m² for line ${i + 1}" class="${inp} text-right font-mono" ${dis}>${pr.legacy ? '<span class="sf-line-n">The project\'s rate from before. Untick if MFE is not supplying them.</span>' : pr.rate > 0 ? '' : '<span class="sf-line-n sf-lc-bad">Enter the rate per m².</span>'}</label>` : '<span class="sf-line-n">Not supplied: nothing added to this line\'s price.</span>'}
-          </div>`; })()}
-          <div class="sf-lc-fc">
-            <div class="sf-lc-fc-h">
-              <span class="sf-line-k">Monthly forecast</span>
-              <label class="sf-lc-count"><span>Months</span><select data-field="fcCount" aria-label="Number of forecast months for line ${i + 1}" ${dis}>${Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}" ${k + 1 === fc.length ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>
-              <span class="sf-line-n ${mOk ? '' : 'sf-lc-bad'}">${mOk ? `✓ 100% of the line's ${fmtNum(lineM2)} m²` : `⚠ ${fmtNum(pSum)}% of 100%`}${Array.isArray(l.forecast) || Array.isArray(l.months) ? '' : ' · even split'}</span>
-            </div>
-            <div class="sf-lc-slots">${fc.map((f, k) => `<div class="sf-lc-slot ${dupes.includes(f.month) ? 'sf-lc-dupe' : ''}" data-slot="${k}">
-              <select data-field="fcMonth" data-m="${k}" aria-label="Month ${k + 1} of line ${i + 1}" ${dis}>${choices.map(c => `<option value="${c}" ${c === f.month ? 'selected' : ''} ${c !== f.month && used.includes(c) ? 'disabled' : ''}>${monthLabel(c)}</option>`).join('')}</select>
-              <label class="sf-lc-pctin"><input data-field="fcPct" data-m="${k}" type="number" min="0" max="100" step="0.01" value="${round2(pcts[k] ? pcts[k].pct : 0)}" aria-label="% of the line in ${monthLabel(f.month)}, line ${i + 1}" ${dis}><span>%</span></label>
-              <span class="sf-lc-pct" title="m² this month: the % of the line's actual m²">${fmtNum(f.value)} m²</span>
-            </div>`).join('')}</div>
-            ${dupes.length ? `<p class="sf-lc-bad text-[11px]">${[...new Set(dupes)].map(monthLabel).join(', ')} is picked more than once. Pick a different month.</p>` : ''}
+          <div class="sf-lc-acts">
+            <div class="sf-lc-pbs">${Object.entries(pops).map(([k, p]) => `<button type="button" data-pop-open="${k}" class="sf-lc-pb${p.warn ? ' is-warn' : p.set ? ' is-set' : ''}" aria-expanded="${isOpen(k)}" aria-controls="${popId(k)}" title="${esc(p.note)}">${p.label}<span class="sr-only">${p.warn ? ': needs fixing' : p.set ? ': set' : ''}</span></button>`).join('')}</div>
+            ${editable ? `<div class="sf-lc-edit"><button type="button" data-lines="copy" class="sf-btn sf-btn-sm" aria-label="Copy line ${i + 1} to another tower">Copy to tower</button>${appState.mr11Lines.length > 1 ? `<button type="button" data-lines="remove" class="sf-btn sf-btn-sm" aria-label="Remove line ${i + 1}">Remove</button>` : ''}</div>` : ''}
+            ${pop('supply', `<div class="sf-lc-props">
+              <div class="sf-lc-supply" role="group" aria-label="What MFE supplies on line ${i + 1}">${SUPPLY_ITEMS.map(([k, label]) => `<label class="sf-lc-tick"><input type="checkbox" data-field="supply" data-item="${k}" ${su[k] ? 'checked' : ''} ${dis}><span>${label}</span></label>`).join('')}</div>
+              ${pr.on ? `<label class="sf-lc-f sf-lc-props-rate"><span class="sf-line-k">Rate (USD/m²)</span><input data-field="propsRate" type="number" min="0" step="0.01" value="${round2(pr.rate)}" aria-label="Rate in USD per m² for line ${i + 1}" class="${inp} text-right font-mono" ${dis}>${pr.legacy ? '<span class="sf-line-n">The project\'s rate from before. Untick if MFE is not supplying them.</span>' : pr.rate > 0 ? '' : '<span class="sf-line-n sf-lc-bad">Enter the rate per m².</span>'}</label>` : '<span class="sf-line-n">Not supplied: nothing added to this line\'s price.</span>'}
+            </div>`)}
+            ${pop('forecast', `<div class="sf-lc-fc">
+              <div class="sf-lc-fc-h">
+                <label class="sf-lc-count"><span>Months</span><select data-field="fcCount" aria-label="Number of forecast months for line ${i + 1}" ${dis}>${Array.from({ length: 12 }, (_, k) => `<option value="${k + 1}" ${k + 1 === fc.length ? 'selected' : ''}>${k + 1}</option>`).join('')}</select></label>
+                <span class="sf-line-n ${mOk ? '' : 'sf-lc-bad'}">${mOk ? `✓ 100% of the line's ${fmtNum(lineM2)} m²` : `⚠ ${fmtNum(pSum)}% of 100%`}${Array.isArray(l.forecast) || Array.isArray(l.months) ? '' : ' · even split'}</span>
+              </div>
+              <div class="sf-lc-slots">${fc.map((f, k) => `<div class="sf-lc-slot ${dupes.includes(f.month) ? 'sf-lc-dupe' : ''}" data-slot="${k}">
+                <select data-field="fcMonth" data-m="${k}" aria-label="Month ${k + 1} of line ${i + 1}" ${dis}>${choices.map(c => `<option value="${c}" ${c === f.month ? 'selected' : ''} ${c !== f.month && used.includes(c) ? 'disabled' : ''}>${monthLabel(c)}</option>`).join('')}</select>
+                <label class="sf-lc-pctin"><input data-field="fcPct" data-m="${k}" type="number" min="0" max="100" step="0.01" value="${round2(pcts[k] ? pcts[k].pct : 0)}" aria-label="% of the line in ${monthLabel(f.month)}, line ${i + 1}" ${dis}><span>%</span></label>
+                <span class="sf-lc-pct" title="m² this month: the % of the line's actual m²">${fmtNum(f.value)} m²</span>
+              </div>`).join('')}</div>
+              ${dupes.length ? `<p class="sf-lc-bad text-[11px]">${[...new Set(dupes)].map(monthLabel).join(', ')} is picked more than once. Pick a different month.</p>` : ''}
+            </div>`)}
+            ${pop('comments', `<textarea data-field="label" maxlength="500" rows="3" class="${inp}" aria-label="Comments on line ${i + 1}" ${dis}>${esc(l.label || '')}</textarea>`)}
           </div>
-          ${field('Comments', `<textarea data-field="label" maxlength="500" rows="2" class="${inp}" ${dis}>${esc(l.label || '')}</textarea>`, 'sf-lc-comments')}
         </article>`; }).join('')}</div>
-        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · line value ${formatUSD(valueTotal)}${(m => (m && m.finalNew !== null ? ` · final price, new only ${formatUSD(m.finalNew)} / m²` : ''))(window.liveTypeMix())}</span><strong class="font-mono">Actual ${m2Text(total)} m²</strong></div>
+        <div class="sf-lc-total"><span>Total of ${plural(appState.mr11Lines.length, 'line')} · estimated ${m2Text(estimate)} m² · ${splitCount} of ${appState.mr11Lines.length} split by Shell Plan · line value ${formatUSD(valueTotal)}${(m => (m && m.finalNew !== null ? ` · final price, new only ${formatUSD(m.finalNew)} / m²` : ''))(window.liveTypeMix())}</span><strong class="font-mono">Actual ${m2Text(total)} m²</strong></div>
         <datalist id="bd-lines-blocks">${appState.blocks.map(b => `<option value="${esc(b)}"></option>`).join('')}</datalist>
         <datalist id="bd-lines-terms">${TERM_PRESETS.map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
         <div class="flex flex-wrap items-center gap-2">${editable ? '<button type="button" data-sf-save class="sf-btn sf-btn-sm sf-primary">Save</button><button type="button" data-lines="spread" class="sf-btn sf-btn-sm">Spread every line evenly</button>' : '<span class="text-[11px] text-slate-500">BD keeps these lines; you can view them.</span>'}
           <button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(9)">See the lines in MR11</button></div>`;
       if (refocus) box.querySelector(`[data-lines="${refocus}"]`)?.focus();
       if (keep) {
-        const back = box.querySelector(`[data-line="${keep.line}"] [data-field="${keep.field}"]${keep.m !== undefined ? `[data-m="${keep.m}"]` : ''}`);
+        const back = box.querySelector(`[data-line="${keep.line}"] [data-field="${keep.field}"]${keep.m !== undefined ? `[data-m="${keep.m}"]` : ''}${keep.item !== undefined ? `[data-item="${keep.item}"]` : ''}`);
         if (back) back.focus({ preventScroll: true });
       }
     }
+    // ---- The line pop-ups (MFE supplies, Monthly forecast, Comments) ----
+    // One is open at a time. It is remembered by the line's id, so it stays open through the redraw
+    // that follows every change made in it, and follows its line when a line above is removed.
+    const lineKey = (l, i) => String((l && l.id) || `i${i}`);
+    let linePop = null; // { key, kind }
+    function setLinePop(next, focusBack) {
+      const box = $('bd-lines');
+      if (!box) return;
+      // A change typed in the pop-up being closed is applied first (a hidden field would lose it)
+      const open = box.querySelector('.sf-lc-pop:not([hidden])');
+      if (open && open.contains(document.activeElement)) document.activeElement.blur();
+      linePop = next;
+      box.querySelectorAll('.sf-lc').forEach(card => {
+        card.querySelectorAll('.sf-lc-pop').forEach(p => { p.hidden = !(next && next.key === card.dataset.key && next.kind === p.dataset.pop); });
+        card.querySelectorAll('[data-pop-open]').forEach(b => b.setAttribute('aria-expanded', String(!!next && next.key === card.dataset.key && next.kind === b.dataset.popOpen)));
+      });
+      if (next) {
+        const card = [...box.querySelectorAll('.sf-lc')].find(c => c.dataset.key === next.key);
+        const p = card && card.querySelector(`.sf-lc-pop[data-pop="${next.kind}"]`);
+        const first = p && p.querySelector('input:not([disabled]), select:not([disabled]), textarea:not([disabled])');
+        if (first) first.focus({ preventScroll: true });
+      } else if (focusBack) focusBack.focus({ preventScroll: true });
+    }
+    document.addEventListener('click', e => {
+      const t = e.target;
+      if (!t.closest) return;
+      const opener = t.closest('#bd-lines [data-pop-open]');
+      if (opener) {
+        const key = opener.closest('.sf-lc').dataset.key, kind = opener.dataset.popOpen;
+        setLinePop(linePop && linePop.key === key && linePop.kind === kind ? null : { key, kind }, opener);
+        return;
+      }
+      const closer = t.closest('#bd-lines [data-pop-close]');
+      if (closer) { const card = closer.closest('.sf-lc'); setLinePop(null, card && card.querySelector(`[data-pop-open="${linePop ? linePop.kind : ''}"]`)); return; }
+    });
+    // A press anywhere outside the open pop-up closes it (on press, so parts of the page that keep
+    // their clicks to themselves, like the step bar, close it too)
+    document.addEventListener('pointerdown', e => {
+      const t = e.target;
+      if (!linePop || !t.closest || t.closest('.sf-lc-pop') || t.closest('#bd-lines [data-pop-open]')) return;
+      setLinePop(null);
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !linePop) return;
+      const box = $('bd-lines');
+      const open = box && box.querySelector('.sf-lc-pop:not([hidden])');
+      if (!open) return;
+      const back = open.closest('.sf-lc').querySelector(`[data-pop-open="${open.dataset.pop}"]`);
+      setLinePop(null, back);
+    });
+    window.addEventListener('mr11:project', () => { linePop = null; });
+
+    // ---- Add lines: a card of its own, beside the lines ----
+    // On wide screens it sits in the right-hand column above the contract value while "Stream and
+    // commercial details" is on screen; on narrow screens, just above the lines.
+    function renderBdAdd() {
+      const card = $('bd-add-card');
+      if (!card) return;
+      const editable = can('BD');
+      card.dataset.can = editable ? '1' : '';
+      placeBdAdd();
+      if (!editable) { card.innerHTML = ''; applyBdSide(); return; }
+      // Never redraw under someone typing in it
+      const focused = document.activeElement;
+      if (card.contains(focused) && focused.matches('input:not([type=checkbox]), select, textarea')) { applyBdSide(); return; }
+      const refocus = card.contains(focused) ? (focused.dataset.lines || focused.dataset.bdFold || '') : '';
+      const opt = (values, current) => values.map(v => `<option value="${esc(v)}" ${v === current ? 'selected' : ''}>${esc(v)}</option>`).join('');
+      const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
+      const total = liveLinesTotal();
+      const estimate = liveEstimateTotal();
+      const count = appState.mr11Lines.length;
+      const splitCount = appState.mr11Lines.filter(isSplit).length;
+      const known = knownTowers();
+      const n = Math.max(1, addTowers().length) * addDraft.products.length;
+      card.innerHTML = `<div class="sf-add-h">
+          <button type="button" data-bd-fold="add" class="sf-collapse-btn" aria-expanded="true" aria-controls="bd-add-body" aria-label="Fold Add lines"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button>
+          <h3 class="sf-bd-subtitle">Add lines</h3>${window.tip ? window.tip('Tick the towers and the product types. Each tower gets one line for each product type.') : ''}
+        </div>
+        <div id="bd-add-body" class="sf-fold"><div class="sf-fold-in sf-add-body">
+          <dl class="sf-add-sum ${count && splitCount === count ? 'is-done' : ''}">
+            <div><dt>Actual</dt><dd>${m2Text(total)} m²</dd></div>
+            <div><dt>Estimated</dt><dd>${m2Text(estimate)} m²</dd></div>
+            <div><dt>Split by Shell Plan</dt><dd>${splitCount} of ${plural(count, 'line')}</dd></div>
+          </dl>
+          ${known.length ? `<div class="sf-lc-add-types" role="group" aria-label="Towers / blocks">${known.map(t => `<label class="sf-lc-tick"><input type="checkbox" data-add="tower" value="${esc(t)}" ${addDraft.towers.includes(t) ? 'checked' : ''}><span>${esc(t)}</span></label>`).join('')}</div>` : ''}
+          <label class="sf-lc-f"><span class="sf-line-k">New towers / blocks (comma separated)</span><input data-add="blocks" maxlength="300" value="${esc(addDraft.blocks)}" placeholder="Tower A, Tower B" class="${inp}"></label>
+          <label class="sf-lc-f"><span class="sf-line-k">Estimated m² for each line</span><input data-add="m2" type="number" min="0" step="0.01" value="${esc(addDraft.m2)}" placeholder="-" class="${inp} text-right font-mono"></label>
+          <label class="sf-lc-f"><span class="sf-line-k">Formwork type</span><select data-add="formwork" class="${inp}">${opt(Object.keys(FORMWORK_FILL), addDraft.formwork || appState.formworkType)}</select></label>
+          <label class="sf-lc-f"><span class="sf-line-k">Selling price (USD/m²)</span><input data-add="price" type="number" min="0" step="0.01" value="${esc(addDraft.price)}" placeholder="Later" class="${inp} text-right font-mono"></label>
+          <div class="sf-lc-add-types" role="group" aria-label="Product types">${Object.keys(PRODUCT_FONT).map(p => `<label class="sf-lc-tick"><input type="checkbox" data-add="product" value="${esc(p)}" ${addDraft.products.includes(p) ? 'checked' : ''}><span style="color:${PRODUCT_FONT[p] || 'inherit'}">${esc(p)}</span></label>`).join('')}</div>
+          <div><button type="button" data-lines="add" class="sf-btn sf-btn-sm sf-primary">${n ? `Add ${plural(n, 'line')}` : 'Add lines'}</button></div>
+        </div></div>`;
+      applyBdSide();
+      if (refocus) card.querySelector(`[data-lines="${refocus}"], [data-bd-fold="${refocus}"]`)?.focus({ preventScroll: true });
+    }
+    // Wide screens: in the right-hand column. Narrow: just above the lines.
+    const wideBd = window.matchMedia('(min-width: 1024px)');
+    function placeBdAdd() {
+      const card = $('bd-add-card'), stack = document.querySelector('.sf-bd-stack'), lines = $('bd-lines');
+      if (!card || !stack || !lines) return;
+      if (wideBd.matches) { if (card.parentElement !== stack) stack.prepend(card); }
+      else if (card.nextElementSibling !== lines) lines.before(card);
+    }
+    // Which of the two is open: 'add' (contract value short) or 'contract' (Add lines folded)
+    let bdSideOpen = 'add';
+    let streamInView = false;
+    function applyBdSide() {
+      const card = $('bd-add-card'), stack = document.querySelector('.sf-bd-stack');
+      if (!card || !stack) return;
+      const stream = document.querySelector('#step-panel-1 .sf-bd-stream');
+      const editable = !!card.dataset.can;
+      const wide = wideBd.matches;
+      // Beside the lines only while they are on screen; above them on narrow screens. It fades in.
+      const shown = editable && (!wide || (streamInView && !(stream && stream.classList.contains('sf-collapsed'))));
+      if (card.hidden && shown) { card.classList.remove('sf-appear'); void card.offsetWidth; card.classList.add('sf-appear'); }
+      card.hidden = !shown;
+      const both = shown && wide;
+      const addOpen = !both || bdSideOpen === 'add';
+      stack.classList.toggle('has-add', both);
+      stack.classList.toggle('is-add-open', both && addOpen);
+      card.classList.toggle('is-folded', both && !addOpen);
+      // Folded parts slide shut (CSS) and leave the keyboard order
+      const body = $('bd-add-body');
+      if (body) { body.classList.toggle('is-shut', both && !addOpen); body.inert = both && !addOpen; }
+      const addBtn = card.querySelector('[data-bd-fold="add"]');
+      if (addBtn) { addBtn.hidden = !both; addBtn.setAttribute('aria-expanded', String(addOpen)); addBtn.setAttribute('aria-label', addOpen ? 'Fold Add lines (shows the full contract value)' : 'Open Add lines'); }
+      const cvBtn = document.querySelector('[data-bd-fold="contract"]');
+      if (cvBtn) { cvBtn.hidden = !both; cvBtn.setAttribute('aria-expanded', String(!(both && addOpen))); cvBtn.setAttribute('aria-label', both && addOpen ? 'Show the full contract value (folds Add lines)' : 'Show less of the contract value (opens Add lines)'); }
+    }
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-bd-fold]');
+      if (!b) return;
+      // Opening one folds the other
+      if (b.dataset.bdFold === 'add') bdSideOpen = bdSideOpen === 'add' ? 'contract' : 'add';
+      else bdSideOpen = bdSideOpen === 'contract' ? 'add' : 'contract';
+      applyBdSide();
+    });
+    // The add card's header folds and opens it too
+    document.addEventListener('click', e => {
+      const h = e.target.closest && e.target.closest('#bd-add-card.is-folded .sf-add-h');
+      if (h && !e.target.closest('button')) { bdSideOpen = 'add'; applyBdSide(); }
+    });
+    wideBd.addEventListener('change', () => { placeBdAdd(); applyBdSide(); });
+    (function watchStream() {
+      const stream = document.querySelector('#step-panel-1 .sf-bd-stream');
+      if (!stream) return;
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(entries => { streamInView = entries.some(en => en.isIntersecting); applyBdSide(); }, { rootMargin: '-96px 0px 0px 0px' }).observe(stream);
+      } else streamInView = true;
+      // Folding the card hides Add lines with it
+      new MutationObserver(applyBdSide).observe(stream, { attributes: true, attributeFilter: ['class'] });
+    })();
+
     // The project's stream list, block list, formwork type and product type come from its lines.
     // The hidden fields in section 1 carry them on to Steps 2-7; the main formwork and product
     // type are those of the line with the most m².
@@ -668,13 +832,13 @@
     const addTowers = () => [...new Set([...addDraft.towers.filter(t => knownTowers().includes(t)), ...addDraft.blocks.split(',').map(t => t.trim()).filter(Boolean)])];
     // The button says how many lines it will add
     function showAddCount() {
-      const b = document.querySelector('#bd-lines [data-lines="add"]');
+      const b = document.querySelector('#bd-add-card [data-lines="add"]');
       const n = Math.max(1, addTowers().length) * addDraft.products.length;
       if (b) b.textContent = n ? `Add ${plural(n, 'line')}` : 'Add lines';
     }
     document.addEventListener('change', e => {
       const el = e.target;
-      if (!el.closest || !el.closest('#bd-lines') || !el.dataset.add) return;
+      if (!el.closest || !el.closest('#bd-add-card') || !el.dataset.add) return;
       if (el.dataset.add === 'product') addDraft.products = el.checked ? [...new Set([...addDraft.products, el.value])] : addDraft.products.filter(p => p !== el.value);
       else if (el.dataset.add === 'tower') addDraft.towers = el.checked ? [...new Set([...addDraft.towers, el.value])] : addDraft.towers.filter(t => t !== el.value);
       else addDraft[el.dataset.add] = el.value.trim();
@@ -811,7 +975,7 @@
       return Array.from({ length: count }, () => { do n++; while (taken.has(`L${n}`)); taken.add(`L${n}`); return `L${n}`; });
     }
     document.addEventListener('click', e => {
-      const b = e.target.closest && e.target.closest('#bd-lines [data-lines]');
+      const b = e.target.closest && e.target.closest('#bd-lines [data-lines], #bd-add-card [data-lines]');
       if (b) pendingLineField = null;
       if (!b) return;
       const act = b.dataset.lines;

@@ -1975,7 +1975,8 @@
       document.body.appendChild(tip);
       window.chartTip = tip;
       document.addEventListener('pointermove', e => {
-        const el = e.target.closest?.('[data-tip]');
+        // Only chart shapes: the "!" tips (info-tips.js) use data-tip too and have their own pop-up
+        const el = e.target.closest?.('svg [data-tip]');
         document.querySelectorAll('.chart-cross').forEach(c => c.setAttribute('visibility', 'hidden'));
         if (!el) { tip.classList.add('hidden'); return; }
         tip.textContent = el.dataset.tip;

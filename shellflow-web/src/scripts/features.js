@@ -453,7 +453,10 @@
     }
 
     // ---------------- Collapsible sections: every boxed section with a heading folds away ----------------
-    const COLLAPSE_KEY = 'sf.collapsed';
+    // Every section starts open (18 Dec 2026). v2: the folds saved before, mostly made by the old
+    // "only the first section open on a first visit", are dropped once.
+    const COLLAPSE_KEY = 'sf.collapsed.v2';
+    try { localStorage.removeItem('sf.collapsed'); Object.keys(localStorage).filter(k => k.startsWith('gd.quiet.')).forEach(k => localStorage.removeItem(k)); } catch {}
     const CHEVRON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
     let collapsedSet = (() => { try { return new Set(JSON.parse(localStorage.getItem(COLLAPSE_KEY) || '[]')); } catch { return new Set(); } })();
     function saveCollapsed() { try { localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...collapsedSet])); } catch {} }
