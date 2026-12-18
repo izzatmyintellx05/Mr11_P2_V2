@@ -1,11 +1,13 @@
     // =========================================================================
-    // SHELL PLANS: each stream and building type has its own shell plan and is approved on its own
+    // SHELL PLANS: the whole project's shell plan, kept per building part, each approved on its own
     // (Saif, 16 Dec 2026)
     //   - Revisions are letters: A, B, C ... Approving a letter freezes it for good; the server refuses
     //     any later change to it. A customer change after that starts the next letter
     //   - "To Be Approved" carries the date the approval is expected
     //   - The project's Shell Plan status and approved date follow these plans once there is one
-    // appState.shellPlans: [{ id, stream ('' = all streams), type, revs: [{ rev, status, date, remarks, by }] }]
+    // appState.shellPlans: [{ id, stream, type, revs: [{ rev, status, date, remarks, by }] }]
+    //   The shell plan is for the whole project, not broken down by stream or tower (Aiteswar, 18 Dec 2026):
+    //   new parts keep stream '' (the whole project); a stream on an older part is no longer shown
     //   date is the approved date once approved, the expected approval date before that
     // =========================================================================
     (function () {
@@ -18,14 +20,8 @@
       const letter = n => (n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + letter(n % 26));
       window.revLetter = n => (Number.isInteger(n) && n >= 0 ? letter(n) : String(n ?? ''));
       const last = p => p.revs[p.revs.length - 1];
-      const nameOf = p => [p.stream || 'All streams', p.type].filter(Boolean).join(' · ');
-      const numOf = s => parseFloat(String(s || '').replace(/[^0-9.]/g, '')) || 0;
-      const sorted = () => [...plans()].sort((a, b) => numOf(a.stream) - numOf(b.stream) || String(a.stream).localeCompare(String(b.stream)) || String(a.type).localeCompare(String(b.type)));
-      function streamNames() {
-        const named = ((appState.streamPlan || {}).names) || [];
-        const used = window.livePieceLines ? livePieceLines().map(l => l.stream) : [];
-        return [...new Set([...named, ...used, ...plans().map(p => p.stream)].map(s => String(s || '').trim()).filter(Boolean))].sort((a, b) => numOf(a) - numOf(b) || a.localeCompare(b));
-      }
+      const nameOf = p => p.type || 'Shell plan';
+      const sorted = () => [...plans()].sort((a, b) => String(a.type).localeCompare(String(b.type)));
 
       // What the plans say about the whole project
       function overall() {
@@ -47,11 +43,8 @@
         if (!o) return;
         set('sp-rev-select', o.status); set('sp-act-date', o.approvedOn); set('sp-due-date', o.due);
       }
-      // What a stream's shell plans say: for Site, Planning, Production and Dispatch
-      window.shellPlansFor = stream => {
-        const own = sorted().filter(p => p.stream === String(stream || '').trim());
-        return own.length ? own : sorted().filter(p => !p.stream);
-      };
+      // The project's shell plans, whatever the stream: the shell plan covers the whole project
+      window.shellPlansFor = () => sorted();
       window.mr11Lines = (orig => function () {
         return orig.apply(this, arguments).map(r => {
           if (!r || !r.isLive || !r._line) return r;
@@ -63,10 +56,10 @@
 
       const statusPill = s => pill(s, s === 'Approved' ? 'emerald' : s === 'To Be Approved' ? 'amber' : 'slate');
       window.shellStatusPill = statusPill;
-      const draft = { stream: '', type: '' };
-      window.addEventListener('mr11:project', () => Object.assign(draft, { stream: '', type: '' }));
+      const draft = { type: '' };
+      window.addEventListener('mr11:project', () => Object.assign(draft, { type: '' }));
       function render() {
-        // A status picked for the whole project gives way once plans are kept per stream and building type
+        // A status picked for the whole project gives way once plans are kept per building part
         const has = plans().length > 0, edit = can('SHELLPLAN', 'DESIGN');
         ['sp-rev-select', 'sp-act-date', 'sp-due-date'].forEach(id => { const el = $(id); if (el) el.disabled = !edit || has; });
         const note = $('sp-follow-note');
@@ -80,7 +73,7 @@
           const history = p.revs.map(x => `<span class="dc-rev${x === r ? ' is-now' : ''}${x.status === 'Approved' ? ' is-frozen' : ''}" title="${x.status === 'Approved' ? `Approved ${esc(x.date)}, frozen` : esc(x.status)}">${esc(x.rev)}</span>`).join('');
           const next = letter(p.revs.length);
           return `<tr class="align-top" data-plan="${esc(p.id)}">
-            <td class="font-semibold">${esc(p.stream || 'All streams')}</td><td>${esc(p.type || '—')}</td><td class="whitespace-nowrap">${history}</td>
+            <td class="font-semibold">${esc(p.type || '—')}</td><td class="whitespace-nowrap">${history}</td>
             <td>${done ? statusPill('Approved') : `<select data-plan-f="status" aria-label="Status of ${esc(nameOf(p))}" class="${inp} font-semibold" ${dis}>${OPEN_STATUS.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`}</td>
             <td>${done ? `<span class="dc-mono">${esc(r.date)}</span>` : `<input type="date" data-plan-f="date" value="${esc(r.date || '')}" aria-label="Date of approval of ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
             <td>${done ? esc(r.remarks || '') : `<input type="text" maxlength="500" data-plan-f="remarks" value="${esc(r.remarks || '')}" aria-label="Remarks on ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
@@ -88,11 +81,10 @@
               : `<button type="button" data-plan-act="approve" class="sf-btn sf-btn-sm sf-primary">Approve ${esc(r.rev)}</button>${p.revs.some(x => x.status === 'Approved') ? '' : ' <button type="button" data-plan-act="remove" class="sf-link">Remove</button>'}`}</td></tr>`;
         });
         const types = [...new Set(plans().map(p => p.type).filter(Boolean))];
-        box.innerHTML = `${rows.length ? `<div class="overflow-x-auto"><table class="dc-table"><thead><tr>${['Stream', 'Building part', 'Revisions', 'Status', 'Approval date', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+        box.innerHTML = `${rows.length ? `<div class="overflow-x-auto"><table class="dc-table"><thead><tr>${['Building part', 'Revisions', 'Status', 'Approval date', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
             : '<p class="dc-empty">No shell plan yet.</p>'}
           ${edit ? `<form data-plan-form class="dc-fields dc-add dc-inline-add">
-            <div class="dc-f"><label for="sp-new-stream">Stream</label><select id="sp-new-stream" data-plan-d="stream"><option value="">All streams</option>${streamNames().map(s => `<option value="${esc(s)}" ${s === draft.stream ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
-            <div class="dc-f"><label for="sp-new-type">Building part</label><input id="sp-new-type" data-plan-d="type" list="sp-type-list" maxlength="80" required value="${esc(draft.type)}" placeholder="For example: Typical floor"><datalist id="sp-type-list">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+            <div class="dc-f"><label for="sp-new-type">Add a building part</label><input id="sp-new-type" data-plan-d="type" list="sp-type-list" maxlength="80" required value="${esc(draft.type)}" placeholder="For example: Typical floor"><datalist id="sp-type-list">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
             <div class="dc-f dc-go"><button type="submit" class="sf-btn">Add shell plan</button></div></form>` : ''}`;
       }
       window.renderShellPlans = render;
@@ -113,10 +105,10 @@
         if (!e.target.matches || !e.target.matches('[data-plan-form]')) return;
         e.preventDefault();
         if (!mayPlan()) return;
-        const type = draft.type.trim().slice(0, 80), stream = draft.stream;
+        const type = draft.type.trim().slice(0, 80);
         if (!type) { notify('Enter the building type.', 'error'); return; }
-        if (plans().some(p => p.stream === stream && p.type.toLowerCase() === type.toLowerCase())) { notify(`${stream || 'All streams'} already has ${type}.`, 'error'); return; }
-        const p = { id: uid(), stream, type, revs: [{ rev: 'A', status: 'Pending Consultant Drawings', date: '', remarks: '', by: me() }] };
+        if (plans().some(p => p.type.toLowerCase() === type.toLowerCase())) { notify(`The shell plan already has ${type}.`, 'error'); return; }
+        const p = { id: uid(), stream: '', type, revs: [{ rev: 'A', status: 'Pending Consultant Drawings', date: '', remarks: '', by: me() }] };
         appState.shellPlans = [...plans(), p];
         logActivity(`Shell Plan ${nameOf(p)} added at revision A`);
         draft.type = '';

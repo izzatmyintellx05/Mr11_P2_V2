@@ -580,7 +580,7 @@
         <!-- Shell Plan -->
         <section class="dc-sec" aria-labelledby="dc-h-shell">
           <header class="dc-sec-h">
-            <h3 id="dc-h-shell">Shell Plan submission <button type="button" class="sf-i" data-tip="2D / 3D general arrangement. Dates and status for the whole project; each stream and building part is approved on its own below." aria-label="About this: 2D / 3D general arrangement. Dates and status for the whole project; each stream and building part is approved on its own below."></button></h3>
+            <h3 id="dc-h-shell">Shell Plan submission <button type="button" class="sf-i" data-info="2D / 3D general arrangement. Dates and status for the whole project; each building part is approved on its own below." aria-label="About this: 2D / 3D general arrangement. Dates and status for the whole project; each building part is approved on its own below."></button></h3>
             <div class="dc-sec-meta">
               <span class="dc-chip">Scope <strong id="sp-load-output">850 m²</strong></span>
               <span id="sp-clock-pill" class="dc-chip">Shell-plan clock: 14 days</span>
@@ -603,7 +603,7 @@
             <h4 class="dc-grp-h">Status</h4>
             <div class="dc-fields dc-cols-3">
               <div class="dc-f">
-                <span class="dc-l"><label for="sp-rev-select">Shell Plan status</label><button type="button" id="sp-follow-note" class="sf-i" hidden data-tip="Follows the shell plans below once there is one." aria-label="About this: Follows the shell plans below once there is one."></button></span>
+                <span class="dc-l"><label for="sp-rev-select">Shell Plan status</label><button type="button" id="sp-follow-note" class="sf-i" hidden data-info="Follows the shell plans below once there is one." aria-label="About this: Follows the shell plans below once there is one."></button></span>
                 <select id="sp-rev-select" onchange="validateShellPlanSchedule()">
                   <option value="Approved" selected>Approved</option>
                   <option value="Reapprove">Reapprove</option>
@@ -614,13 +614,13 @@
                 </select>
               </div>
               <div class="dc-f dc-span-2">
-                <span class="dc-l"><label for="sp-remarks">Remarks</label><button type="button" class="sf-i" data-tip="Shell model update, correction or client changes." aria-label="About this: Shell model update, correction or client changes."></button></span>
+                <span class="dc-l"><label for="sp-remarks">Remarks</label><button type="button" class="sf-i" data-info="Shell model update, correction or client changes." aria-label="About this: Shell model update, correction or client changes."></button></span>
                 <input type="text" id="sp-remarks" value="Client frozen shell">
               </div>
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">By stream and building part <button type="button" class="sf-i" data-tip="Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. MR11 counts each stream's shell plan as a whole." aria-label="About this: Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. MR11 counts each stream's shell plan as a whole."></button></h4>
+            <h4 class="dc-grp-h">Building parts <button type="button" class="sf-i" data-info="Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. The shell plan is for the whole project, not per stream or tower." aria-label="About this: Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. The shell plan is for the whole project, not per stream or tower."></button></h4>
             <div id="sp-plans"></div>
             <div id="sp-history" class="dc-log"></div>
           </div>
@@ -633,7 +633,7 @@
         <!-- Design -->
         <section class="dc-sec" aria-labelledby="dc-h-design">
           <header class="dc-sec-h">
-            <h3 id="dc-h-design">Design release <button type="button" class="sf-i" data-tip="Set a completion date before marking the design Completed." aria-label="About this: Set a completion date before marking the design Completed."></button></h3>
+            <h3 id="dc-h-design">Design release <button type="button" class="sf-i" data-info="Set a completion date before marking the design Completed." aria-label="About this: Set a completion date before marking the design Completed."></button></h3>
             <div class="dc-sec-meta">
               <span class="dc-chip">Load <strong id="des-dcf-output"></strong></span>
               <span class="dc-chip">Capacity <strong><span id="des-cap-label">110,000</span> m²/month</strong></span>
@@ -655,17 +655,17 @@
               <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option></select></div>
               <div class="dc-f"><label for="des-level">Level</label><input type="text" id="des-level" value="L1 to L12"></div>
               <div class="dc-f">
-                <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-tip="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
+                <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-info="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
                 <input type="number" id="des-final-m2" value="850" oninput="refreshAll()" class="dc-num">
               </div>
               <div class="dc-f">
-                <span class="dc-l"><label for="des-dcf-multiplier">Complexity (DCF)</label><button type="button" class="sf-i" data-tip="Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight." aria-label="About this: Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight."></button></span>
+                <span class="dc-l"><label for="des-dcf-multiplier">Complexity (DCF)</label><button type="button" class="sf-i" data-info="Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight." aria-label="About this: Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight."></button></span>
                 <select id="des-dcf-multiplier" onchange="recalculateDCF()"><option value="Complex" selected>Complex</option><option value="Standard">Standard</option></select>
               </div>
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-tip="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
+            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-info="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
             <div class="dc-fields dc-cols-3">
               <div class="dc-f"><label for="des-remarks">For Planning</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
               <div class="dc-f"><label for="des-acc-remarks">Accessories</label><textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
@@ -677,7 +677,7 @@
         <!-- Accessories and holing: one SLA clock per item -->
         <section class="dc-sec" aria-labelledby="dc-h-items">
           <header class="dc-sec-h">
-            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-tip="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
+            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-info="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
             <div class="dc-sec-meta"><span id="items-sla-pill" class="dc-chip">SLA 48h</span></div>
           </header>
           <div class="dc-grp">

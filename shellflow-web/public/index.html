@@ -1508,7 +1508,7 @@
       .dc-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
       .dc-span-2 { grid-column: span 2; }
       .dc-add { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 0.8fr) auto; align-items: end; }
-      .dc-inline-add { grid-template-columns: minmax(0, 200px) minmax(0, 280px) auto; justify-content: start; }
+      .dc-inline-add { grid-template-columns: minmax(0, 320px) auto; justify-content: start; }
     }
     .dc-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .dc-l { display: flex; align-items: center; gap: 5px; }
@@ -2185,7 +2185,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
         <!-- Shell Plan -->
         <section class="dc-sec" aria-labelledby="dc-h-shell">
           <header class="dc-sec-h">
-            <h3 id="dc-h-shell">Shell Plan submission <button type="button" class="sf-i" data-tip="2D / 3D general arrangement. Dates and status for the whole project; each stream and building part is approved on its own below." aria-label="About this: 2D / 3D general arrangement. Dates and status for the whole project; each stream and building part is approved on its own below."></button></h3>
+            <h3 id="dc-h-shell">Shell Plan submission <button type="button" class="sf-i" data-info="2D / 3D general arrangement. Dates and status for the whole project; each building part is approved on its own below." aria-label="About this: 2D / 3D general arrangement. Dates and status for the whole project; each building part is approved on its own below."></button></h3>
             <div class="dc-sec-meta">
               <span class="dc-chip">Scope <strong id="sp-load-output">850 m²</strong></span>
               <span id="sp-clock-pill" class="dc-chip">Shell-plan clock: 14 days</span>
@@ -2208,7 +2208,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
             <h4 class="dc-grp-h">Status</h4>
             <div class="dc-fields dc-cols-3">
               <div class="dc-f">
-                <span class="dc-l"><label for="sp-rev-select">Shell Plan status</label><button type="button" id="sp-follow-note" class="sf-i" hidden data-tip="Follows the shell plans below once there is one." aria-label="About this: Follows the shell plans below once there is one."></button></span>
+                <span class="dc-l"><label for="sp-rev-select">Shell Plan status</label><button type="button" id="sp-follow-note" class="sf-i" hidden data-info="Follows the shell plans below once there is one." aria-label="About this: Follows the shell plans below once there is one."></button></span>
                 <select id="sp-rev-select" onchange="validateShellPlanSchedule()">
                   <option value="Approved" selected>Approved</option>
                   <option value="Reapprove">Reapprove</option>
@@ -2219,13 +2219,13 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
                 </select>
               </div>
               <div class="dc-f dc-span-2">
-                <span class="dc-l"><label for="sp-remarks">Remarks</label><button type="button" class="sf-i" data-tip="Shell model update, correction or client changes." aria-label="About this: Shell model update, correction or client changes."></button></span>
+                <span class="dc-l"><label for="sp-remarks">Remarks</label><button type="button" class="sf-i" data-info="Shell model update, correction or client changes." aria-label="About this: Shell model update, correction or client changes."></button></span>
                 <input type="text" id="sp-remarks" value="Client frozen shell">
               </div>
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">By stream and building part <button type="button" class="sf-i" data-tip="Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. MR11 counts each stream's shell plan as a whole." aria-label="About this: Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. MR11 counts each stream's shell plan as a whole."></button></h4>
+            <h4 class="dc-grp-h">Building parts <button type="button" class="sf-i" data-info="Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. The shell plan is for the whole project, not per stream or tower." aria-label="About this: Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. The shell plan is for the whole project, not per stream or tower."></button></h4>
             <div id="sp-plans"></div>
             <div id="sp-history" class="dc-log"></div>
           </div>
@@ -2238,7 +2238,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
         <!-- Design -->
         <section class="dc-sec" aria-labelledby="dc-h-design">
           <header class="dc-sec-h">
-            <h3 id="dc-h-design">Design release <button type="button" class="sf-i" data-tip="Set a completion date before marking the design Completed." aria-label="About this: Set a completion date before marking the design Completed."></button></h3>
+            <h3 id="dc-h-design">Design release <button type="button" class="sf-i" data-info="Set a completion date before marking the design Completed." aria-label="About this: Set a completion date before marking the design Completed."></button></h3>
             <div class="dc-sec-meta">
               <span class="dc-chip">Load <strong id="des-dcf-output"></strong></span>
               <span class="dc-chip">Capacity <strong><span id="des-cap-label">110,000</span> m²/month</strong></span>
@@ -2260,17 +2260,17 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
               <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option></select></div>
               <div class="dc-f"><label for="des-level">Level</label><input type="text" id="des-level" value="L1 to L12"></div>
               <div class="dc-f">
-                <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-tip="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
+                <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-info="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
                 <input type="number" id="des-final-m2" value="850" oninput="refreshAll()" class="dc-num">
               </div>
               <div class="dc-f">
-                <span class="dc-l"><label for="des-dcf-multiplier">Complexity (DCF)</label><button type="button" class="sf-i" data-tip="Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight." aria-label="About this: Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight."></button></span>
+                <span class="dc-l"><label for="des-dcf-multiplier">Complexity (DCF)</label><button type="button" class="sf-i" data-info="Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight." aria-label="About this: Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight."></button></span>
                 <select id="des-dcf-multiplier" onchange="recalculateDCF()"><option value="Complex" selected>Complex</option><option value="Standard">Standard</option></select>
               </div>
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-tip="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
+            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-info="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
             <div class="dc-fields dc-cols-3">
               <div class="dc-f"><label for="des-remarks">For Planning</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
               <div class="dc-f"><label for="des-acc-remarks">Accessories</label><textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
@@ -2282,7 +2282,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
         <!-- Accessories and holing: one SLA clock per item -->
         <section class="dc-sec" aria-labelledby="dc-h-items">
           <header class="dc-sec-h">
-            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-tip="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
+            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-info="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
             <div class="dc-sec-meta"><span id="items-sla-pill" class="dc-chip">SLA 48h</span></div>
           </header>
           <div class="dc-grp">
@@ -5558,7 +5558,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
 
     // Shell Plan approval history, newest first, with a project picker
     function renderApprovalHistory() {
-      const own = (appState.shellPlans || []).flatMap(p => p.revs.filter(x => x.status === 'Approved').map(x => ({ project: appState.projectName, no: appState.projectNo, stream: p.stream || 'All', type: p.type, status: x.status, revision: x.rev, approved: x.date, submitted: $('sp-sub-date').value, seen: x.date })));
+      const own = (appState.shellPlans || []).flatMap(p => p.revs.filter(x => x.status === 'Approved').map(x => ({ project: appState.projectName, no: appState.projectNo, stream: 'Whole project', type: p.type, status: x.status, revision: x.rev, approved: x.date, submitted: $('sp-sub-date').value, seen: x.date })));
       const live = appState.shellRevisions.filter(x => /^(Approved|Reapprove)$/.test(x.status)).map(x => ({ project: appState.projectName, no: appState.projectNo, stream: rowStreamNo(mr11RowsKeepLive()[0]), status: x.status, revision: window.revLetter(x.rev), approved: x.status === 'Approved' ? x.date : '', submitted: $('sp-sub-date').value, seen: x.date }));
       const samples = referenceMR11Projects.filter(r => !r.deleted).flatMap(r => (r.approvals || []).map(a => ({ project: r.customerProject.trim(), no: r.projectNo, stream: r.stream, ...a })));
       const all = [...own, ...live, ...samples].sort((a, b) => String(b.seen).localeCompare(String(a.seen)));
@@ -5759,12 +5759,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     // =========================================================================
     (function () {
       const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      window.tip = (text, label = 'About this') => (text ? `<button type="button" class="sf-i" data-tip="${attr(text)}" aria-label="${attr(label)}: ${attr(text)}"></button>` : '');
+      window.tip = (text, label = 'About this') => (text ? `<button type="button" class="sf-i" data-info="${attr(text)}" aria-label="${attr(label)}: ${attr(text)}"></button>` : '');
       function tipButton(text) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'sf-i';
-        b.dataset.tip = text;
+        b.dataset.info = text;
         b.setAttribute('aria-label', `About this: ${text}`);
         return b;
       }
@@ -5788,7 +5788,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       function show(b) {
         if (current && current !== b) current.removeAttribute('aria-describedby');
         current = b;
-        pop.textContent = b.dataset.tip || '';
+        pop.textContent = b.dataset.info || '';
         pop.hidden = false;
         b.setAttribute('aria-describedby', 'sf-i-pop');
         place(b);
@@ -5824,7 +5824,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const textOf = el => el.textContent.trim().replace(/\s+/g, ' ');
       function addTip(heading, text) {
         if (!heading || !text) return;
-        const had = [...heading.querySelectorAll(':scope > .sf-i')].find(b => b.dataset.tip === text);
+        const had = [...heading.querySelectorAll(':scope > .sf-i')].find(b => b.dataset.info === text);
         if (!had) heading.append(tipButton(text));
       }
       function tipify() {
@@ -11490,13 +11490,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     })();
 </script>
   <script>    // =========================================================================
-    // SHELL PLANS: each stream and building type has its own shell plan and is approved on its own
+    // SHELL PLANS: the whole project's shell plan, kept per building part, each approved on its own
     // (Saif, 16 Dec 2026)
     //   - Revisions are letters: A, B, C ... Approving a letter freezes it for good; the server refuses
     //     any later change to it. A customer change after that starts the next letter
     //   - "To Be Approved" carries the date the approval is expected
     //   - The project's Shell Plan status and approved date follow these plans once there is one
-    // appState.shellPlans: [{ id, stream ('' = all streams), type, revs: [{ rev, status, date, remarks, by }] }]
+    // appState.shellPlans: [{ id, stream, type, revs: [{ rev, status, date, remarks, by }] }]
+    //   The shell plan is for the whole project, not broken down by stream or tower (Aiteswar, 18 Dec 2026):
+    //   new parts keep stream '' (the whole project); a stream on an older part is no longer shown
     //   date is the approved date once approved, the expected approval date before that
     // =========================================================================
     (function () {
@@ -11509,14 +11511,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const letter = n => (n < 26 ? String.fromCharCode(65 + n) : letter(Math.floor(n / 26) - 1) + letter(n % 26));
       window.revLetter = n => (Number.isInteger(n) && n >= 0 ? letter(n) : String(n ?? ''));
       const last = p => p.revs[p.revs.length - 1];
-      const nameOf = p => [p.stream || 'All streams', p.type].filter(Boolean).join(' · ');
-      const numOf = s => parseFloat(String(s || '').replace(/[^0-9.]/g, '')) || 0;
-      const sorted = () => [...plans()].sort((a, b) => numOf(a.stream) - numOf(b.stream) || String(a.stream).localeCompare(String(b.stream)) || String(a.type).localeCompare(String(b.type)));
-      function streamNames() {
-        const named = ((appState.streamPlan || {}).names) || [];
-        const used = window.livePieceLines ? livePieceLines().map(l => l.stream) : [];
-        return [...new Set([...named, ...used, ...plans().map(p => p.stream)].map(s => String(s || '').trim()).filter(Boolean))].sort((a, b) => numOf(a) - numOf(b) || a.localeCompare(b));
-      }
+      const nameOf = p => p.type || 'Shell plan';
+      const sorted = () => [...plans()].sort((a, b) => String(a.type).localeCompare(String(b.type)));
 
       // What the plans say about the whole project
       function overall() {
@@ -11538,11 +11534,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         if (!o) return;
         set('sp-rev-select', o.status); set('sp-act-date', o.approvedOn); set('sp-due-date', o.due);
       }
-      // What a stream's shell plans say: for Site, Planning, Production and Dispatch
-      window.shellPlansFor = stream => {
-        const own = sorted().filter(p => p.stream === String(stream || '').trim());
-        return own.length ? own : sorted().filter(p => !p.stream);
-      };
+      // The project's shell plans, whatever the stream: the shell plan covers the whole project
+      window.shellPlansFor = () => sorted();
       window.mr11Lines = (orig => function () {
         return orig.apply(this, arguments).map(r => {
           if (!r || !r.isLive || !r._line) return r;
@@ -11554,10 +11547,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
 
       const statusPill = s => pill(s, s === 'Approved' ? 'emerald' : s === 'To Be Approved' ? 'amber' : 'slate');
       window.shellStatusPill = statusPill;
-      const draft = { stream: '', type: '' };
-      window.addEventListener('mr11:project', () => Object.assign(draft, { stream: '', type: '' }));
+      const draft = { type: '' };
+      window.addEventListener('mr11:project', () => Object.assign(draft, { type: '' }));
       function render() {
-        // A status picked for the whole project gives way once plans are kept per stream and building type
+        // A status picked for the whole project gives way once plans are kept per building part
         const has = plans().length > 0, edit = can('SHELLPLAN', 'DESIGN');
         ['sp-rev-select', 'sp-act-date', 'sp-due-date'].forEach(id => { const el = $(id); if (el) el.disabled = !edit || has; });
         const note = $('sp-follow-note');
@@ -11571,7 +11564,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
           const history = p.revs.map(x => `<span class="dc-rev${x === r ? ' is-now' : ''}${x.status === 'Approved' ? ' is-frozen' : ''}" title="${x.status === 'Approved' ? `Approved ${esc(x.date)}, frozen` : esc(x.status)}">${esc(x.rev)}</span>`).join('');
           const next = letter(p.revs.length);
           return `<tr class="align-top" data-plan="${esc(p.id)}">
-            <td class="font-semibold">${esc(p.stream || 'All streams')}</td><td>${esc(p.type || '—')}</td><td class="whitespace-nowrap">${history}</td>
+            <td class="font-semibold">${esc(p.type || '—')}</td><td class="whitespace-nowrap">${history}</td>
             <td>${done ? statusPill('Approved') : `<select data-plan-f="status" aria-label="Status of ${esc(nameOf(p))}" class="${inp} font-semibold" ${dis}>${OPEN_STATUS.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`}</td>
             <td>${done ? `<span class="dc-mono">${esc(r.date)}</span>` : `<input type="date" data-plan-f="date" value="${esc(r.date || '')}" aria-label="Date of approval of ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
             <td>${done ? esc(r.remarks || '') : `<input type="text" maxlength="500" data-plan-f="remarks" value="${esc(r.remarks || '')}" aria-label="Remarks on ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
@@ -11579,11 +11572,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
               : `<button type="button" data-plan-act="approve" class="sf-btn sf-btn-sm sf-primary">Approve ${esc(r.rev)}</button>${p.revs.some(x => x.status === 'Approved') ? '' : ' <button type="button" data-plan-act="remove" class="sf-link">Remove</button>'}`}</td></tr>`;
         });
         const types = [...new Set(plans().map(p => p.type).filter(Boolean))];
-        box.innerHTML = `${rows.length ? `<div class="overflow-x-auto"><table class="dc-table"><thead><tr>${['Stream', 'Building part', 'Revisions', 'Status', 'Approval date', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+        box.innerHTML = `${rows.length ? `<div class="overflow-x-auto"><table class="dc-table"><thead><tr>${['Building part', 'Revisions', 'Status', 'Approval date', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
             : '<p class="dc-empty">No shell plan yet.</p>'}
           ${edit ? `<form data-plan-form class="dc-fields dc-add dc-inline-add">
-            <div class="dc-f"><label for="sp-new-stream">Stream</label><select id="sp-new-stream" data-plan-d="stream"><option value="">All streams</option>${streamNames().map(s => `<option value="${esc(s)}" ${s === draft.stream ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
-            <div class="dc-f"><label for="sp-new-type">Building part</label><input id="sp-new-type" data-plan-d="type" list="sp-type-list" maxlength="80" required value="${esc(draft.type)}" placeholder="For example: Typical floor"><datalist id="sp-type-list">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+            <div class="dc-f"><label for="sp-new-type">Add a building part</label><input id="sp-new-type" data-plan-d="type" list="sp-type-list" maxlength="80" required value="${esc(draft.type)}" placeholder="For example: Typical floor"><datalist id="sp-type-list">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
             <div class="dc-f dc-go"><button type="submit" class="sf-btn">Add shell plan</button></div></form>` : ''}`;
       }
       window.renderShellPlans = render;
@@ -11604,10 +11596,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         if (!e.target.matches || !e.target.matches('[data-plan-form]')) return;
         e.preventDefault();
         if (!mayPlan()) return;
-        const type = draft.type.trim().slice(0, 80), stream = draft.stream;
+        const type = draft.type.trim().slice(0, 80);
         if (!type) { notify('Enter the building type.', 'error'); return; }
-        if (plans().some(p => p.stream === stream && p.type.toLowerCase() === type.toLowerCase())) { notify(`${stream || 'All streams'} already has ${type}.`, 'error'); return; }
-        const p = { id: uid(), stream, type, revs: [{ rev: 'A', status: 'Pending Consultant Drawings', date: '', remarks: '', by: me() }] };
+        if (plans().some(p => p.type.toLowerCase() === type.toLowerCase())) { notify(`The shell plan already has ${type}.`, 'error'); return; }
+        const p = { id: uid(), stream: '', type, revs: [{ rev: 'A', status: 'Pending Consultant Drawings', date: '', remarks: '', by: me() }] };
         appState.shellPlans = [...plans(), p];
         logActivity(`Shell Plan ${nameOf(p)} added at revision A`);
         draft.type = '';
