@@ -304,7 +304,7 @@
         const keep = document.activeElement && box.contains(document.activeElement) && document.activeElement.matches('[data-dt-q]');
         const title = t.modes ? `${view.mode} projects` : t.title;
         box.innerHTML = `${modes}<div class="flex flex-wrap items-center justify-between gap-3">
-            <div><h3 class="text-sm font-bold text-slate-900">${esc(title)}</h3><p class="text-xs text-slate-500">${t.note ? `${esc(t.note)} ` : ''}${projects.size} ${projects.size === 1 ? 'project' : 'projects'}${t.rows ? '' : ` · ${plural(rows.length, 'line')}`}${editable ? '' : ' · View only'}${t.rows ? '' : ' · Grey = estimate'}</p></div>
+            <div><h3 class="text-sm font-bold text-slate-900">${esc(title)}${window.tip ? tip([t.note, t.rows ? '' : 'Grey figures are estimates.'].filter(Boolean).join(' ')) : ''}</h3><p class="text-xs text-slate-500" data-keep-text>${projects.size} ${projects.size === 1 ? 'project' : 'projects'}${t.rows ? '' : ` · ${plural(rows.length, 'line')}`}${editable ? '' : ' · View only'}</p></div>
             <div class="flex flex-wrap items-center gap-2">
               ${t.tools ? t.tools() : ''}
               ${t.noMonth ? '' : `<label class="sf-dt-month">Month <input type="month" data-dt-month value="${esc(view.month)}"></label>`}

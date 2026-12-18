@@ -40,10 +40,12 @@
       panel.append(modal);
       let back = null;
 
-      // Compact card (Aiteswar, 18 Dec 2026): the stream and block pickers sit in the card's header, and
-      // the card shows one part at a time under tabs, so each part fits on the screen
+      // Compact card (Aiteswar, 18 Dec 2026): one part at a time under tabs, so each part fits on the
+      // screen. The stream and block pickers did nothing here (each tower is one stream), so they stay
+      // out of sight with the rest of the page's context bar.
       const head = modal.querySelector('.sf-dc-head');
       context.classList.add('sf-dc-ctx');
+      context.hidden = true;
       head.insertBefore(context, head.querySelector('[data-dc-close]'));
       const tabBar = document.createElement('div');
       tabBar.className = 'sf-dc-tabs';
@@ -53,8 +55,11 @@
       // The approval history (every project) gets a tab of its own, so the Shell Plan tab fits
       const hist = $c('approval-history') && $c('approval-history').parentElement;
       if (hist) {
-        const box = document.createElement('div');
-        box.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
+        const box = document.createElement('section');
+        box.className = 'dc-sec';
+        box.innerHTML = `<header class="dc-sec-h"><h3>Approval history ${window.tip ? tip('Every approved shell plan revision. Pick a project to see only its own.') : ''}</h3><div class="dc-sec-meta"></div></header>`;
+        const pick = $c('approval-project');
+        if (pick) { pick.closest('.dc-grp-row')?.remove(); box.querySelector('.dc-sec-meta').append(pick); }
         box.append(hist);
         work.append(box);
       }

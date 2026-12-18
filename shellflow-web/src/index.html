@@ -573,52 +573,38 @@
         </div>
       </div>
 
-      <div id="design-workspace-content" class="space-y-6">
-        
-        <!-- SECTION A: Shell Plan Online Entry -->
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 class="text-base font-bold text-slate-900">1. Shell Plan Submission (2D/3D General Arrangement)</h3>
-              <p class="text-xs text-slate-500">Dates and status for the project, then each stream and building type on its own.</p>
+      <!-- The card's parts (Aiteswar, 18 Dec 2026): one layout for each part, a header with the title, a "!"
+           for the explanation and status chips, then labelled groups of fields of one size -->
+      <div id="design-workspace-content" class="dc-work">
+
+        <!-- Shell Plan -->
+        <section class="dc-sec" aria-labelledby="dc-h-shell">
+          <header class="dc-sec-h">
+            <h3 id="dc-h-shell">Shell Plan submission <button type="button" class="sf-i" data-tip="2D / 3D general arrangement. Dates and status for the whole project; each stream and building part is approved on its own below." aria-label="About this: 2D / 3D general arrangement. Dates and status for the whole project; each stream and building part is approved on its own below."></button></h3>
+            <div class="dc-sec-meta">
+              <span class="dc-chip">Scope <strong id="sp-load-output">850 m²</strong></span>
+              <span id="sp-clock-pill" class="dc-chip">Shell-plan clock: 14 days</span>
             </div>
-            <span id="sp-clock-pill" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Shell-plan clock: 14 days</span>
+          </header>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Dates</h4>
+            <div class="dc-fields dc-cols-6">
+              <div class="dc-f"><label for="sp-start-date">Start</label><input type="date" id="sp-start-date" value="2026-10-22" onchange="validateShellPlanSchedule()"></div>
+              <div class="dc-f"><label for="sp-sub-date">Submission</label><input type="date" id="sp-sub-date" value="2026-10-28" onchange="validateShellPlanSchedule()"></div>
+              <div class="dc-f"><label for="sp-est-date">Est. completion</label><input type="date" id="sp-est-date" value="2026-11-02" onchange="validateShellPlanSchedule()"></div>
+              <div class="dc-f"><label for="sp-act-date">Approved</label><input type="date" id="sp-act-date" value="2026-11-01" onchange="validateShellPlanSchedule()"></div>
+              <div class="dc-f"><label for="sp-due-date">To be approved on</label><input type="date" id="sp-due-date" onchange="validateShellPlanSchedule()"></div>
+              <div class="dc-f"><label for="sp-ho-date">Model to head office</label><input type="date" id="sp-ho-date" onchange="validateShellPlanSchedule()"></div>
+            </div>
+            <input type="hidden" id="sp-plan-count">
+            <p id="sp-validation-banner" class="dc-check is-ok"><span id="sp-validation-text"></span></p>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs sf-dc-dates">
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Start Date</label>
-              <input type="date" id="sp-start-date" value="2026-10-22" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Submission Date</label>
-              <input type="date" id="sp-sub-date" value="2026-10-28" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Est. Completion Date</label>
-              <input type="date" id="sp-est-date" value="2026-11-02" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Approved Date</label>
-              <input type="date" id="sp-act-date" value="2026-11-01" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">To Be Approved On</label>
-              <input type="date" id="sp-due-date" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Model Shared to Head Office</label>
-              <input type="date" id="sp-ho-date" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-              <input type="hidden" id="sp-plan-count">
-            </div>
-          </div>
-          <div id="sp-validation-banner" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center gap-2.5 text-emerald-900">
-            <span id="sp-validation-text"></span>
-          </div>
-          <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end text-xs">
-              <div>
-                <label class="block text-slate-600 mb-1">Shell Plan Status</label>
-                <select id="sp-rev-select" onchange="validateShellPlanSchedule()" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Status</h4>
+            <div class="dc-fields dc-cols-3">
+              <div class="dc-f">
+                <span class="dc-l"><label for="sp-rev-select">Shell Plan status</label><button type="button" id="sp-follow-note" class="sf-i" hidden data-tip="Follows the shell plans below once there is one." aria-label="About this: Follows the shell plans below once there is one."></button></span>
+                <select id="sp-rev-select" onchange="validateShellPlanSchedule()">
                   <option value="Approved" selected>Approved</option>
                   <option value="Reapprove">Reapprove</option>
                   <option value="Partly Approved">Partly Approved</option>
@@ -627,123 +613,88 @@
                   <option value="Pending Consultant Drawings">Pending Consultant Drawings</option>
                 </select>
               </div>
-              <div>
-                <label class="block text-slate-600 mb-1">Remarks (shell model update, correction, client changes)</label>
-                <input type="text" id="sp-remarks" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg" value="Client frozen shell">
+              <div class="dc-f dc-span-2">
+                <span class="dc-l"><label for="sp-remarks">Remarks</label><button type="button" class="sf-i" data-tip="Shell model update, correction or client changes." aria-label="About this: Shell model update, correction or client changes."></button></span>
+                <input type="text" id="sp-remarks" value="Client frozen shell">
               </div>
-            </div>
-            <p id="sp-follow-note" class="text-[11px] text-slate-500" hidden>The status and approval dates above follow the shell plans below.</p>
-            <div class="space-y-2">
-              <span class="text-xs font-bold text-slate-900">Shell plans by stream and building type</span>
-              <p class="text-[11px] text-slate-500">Revisions are letters. Approving a letter freezes it; a customer change after that starts the next one.</p>
-              <div id="sp-plans" class="space-y-3 text-xs"></div>
-            </div>
-            <div id="sp-history" class="space-y-1.5 text-[11px]"></div>
-            <div class="space-y-2">
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <span class="text-xs font-bold text-slate-900">Approval History</span>
-                <select id="approval-project" onchange="renderApprovalHistory()" aria-label="Project" class="px-2 py-1 bg-white border border-slate-300 rounded-lg text-xs font-semibold"></select>
-              </div>
-              <div id="approval-history" class="overflow-x-auto"></div>
-            </div>
-            <div class="p-3 rounded-lg bg-white border border-slate-200 text-xs">
-              <span class="text-[11px] text-slate-500 block">Shell Plan Geometry Scope:</span>
-              <span id="sp-load-output" class="font-mono font-bold text-sm text-sky-700">850 m² Verified Shell Envelope</span>
             </div>
           </div>
-        </div>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">By stream and building part <button type="button" class="sf-i" data-tip="Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. MR11 counts each stream's shell plan as a whole." aria-label="About this: Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. MR11 counts each stream's shell plan as a whole."></button></h4>
+            <div id="sp-plans"></div>
+            <div id="sp-history" class="dc-log"></div>
+          </div>
+          <div class="dc-grp">
+            <div class="dc-grp-row"><h4 class="dc-grp-h">Approval history</h4><select id="approval-project" onchange="renderApprovalHistory()" aria-label="Project"></select></div>
+            <div id="approval-history" class="overflow-x-auto"></div>
+          </div>
+        </section>
 
-        <!-- SECTION B: Design Release Online Entry -->
-        <div class="bg-white rounded-xl border-2 border-sky-200 shadow-xs p-6 space-y-5">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 class="text-base font-bold text-slate-900">2. Design Release &amp; Design Complexity Factor (DCF)</h3>
-              <p class="text-xs text-slate-500">Set a completion date before marking it Completed.</p>
+        <!-- Design -->
+        <section class="dc-sec" aria-labelledby="dc-h-design">
+          <header class="dc-sec-h">
+            <h3 id="dc-h-design">Design release <button type="button" class="sf-i" data-tip="Set a completion date before marking the design Completed." aria-label="About this: Set a completion date before marking the design Completed."></button></h3>
+            <div class="dc-sec-meta">
+              <span class="dc-chip">Load <strong id="des-dcf-output"></strong></span>
+              <span class="dc-chip">Capacity <strong><span id="des-cap-label">110,000</span> m²/month</strong></span>
             </div>
+          </header>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Dates</h4>
+            <div class="dc-fields dc-cols-4">
+              <div class="dc-f"><label for="des-start-date">Start</label><input type="date" id="des-start-date" value="2026-11-04" onchange="validateDesignSchedule()"></div>
+              <div class="dc-f"><label for="des-est-date">Est. completion</label><input type="date" id="des-est-date" value="2026-11-14" onchange="validateDesignSchedule()"></div>
+              <div class="dc-f"><label for="des-act-date">Actual completion</label><input type="date" id="des-act-date" value="2026-11-13" onchange="validateDesignSchedule()"></div>
+              <div class="dc-f"><label for="des-holing-date">Holing completion</label><input type="date" id="des-holing-date" onchange="validateDesignSchedule()"></div>
+            </div>
+            <p id="des-validation-banner" class="dc-check is-ok"><span id="des-validation-text"></span></p>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sf-dc-dates">
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Design Start Date</label>
-              <input type="date" id="des-start-date" value="2026-11-04" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Est. Completion Date</label>
-              <input type="date" id="des-est-date" value="2026-11-14" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Actual Completion Date</label>
-              <input type="date" id="des-act-date" value="2026-11-13" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Design Status</label>
-              <select id="des-status" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-semibold">
-                <option>To Start</option><option>Ongoing</option><option selected>Completed</option>
-              </select>
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Level</label>
-              <input type="text" id="des-level" value="L1 to L12" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Holing Completion Date</label>
-              <input type="date" id="des-holing-date" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
-            </div>
-            <div>
-              <label class="block font-semibold text-slate-700 mb-1.5">Total Quantity Ordered m² (Design Final)</label>
-              <input type="number" id="des-final-m2" value="850" oninput="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl font-mono font-bold text-slate-800">
-            </div>
-          </div>
-          <!-- Planning reads these on its own sheet (16 Dec 2026) -->
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-            <div><label for="des-remarks" class="block font-semibold text-slate-700 mb-1.5">Remarks for Planning</label>
-              <textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800"></textarea></div>
-            <div><label for="des-acc-remarks" class="block font-semibold text-slate-700 mb-1.5">Accessories (remarks)</label>
-              <textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800"></textarea></div>
-            <div><label for="des-holing-remarks" class="block font-semibold text-slate-700 mb-1.5">Holing (remarks)</label>
-              <textarea id="des-holing-remarks" rows="2" maxlength="500" onchange="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800"></textarea></div>
-          </div>
-          <div id="des-validation-banner" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs flex items-center gap-2.5 text-emerald-900">
-            <span id="des-validation-text"></span>
-          </div>
-          <div class="p-5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-slate-900">Design Complexity Factor (DCF)</span>
-              <span class="text-xs font-mono text-slate-500">Design Capacity: <span id="des-cap-label">110,000</span> weighted m²/month</span>
-            </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
-              <div>
-                <label class="block text-xs text-slate-600 mb-1.5">DCF Classification</label>
-                <select id="des-dcf-multiplier" onchange="recalculateDCF()" class="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 shadow-2xs">
-                  <option value="Complex" selected>Complex (weighted by the Complex weight in Rules)</option>
-                  <option value="Standard">Standard (1.0x)</option>
-                </select>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Release</h4>
+            <div class="dc-fields dc-cols-4">
+              <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option></select></div>
+              <div class="dc-f"><label for="des-level">Level</label><input type="text" id="des-level" value="L1 to L12"></div>
+              <div class="dc-f">
+                <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-tip="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
+                <input type="number" id="des-final-m2" value="850" oninput="refreshAll()" class="dc-num">
               </div>
-              <div class="p-3.5 rounded-xl bg-white border border-slate-200">
-                <span class="text-xs text-slate-500 block">Effective Design Load:</span>
-                <span id="des-dcf-output" class="font-mono font-bold text-sm text-sky-700 mt-0.5 block"></span>
+              <div class="dc-f">
+                <span class="dc-l"><label for="des-dcf-multiplier">Complexity (DCF)</label><button type="button" class="sf-i" data-tip="Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight." aria-label="About this: Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight."></button></span>
+                <select id="des-dcf-multiplier" onchange="recalculateDCF()"><option value="Complex" selected>Complex</option><option value="Standard">Standard</option></select>
               </div>
             </div>
           </div>
-        </div>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-tip="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
+            <div class="dc-fields dc-cols-3">
+              <div class="dc-f"><label for="des-remarks">For Planning</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
+              <div class="dc-f"><label for="des-acc-remarks">Accessories</label><textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
+              <div class="dc-f"><label for="des-holing-remarks">Holing</label><textarea id="des-holing-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
+            </div>
+          </div>
+        </section>
 
-        <!-- SECTION C: Accessories & Holing Items, one SLA clock per item -->
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-            <div>
-              <h3 class="text-base font-bold text-slate-900">3. Accessories &amp; Holing Tracking (One SLA Clock per Item)</h3>
-              <p class="text-xs text-slate-500">Quantity and status for each item.</p>
+        <!-- Accessories and holing: one SLA clock per item -->
+        <section class="dc-sec" aria-labelledby="dc-h-items">
+          <header class="dc-sec-h">
+            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-tip="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
+            <div class="dc-sec-meta"><span id="items-sla-pill" class="dc-chip">SLA 48h</span></div>
+          </header>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Add an item</h4>
+            <div class="dc-fields dc-add">
+              <div class="dc-f"><label for="item-row">MR11 row</label><select id="item-row"></select></div>
+              <div class="dc-f"><label for="item-kind">Kind</label><select id="item-kind"><option value="HOLING">Holing</option><option value="ACCESSORY">Accessory</option></select></div>
+              <div class="dc-f"><label for="item-name">Item</label><input type="text" id="item-name" placeholder="Item name"></div>
+              <div class="dc-f"><label for="item-qty">Qty required</label><input type="number" id="item-qty" class="dc-num"></div>
+              <div class="dc-f dc-go"><button type="button" onclick="addItem()" class="sf-btn sf-primary">Add item</button></div>
             </div>
-            <span id="items-sla-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">SLA 48h</span>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
-            <select id="item-row" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold" aria-label="MR11 row"></select>
-            <select id="item-kind" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold" aria-label="Item kind"><option value="HOLING">Holing</option><option value="ACCESSORY">Accessory</option></select>
-            <input type="text" id="item-name" placeholder="Item name" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-            <input type="number" id="item-qty" placeholder="Qty required" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-            <button onclick="addItem()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Add Item</button>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Items</h4>
+            <div id="items-table" class="overflow-x-auto"></div>
           </div>
-          <div id="items-table" class="overflow-x-auto"></div>
-        </div>
+        </section>
 
       </div>
     </section>
@@ -1482,6 +1433,7 @@
 
   <script><!--@include ../server/alert-rules.js--></script>
   <script><!--@include scripts/app.js--></script>
+  <script><!--@include scripts/info-tips.js--></script>
   <script><!--@include scripts/features.js--></script>
   <script><!--@include scripts/mr11-lines.js--></script>
   <script><!--@include scripts/mr11-ledger.js--></script>

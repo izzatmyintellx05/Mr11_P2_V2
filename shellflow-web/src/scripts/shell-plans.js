@@ -73,27 +73,27 @@
         if (note) note.hidden = !has;
         const box = $('sp-plans');
         if (!box || (box.contains(document.activeElement) && document.activeElement.matches('input, select'))) return;
-        const inp = 'w-full min-w-[120px] px-2 py-1.5 bg-white border border-slate-300 rounded-lg';
+        const inp = 'dc-in';
         const dis = edit ? '' : 'disabled';
         const rows = sorted().map(p => {
           const r = last(p), done = r.status === 'Approved';
-          const history = p.revs.map(x => `<span class="block ${x === r ? 'font-bold' : 'text-slate-500'}">${esc(x.rev)}${x.status === 'Approved' ? ` <span class="font-normal text-emerald-700">approved ${esc(x.date)}, frozen</span>` : ''}</span>`).join('');
+          const history = p.revs.map(x => `<span class="dc-rev${x === r ? ' is-now' : ''}${x.status === 'Approved' ? ' is-frozen' : ''}" title="${x.status === 'Approved' ? `Approved ${esc(x.date)}, frozen` : esc(x.status)}">${esc(x.rev)}</span>`).join('');
           const next = letter(p.revs.length);
           return `<tr class="align-top" data-plan="${esc(p.id)}">
-            <td class="font-bold">${esc(p.stream || 'All streams')}</td><td>${esc(p.type || '—')}</td><td>${history}</td>
+            <td class="font-semibold">${esc(p.stream || 'All streams')}</td><td>${esc(p.type || '—')}</td><td class="whitespace-nowrap">${history}</td>
             <td>${done ? statusPill('Approved') : `<select data-plan-f="status" aria-label="Status of ${esc(nameOf(p))}" class="${inp} font-semibold" ${dis}>${OPEN_STATUS.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`}</td>
-            <td>${done ? `<span class="font-mono">${esc(r.date)}</span>` : `<input type="date" data-plan-f="date" value="${esc(r.date || '')}" aria-label="Date of approval of ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
+            <td>${done ? `<span class="dc-mono">${esc(r.date)}</span>` : `<input type="date" data-plan-f="date" value="${esc(r.date || '')}" aria-label="Date of approval of ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
             <td>${done ? esc(r.remarks || '') : `<input type="text" maxlength="500" data-plan-f="remarks" value="${esc(r.remarks || '')}" aria-label="Remarks on ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
-            <td class="whitespace-nowrap">${!edit ? '' : done ? `<button type="button" data-plan-act="next" class="sf-btn sf-btn-sm">Customer change: start ${next}</button>`
+            <td class="dc-acts">${!edit ? '' : done ? `<button type="button" data-plan-act="next" class="sf-btn sf-btn-sm" title="A customer change after approval starts revision ${next}">Start rev ${next}</button>`
               : `<button type="button" data-plan-act="approve" class="sf-btn sf-btn-sm sf-primary">Approve ${esc(r.rev)}</button>${p.revs.some(x => x.status === 'Approved') ? '' : ' <button type="button" data-plan-act="remove" class="sf-link">Remove</button>'}`}</td></tr>`;
         });
         const types = [...new Set(plans().map(p => p.type).filter(Boolean))];
-        box.innerHTML = `${edit ? `<form data-plan-form class="mf-form">
-            <label>Stream<select data-plan-d="stream" class="mf-in"><option value="">All streams</option>${streamNames().map(s => `<option value="${esc(s)}" ${s === draft.stream ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-            <label>Building type *<input data-plan-d="type" list="sp-type-list" maxlength="80" required value="${esc(draft.type)}" placeholder="For example: Typical floor" class="mf-in"></label><datalist id="sp-type-list">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-            <div class="mf-form-go"><button type="submit" class="mf-btn mf-primary">Add shell plan</button></div></form>` : ''}
-          ${rows.length ? `<div class="overflow-x-auto"><table class="w-full text-xs border-collapse sf-table"><thead><tr>${['Stream', 'Building type', 'Revision', 'Status', 'Date of approval', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
-            : '<p class="text-xs text-slate-500">No shell plan added yet. Add one for each stream and building type to approve them separately.</p>'}`;
+        box.innerHTML = `${rows.length ? `<div class="overflow-x-auto"><table class="dc-table"><thead><tr>${['Stream', 'Building part', 'Revisions', 'Status', 'Approval date', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+            : '<p class="dc-empty">No shell plan yet.</p>'}
+          ${edit ? `<form data-plan-form class="dc-fields dc-add dc-inline-add">
+            <div class="dc-f"><label for="sp-new-stream">Stream</label><select id="sp-new-stream" data-plan-d="stream"><option value="">All streams</option>${streamNames().map(s => `<option value="${esc(s)}" ${s === draft.stream ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></div>
+            <div class="dc-f"><label for="sp-new-type">Building part</label><input id="sp-new-type" data-plan-d="type" list="sp-type-list" maxlength="80" required value="${esc(draft.type)}" placeholder="For example: Typical floor"><datalist id="sp-type-list">${types.map(t => `<option value="${esc(t)}">`).join('')}</datalist></div>
+            <div class="dc-f dc-go"><button type="submit" class="sf-btn">Add shell plan</button></div></form>` : ''}`;
       }
       window.renderShellPlans = render;
 

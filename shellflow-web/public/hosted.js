@@ -657,7 +657,7 @@
   // Everyone in a department gets its alerts until a head (or a full admin) switches one off for them.
   function alertsTable(code, people) {
     const rules = Object.keys(ALERT_RULES).filter(r => alertRuleDepts(r).includes(code));
-    if (!people.length) return '<p class="text-[11px] text-slate-500">Nobody is in this department yet.</p>';
+    if (!people.length) return '<p class="text-[11px] text-slate-500" data-keep-text>Nobody is in this department yet.</p>';
     const head = `<tr><th class="sf-dt-stick">Alert</th>${people.map(u => `<th class="sf-dt-check" title="${esc(u.email)}">${esc(u.name)}</th>`).join('')}</tr>`;
     const rows = rules.map(r => `<tr class="sf-dt-row"><td class="sf-dt-stick sf-dt-txt">${esc(ALERT_RULES[r].name)}<div class="text-[11px] text-slate-500 font-mono">${esc(r)}</div></td>${people.map(u => {
       const on = !(u.alertsOff || []).includes(r);

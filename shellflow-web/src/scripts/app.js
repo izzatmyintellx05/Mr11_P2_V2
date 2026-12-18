@@ -687,7 +687,7 @@
     }
 
     function setDateBanner(bannerId, textId, ok, html) {
-      $(bannerId).className = `p-3.5 rounded-xl border text-xs flex items-center gap-2.5 ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-300 text-rose-900'}`;
+      $(bannerId).className = `dc-check ${ok ? 'is-ok' : 'is-bad'}`;
       $(textId).innerHTML = html;
     }
 
@@ -695,13 +695,13 @@
       const s = $('sp-start-date').value, sub = $('sp-sub-date').value, e = $('sp-est-date').value, a = $('sp-act-date').value;
       const status = $('sp-rev-select').value;
       if (s && e && e < s) {
-        setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>REFUSED:</strong> Est. Completion Date is before the Start Date. This prevents the old 1900-01-29 spreadsheet error.');
+        setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>Refused:</strong> the est. completion date is before the start date.');
       } else if (a && sub && a < sub) {
-        setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>REFUSED:</strong> Approved Date must be on or after the Submission Date.');
+        setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>Refused:</strong> the approved date must be on or after the submission date.');
       } else if (/^(Approved|Reapprove)$/.test(status) && !a) {
-        setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>REFUSED:</strong> An approved status needs an Approved Date.');
+        setDateBanner('sp-validation-banner', 'sp-validation-text', false, '<strong>Refused:</strong> an approved status needs an approved date.');
       } else {
-        setDateBanner('sp-validation-banner', 'sp-validation-text', true, s && (a || e) ? `Dates valid: ${calcBusinessDays(s, a || e)} business days from start. Each date is checked on entry.` : 'No dates to check yet. Fill in the start date first.');
+        setDateBanner('sp-validation-banner', 'sp-validation-text', true, s && (a || e) ? `Dates valid · ${calcBusinessDays(s, a || e)} business days from start` : 'No dates yet: start with the start date');
       }
       const clock = appState.rules.shellPlanClockDays;
       const used = daysBetween(s, a || DEMO_TODAY);
@@ -712,11 +712,11 @@
     }
     // The whole project's revisions from before each stream and building type had its own
     function renderShellHistory() {
-      $('sp-history').innerHTML = appState.shellRevisions.map(r => `<div class="p-2 rounded bg-white border border-slate-200 flex justify-between gap-2"><span><strong>Whole project, Rev ${esc(window.revLetter(r.rev))}: ${esc(r.status)}</strong> — ${esc(r.remarks)}</span><span class="font-mono text-slate-500">${esc(r.date)}</span></div>`).join('');
+      $('sp-history').innerHTML = appState.shellRevisions.map(r => `<div class="dc-log-row"><span><strong>Whole project, rev ${esc(window.revLetter(r.rev))}</strong> ${esc(r.status)}${r.remarks ? ` · ${esc(r.remarks)}` : ''}</span><span class="dc-mono">${esc(r.date)}</span></div>`).join('');
     }
 
     function updateShellPlanCard() {
-      document.getElementById('sp-load-output').textContent = `${appState.ncaArea} m² Verified Shell Envelope`;
+      document.getElementById('sp-load-output').textContent = `${fmtNum(appState.ncaArea)} m²`;
     }
 
     function designDatesValid() {
@@ -730,11 +730,11 @@
     function validateDesignSchedule() {
       const s = $('des-start-date').value, e = $('des-est-date').value, a = $('des-act-date').value;
       if (!designDatesValid()) {
-        setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>REFUSED:</strong> Completion must be on or after the Start Date.');
+        setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>Refused:</strong> completion must be on or after the start date.');
       } else if ($('des-status').value === 'Completed' && !a) {
-        setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>REFUSED:</strong> A completion date is required before status can be Completed.');
+        setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>Refused:</strong> a completion date is needed before the status can be Completed.');
       } else {
-        setDateBanner('des-validation-banner', 'des-validation-text', true, s && (a || e) ? `Dates valid: design duration calculated as <strong>${calcBusinessDays(s, a || e)} business days</strong>.` : 'No dates to check yet. Fill in the start date first.');
+        setDateBanner('des-validation-banner', 'des-validation-text', true, s && (a || e) ? `Dates valid · design takes <strong>${calcBusinessDays(s, a || e)} business days</strong>` : 'No dates yet: start with the start date');
       }
       refreshAll();
     }
@@ -743,7 +743,7 @@
     function recalculateDCF() {
       const mult = designWeight();
       const weighted = Math.round(appState.ncaArea * mult * 10) / 10;
-      document.getElementById('des-dcf-output').textContent = `${weighted.toLocaleString()} weighted m² (${appState.ncaArea} × ${mult})`;
+      document.getElementById('des-dcf-output').textContent = `${weighted.toLocaleString()} m² (×${mult})`;
       $('des-cap-label').textContent = appState.rules.designCapacity.toLocaleString();
       refreshAll();
     }

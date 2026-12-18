@@ -55,43 +55,37 @@
           groups.get(s).lines.push({ l, i });
         });
         const order = [...groups.keys()].sort((a, b) => num(a) - num(b));
-        const lineHtml = ({ l, i }) => {
+        // One table: a heading row for each stream (tower), then its lines; a line Design broke down
+        // has a row for each building type
+        const lineRows = ({ l, i }) => {
           const pieces = linePieces(l);
           const est = Number(l.m2) || 0, act = lineActual(l);
-          const head = `<header class="sf-lc-h"><span class="sf-lc-no">Line ${i + 1}</span>
-            <span class="sf-lc-sum">${esc(l.formwork || '')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product || '')}</span> · BD estimate ${fmtNum(est)} m²</span></header>`;
+          const lineCell = n => `<td class="dc-line" rowspan="${n}"><strong>Line ${i + 1}</strong><span>${esc(l.formwork || '')} · <span style="color:${PRODUCT_FONT[l.product] || 'inherit'}">${esc(l.product || '')}</span></span></td>`;
+          const estCell = n => `<td class="dc-num" rowspan="${n}">${fmtNum(est)}</td>`;
           if (!lineIsSplit(l)) {
-            return `<article class="sf-lc" data-sline="${esc(l.id)}" aria-label="MR11 line ${i + 1}">${head}
-              <div class="flex flex-wrap items-center justify-between gap-2 text-xs"><span class="text-slate-600">One row at BD's estimate.</span>
-              ${editable ? '<button type="button" data-sp-act="split" class="sf-btn sf-btn-sm sf-primary">Break down by building type</button>' : ''}</div></article>`;
+            return `<tr data-sline="${esc(l.id)}">${lineCell(1)}${estCell(1)}<td class="dc-muted">Whole line</td><td class="dc-num dc-muted">${fmtNum(est)}</td>
+              <td class="dc-acts">${editable ? '<button type="button" data-sp-act="split" class="sf-btn sf-btn-sm">Break down</button>' : ''}</td></tr>`;
           }
-          const rows = pieces.map((pc, k) => `<div class="flex flex-wrap items-center gap-2" data-piece-row="${k}">
-              <input data-sp="type" data-piece="${k}" list="sp-type-list" maxlength="80" value="${esc(pc.type)}" placeholder="Building type, for example Floor 10-20" aria-label="Building type ${k + 1}, line ${i + 1}" class="w-64 px-2 py-1.5 border border-slate-300 rounded-lg ${pc.type ? '' : 'sf-lc-need'}" ${dis}>
-              <input data-sp="m2" data-piece="${k}" type="number" min="0" step="0.01" value="${r2(pc.m2)}" aria-label="Actual m² of ${esc(pc.type || 'building type ' + (k + 1))}, line ${i + 1}" class="w-32 px-2 py-1.5 border border-slate-300 rounded-lg text-right font-mono" ${dis}>
-              <span class="text-slate-500">m²</span>
-              ${editable && (k > 0 || pieces.length === 1) ? `<button type="button" data-sp-act="remove" data-piece="${k}" class="sf-btn sf-btn-sm" aria-label="Remove ${esc(pc.type || 'this building type')} from line ${i + 1}">${pieces.length === 1 ? 'Undo breakdown' : 'Remove'}</button>` : ''}
-            </div>`).join('');
-          return `<article class="sf-lc" data-sline="${esc(l.id)}" aria-label="MR11 line ${i + 1}">${head}
-            <div class="space-y-2 text-xs">${rows}</div>
-            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              ${editable ? '<button type="button" data-sp-act="add" class="sf-btn sf-btn-sm">Add a building type</button>' : '<span></span>'}
-              <span class="font-semibold ${Math.abs(act - est) < 0.005 ? 'text-slate-600' : 'text-amber-800'}">Actual ${fmtNum(act)} m² · ${diffText(act - est)}</span>
-            </div></article>`;
+          const off = Math.abs(act - est) >= 0.005;
+          const rows = pieces.map((pc, k) => `<tr data-sline="${esc(l.id)}" data-piece-row="${k}">${k ? '' : lineCell(pieces.length + 1) + estCell(pieces.length + 1)}
+              <td><input data-sp="type" data-piece="${k}" list="des-type-list" maxlength="80" value="${esc(pc.type)}" placeholder="For example: Floor 10-20" aria-label="Building type ${k + 1}, line ${i + 1}" class="dc-in ${pc.type ? '' : 'sf-lc-need'}" ${dis}></td>
+              <td class="dc-num"><input data-sp="m2" data-piece="${k}" type="number" min="0" step="0.01" value="${r2(pc.m2)}" aria-label="Actual m² of ${esc(pc.type || 'building type ' + (k + 1))}, line ${i + 1}" class="dc-in dc-num" ${dis}></td>
+              <td class="dc-acts">${editable && (k > 0 || pieces.length === 1) ? `<button type="button" data-sp-act="remove" data-piece="${k}" class="sf-link" aria-label="Remove ${esc(pc.type || 'this building type')} from line ${i + 1}">${pieces.length === 1 ? 'Undo' : 'Remove'}</button>` : ''}</td></tr>`).join('');
+          return `${rows}<tr data-sline="${esc(l.id)}" class="dc-sub"><td>${editable ? '<button type="button" data-sp-act="add" class="sf-link">+ Add building type</button>' : ''}</td>
+              <td class="dc-num ${off ? 'dc-warn' : 'dc-muted'}" title="${off ? esc(diffText(act - est)) : 'Same as BD\'s estimate'}">${fmtNum(act)}</td><td></td></tr>`;
         };
-        box.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
-            <div><h3 class="text-base font-bold text-slate-900">Streams and building types</h3>
-              <p class="text-xs text-slate-500">Each tower / block is one stream. Design breaks a line down by building type (Typical floor, Floor 10-20 ...) where it is made in parts: those m² are the actual NCA, and MR11, Production and Dispatch show one row per building type.</p></div>
-            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200">NCA ${fmtNum(actual)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} broken down</span>
-          </div>
+        box.innerHTML = `<header class="dc-sec-h">
+            <h3>Building types ${tip('Each tower / block is one stream. Design breaks a line down by building type (Typical floor, Floor 10-20 ...) where it is made in parts. Those m² are the actual NCA, and MR11, Production and Dispatch show a row for each. A line not broken down counts at BD\'s estimate.')}</h3>
+            <div class="dc-sec-meta"><span class="dc-chip">NCA <strong>${fmtNum(actual)} m²</strong></span><span class="dc-chip">${splitCount} of ${plural(appState.mr11Lines.length, 'line')} broken down</span>${Math.abs(actual - estimate) >= 0.005 ? `<span class="dc-chip is-warn">${esc(diffText(r2(actual - estimate)))}</span>` : ''}</div>
+          </header>
           ${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}
-          <datalist id="sp-type-list">${knownTypes().map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
-          ${order.map(s => {
-            const g = groups.get(s);
-            const m2 = g.lines.reduce((a, x) => a + lineActual(x.l), 0);
-            return `<section class="sf-sp-stream" aria-label="${esc(s)}"><h4 class="sf-sp-stream-h"><span>${esc(s)}</span> ${esc(g.tower || 'No tower / block')}<span class="sf-sp-stream-m2">${fmtNum(m2)} m²</span></h4>
-              <div class="sf-lc-list">${g.lines.map(lineHtml).join('')}</div></section>`;
-          }).join('') || '<p class="text-xs text-slate-500">BD has not added any lines yet.</p>'}
-          <p class="text-xs text-slate-600">Total actual ${fmtNum(actual)} m² · ${diffText(r2(actual - estimate))}.</p>`;
+          <datalist id="des-type-list">${knownTypes().map(t => `<option value="${esc(t)}"></option>`).join('')}</datalist>
+          ${order.length ? `<div class="overflow-x-auto"><table class="dc-table dc-bt"><thead><tr><th>Line</th><th class="dc-num">BD estimate m²</th><th>Building type</th><th class="dc-num">Actual m²</th><th></th></tr></thead>
+            ${order.map(s => {
+              const g = groups.get(s);
+              const m2 = g.lines.reduce((a, x) => a + lineActual(x.l), 0);
+              return `<tbody><tr class="dc-tgroup"><th colspan="3">${esc(s)} <span>${esc(g.tower || 'No tower / block')}</span></th><th class="dc-num">${fmtNum(m2)}</th><th></th></tr>${g.lines.map(lineRows).join('')}</tbody>`;
+            }).join('')}</table></div>` : '<p class="dc-empty">BD has not added any lines yet.</p>'}`;
         if (keep) {
           const back = box.querySelector(`[data-sline="${keep.line}"] [data-sp="${keep.sp}"][data-piece="${keep.piece}"]`);
           if (back) back.focus({ preventScroll: true });
@@ -162,9 +156,9 @@
       // The card sits at the top of the Shell Plan & Design page
       const host = $('design-workspace-content');
       if (host && !$('sp-streams')) {
-        const card = document.createElement('div');
+        const card = document.createElement('section');
         card.id = 'sp-streams';
-        card.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4';
+        card.className = 'dc-sec';
         host.prepend(card);
       }
       window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); render(); return out; })(window.refreshAll);
