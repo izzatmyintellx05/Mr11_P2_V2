@@ -66,7 +66,6 @@
       background-color: transparent; border-width: 0; border-top: 1px solid var(--joint-soft); border-radius: 0; box-shadow: none; padding-left: 0; padding-right: 0;
     }
     /* The five gate checks are columns of one slab: the GREEN or RED badge carries the state */
-    #gate6-cards-grid > div { background: transparent !important; border-width: 0 !important; border-top: 2px solid var(--joint) !important; border-radius: 0 !important; box-shadow: none !important; padding-left: 0 !important; padding-right: 0 !important; }
     /* Status pills follow the 3px corner of everything else */
     main span.rounded-full[class*="px-"], main div.rounded-full[class*="px-"] { border-radius: var(--radius); }
     /* Large figures are cast light, not shouted */
@@ -714,9 +713,6 @@
     .sf-stepcard:not(.sf-step-current) > .sf-stepnav { display: none; }
 
     /* ---- Payment confirmation, free form ---- */
-    .sf-paypaste { display: grid; gap: 12px; }
-    .sf-step-label { display: flex; align-items: center; font-size: 13.5px; font-weight: 600; color: var(--ink); margin: 4px 0 0; }
-    main .step-panel #bank-paste { min-height: 110px; font-size: 14px; }
     .sf-paydraft { border: 1px solid var(--joint); border-radius: 10px; background: var(--face); overflow: hidden; }
     .sf-paydraft-head { display: flex; align-items: center; gap: 4px; padding: 10px 14px; border-bottom: 1px solid var(--joint-soft); font-size: 13px; }
     .sf-paydraft-head .sf-link { margin-left: auto; font-size: 12.5px; color: var(--ink-3); text-decoration: underline; }
@@ -999,27 +995,10 @@
 .sf-bd-subtitle { font-size: 13px; font-weight: 700; color: var(--ink); }
 .sf-bd-sub .sf-bd-hint { margin-top: 1px; padding-left: 0 !important; font-size: 12px; }
 .sf-bd-sub select { min-height: 32px !important; }
-.sf-bd-parts { display: grid; grid-template-columns: 1fr; gap: 20px; }
-.sf-bd-parts > * { min-width: 0; }
 .sf-bd-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 12px 14px !important; }
 .sf-bd-fields > div { display: flex; flex-direction: column; justify-content: flex-end; }
-.sf-bd-terms { display: grid; grid-template-columns: 1fr !important; gap: 8px !important; }
-.sf-bd-terms > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
-.sf-bd-terms > div > * { width: auto !important; }
-.sf-bd-stream #bd-forecast-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
-.sf-bd-stream #bd-forecast-grid > div { padding: 8px 10px; }
 @container sfstream (min-width: 560px) {
   .sf-bd-fields { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .sf-bd-terms { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .sf-bd-terms > div { grid-template-columns: 64px minmax(0, 1fr); }
-  .sf-bd-stream #bd-forecast-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)) !important; }
-}
-@container sfstream (min-width: 900px) {
-  .sf-bd-parts { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 0 28px; }
-  .sf-bd-parts > :last-child { border-left: 1px solid var(--line, #e2e8f0); padding-left: 28px; }
-  .sf-bd-terms { grid-template-columns: 1fr !important; }
-  .sf-bd-terms > div { grid-template-columns: 84px minmax(0, 1fr); }
-  .sf-bd-stream #bd-forecast-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
 }
 /* The MR11 lines table fits the card: fixed columns, no sideways scroll */
 .sf-bd-stream .sf-lines-table { table-layout: fixed; }
@@ -1092,9 +1071,6 @@
 .sf-lc-slot input { text-align: right; font-family: ui-monospace, monospace; }
 .sf-lc-pct { font-size: 11px; color: var(--ink-3, #64748b); text-align: right; font-variant-numeric: tabular-nums; }
 .sf-lc-dupe select { border-color: #d97706; background: #fffbeb; }
-.sf-fc-totals { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; margin-bottom: 10px; }
-.sf-fc-chip { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; background: var(--paper-2, #f1f5f9); font-size: 11px; color: var(--ink-3, #64748b); }
-.sf-fc-chip strong { font-family: ui-monospace, monospace; font-size: 13px; color: var(--ink); }
 
     /* LME cash price, shown read-only on the BD card (keyed in by an administrator) */
     .sf-lme-view { padding: 8px 12px; border: 1px dashed var(--joint); border-radius: 8px; background: var(--panel); font-size: 12.5px; color: var(--ink); }
@@ -1372,15 +1348,6 @@
     #mapp .ma-file { width: 100%; font-size: 14px; padding: 10px; border: 1px dashed #CDD1D6; border-radius: 12px; background: #fff; }
     #mapp .ma-note { color: var(--ma-mute); font-size: 13px; margin: -4px 0 10px; }
     #mapp .ma-empty { color: var(--ma-mute); font-size: 14px; background: var(--ma-card); border: 1px dashed var(--ma-line); border-radius: 14px; padding: 14px; }
-    #mapp .ma-verdict { display: flex; align-items: center; gap: 10px; padding: 16px; border-radius: 14px; font-weight: 800; font-size: 17px; margin-bottom: 12px; }
-    #mapp .ma-verdict.is-ok { background: var(--ma-pri-soft); color: var(--ma-pri); }
-    #mapp .ma-verdict.is-bad { background: var(--ma-bad-soft); color: var(--ma-bad); }
-    #mapp .ma-verdict svg { width: 26px; height: 26px; }
-    #mapp .ma-checks { background: var(--ma-card); border: 1px solid var(--ma-line); border-radius: 14px; }
-    #mapp .ma-checks li { display: flex; gap: 10px; align-items: center; padding: 11px 14px; border-top: 1px solid var(--ma-line); font-size: 14px; }
-    #mapp .ma-checks li:first-child { border-top: 0; }
-    #mapp .ma-checks li.is-ok svg { color: var(--ma-pri); }
-    #mapp .ma-checks li.is-bad svg { color: var(--ma-bad); }
     #mapp .ma-clear { text-align: center; padding: 56px 20px; color: var(--ma-mute); }
     #mapp .ma-clear svg { width: 44px; height: 44px; color: var(--ma-pri); margin: 0 auto 10px; }
     #mapp .ma-clear h1 { font-size: 20px; font-weight: 800; color: var(--ma-ink); }

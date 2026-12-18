@@ -7,13 +7,12 @@
     const onlyHead = () => !!(appState.me && (appState.me.headOf || []).length && !(appState.roles || []).includes('ADMIN'));
     const PAGES = {
       1: { step: 1, name: 'Business Development', purpose: 'Project entry, NCA versions and pricing', icon: 'briefcase' },
-      2: { step: 2, name: 'Finance', purpose: 'Payment lines and bank-line matching', icon: 'landmark' },
+      2: { step: 2, name: 'Finance', purpose: 'Payment lines, payments and invoices', icon: 'landmark' },
       3: { step: 3, name: 'Shellplan & Design', purpose: 'Shell plan, design release and accessories', icon: 'drafting-compass' },
       5: { step: 4, name: 'Planning', purpose: 'Panel register, series entry and processed m²', icon: 'calendar-range' },
       4: { step: 5, name: 'Production', purpose: 'Daily produced m², not-produced reasons and yard readiness', icon: 'factory' },
-      6: { name: 'Dispatch Readiness', purpose: 'Five-point dispatch gate and the 4-way m² check', icon: 'shield-check' },
-      7: { step: 6, name: 'Dispatch', purpose: 'Local and overseas dispatch, readiness gate and ETD log', icon: 'truck' },
-      8: { step: 7, name: 'Site Receiving', purpose: 'Deliveries and site progress', icon: 'hard-hat' },
+      7: { step: 6, name: 'Dispatch', purpose: 'Local and overseas dispatch, packaging and containers', icon: 'truck' },
+      8: { step: 7, name: 'Site Receiving', purpose: 'Site Status: when each item is needed on site', icon: 'hard-hat' },
       9: { step: 8, name: 'Master Schedule', purpose: 'The MR11 master operations ledger: every contract, live from steps 1 to 7', icon: 'sheet' },
       18: { name: 'My Work', purpose: 'Everything waiting on you, in one list', icon: 'inbox' },
       10: { name: 'Alerts & Reminders', purpose: 'Rule-based alerts and dated reminders', icon: 'bell-ring' },
@@ -85,17 +84,13 @@
           check('Project details complete', () => [appState.projectName, appState.buildingName, appState.countryName, appState.picName, appState.projectNo].every(v => String(v || '').trim()),
             () => `Missing: ${[['project name', appState.projectName], ['building', appState.buildingName], ['country', appState.countryName], ['PIC', appState.picName], ['project no.', appState.projectNo]].filter(([, v]) => !String(v || '').trim()).map(([n]) => n).join(', ')}`),
           check('The project has an NCA', () => latestNca(), 'No NCA version saved yet'),
-          check('Selling price calculated', () => appState.finalUnitRate > 0 && Number.isFinite(appState.totalContractValue), 'Selling price not worked out yet'),
-          check('Monthly forecast matches the NCA', () => Math.abs(forecastInputs().reduce((a, b) => a + b, 0) - appState.ncaArea) < 0.01,
-            () => gap(forecastInputs().reduce((a, b) => a + b, 0), appState.ncaArea, 'Monthly forecast is'))
+          check('Selling price calculated', () => appState.finalUnitRate > 0 && Number.isFinite(appState.totalContractValue), 'Selling price not worked out yet')
         ];
         case 2: return [
           check('Payment terms add up to 100%', () => Math.abs(termsList().reduce((a, t) => a + t.pct, 0) - 100) < 0.01,
             () => `Payment terms add up to ${fmtNum(termsList().reduce((a, t) => a + t.pct, 0), 0)}%, not 100%`),
           check('Advance payment received', () => appState.advanceCleared, 'Advance payment not received yet'),
-          check('Advance date recorded', () => appState.advanceCleared && isDate(appState.advanceDate), 'Advance date not recorded'),
-          check('Every bank line matched', () => !appState.bankLines.some(l => l.status === 'OPEN'),
-            () => `${count(appState.bankLines.filter(l => l.status === 'OPEN').length, 'bank line', 'bank lines')} not matched`)
+          check('Advance date recorded', () => appState.advanceCleared && isDate(appState.advanceDate), 'Advance date not recorded')
         ];
         case 3: return [
           check('Shell plan approved', () => val('sp-act-date'), 'Shell plan not approved yet'),
@@ -110,19 +105,8 @@
           check('Panels produced', () => panelM2AtOrPast('PRODUCED') > 0, 'No panels produced yet'),
           check('Yard evidence attached', () => appState.yardEvidence.length > 0, 'No yard evidence attached')
         ];
-        case 6: {
-          const g = gateFor('LIVE');
-          return g.checks.map(c => ({ label: c.na ? `${c.name} (not needed)` : c.name, met: !!c.pass, miss: `Not yet: ${c.name}` }));
-        }
         case 7: return [
-          check('Freight reference saved', () => appState.freightRef, 'No freight reference saved'),
           check('Something has been shipped', () => mr11RowsKeepLive()[0].shippedM2 > 0, 'Nothing shipped yet')
-        ];
-        case 8: return [
-          check('A delivery is recorded', () => appState.siteRegister.length > 0, 'No delivery recorded yet'),
-          check('Every delivery has evidence', () => appState.siteRegister.length > 0 && appState.siteRegister.every(x => x.evidence),
-            () => (appState.siteRegister.length ? `${count(appState.siteRegister.filter(x => !x.evidence).length, 'delivery has', 'deliveries have')} no evidence` : 'No delivery recorded yet')),
-          check('Site progress within shipped m²', () => appState.siteProgressM2 <= mr11RowsKeepLive()[0].shippedM2, 'Site progress is more than the shipped m²')
         ];
         case 9: return [
           check('Every row passes validation', () => allMr11Rows().every(r => validationIssues(r).length === 0),
@@ -190,11 +174,6 @@
           actions: [['Approve', `decideApproval(${a.id}, true)`, true], ['Reject', `decideApproval(${a.id}, false)`]]
         }));
       }
-      if (admin || roles.includes('FINANCE')) appState.bankLines.filter(l => l.status === 'OPEN').forEach(l => decisions.push({
-        title: `Bank line ${l.ref || l.id}: ${formatUSD(l.amount)}`,
-        meta: `${l.source || 'Bank'} · ${fmtDate(l.date) || 'no date'} · match it to a payment line`,
-        actions: [['Open Finance', 'switchTab(2)', true]]
-      }));
       const mine = alerts.filter(a => a.decision !== 'RESOLVED' && a.forMe).sort((a, b) => ({ HIGH: 0, MEDIUM: 1, LOW: 2 }[a.severity] - { HIGH: 0, MEDIUM: 1, LOW: 2 }[b.severity]));
       const due = allReminders().filter(r => (r.state === 'OVERDUE' || r.state === 'SOON') && reminderIsMine(r));
       const waiting = admin ? [] : appState.approvals.filter(a => a.status === 'PENDING' && roles.some(r => ROLES[r] === a.by));
@@ -253,7 +232,6 @@
       if (high) flags.push(['high', plural(high, 'high alert')]);
       if (r.paymentOverdue) flags.push(['high', 'Advance overdue']);
       if (!isDate(r.designDate)) flags.push(['warn', 'Design not released']);
-      if (!gateFor(r.key).ok && r.producedM2 > r.shippedM2) flags.push(['warn', 'Stock waiting at the gate']);
       return flags;
     }
     function timelineRows(alerts) {
@@ -440,14 +418,11 @@
     function weeklyPrint() {
       const sheets = reportSheets();
       const rows = allMr11Rows();
-      const green = rows.filter(r => gateFor(r.key).green).length;
-      const kpis = [['Pipeline m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Green / blocked rows', `${green} / ${rows.length - green}`], ['Open alerts', String(sheets.Alerts.length - 1)]];
+      const kpis = [['Pipeline m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Open alerts', String(sheets.Alerts.length - 1)]];
       const section = (name, title, numeric) => { const [head, ...body] = sheets[name]; return `<h2>${esc(title)}</h2>${body.length ? printTable(head, body, numeric) : '<p>Nothing to report.</p>'}`; };
       return printShell('MR11 weekly report', `${plural(rows.length, 'project')} · week ending ${fmtDate(DEMO_TODAY)}`,
         `<dl class="sf-print-kpis">${kpis.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
         ${section('Pipeline', 'Pipeline by status', [1, 2])}
-        ${section('Dispatch Gate', 'Dispatch gate', [])}
-        ${section('Reconciliation', '4-way reconciliation', [1, 2, 3, 4])}
         ${section('Lorry Forecast', 'Lorry forecast', [1, 2])}
         ${section('Alerts', 'Open alerts', [])}`);
     }

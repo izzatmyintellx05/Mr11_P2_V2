@@ -155,31 +155,5 @@
           done();
         }
       });
-      // ---- Site page: the same figures, read only ----
-      function renderSiteShell() {
-        const box = $('site-shell');
-        if (!box) return;
-        const m2 = {}, blocks = {};
-        (window.livePieceLines ? livePieceLines() : []).forEach(l => {
-          const s = String(l.stream || '').trim();
-          m2[s] = (m2[s] || 0) + (Number(l.m2) || 0);
-          String(l.blocks || '').split(',').map(b => b.trim()).filter(Boolean).forEach(b => (blocks[s] = blocks[s] || new Set()).add(b));
-        });
-        const streams = streamNames();
-        const row = (stream, p, i = 0) => {
-          const ok = p && [...p.revs].reverse().find(r => r.status === 'Approved'), now = p && last(p);
-          return [`<strong>${esc(stream || (streams.length ? 'Not split yet' : 'All streams'))}</strong>`, esc([...(blocks[stream] || [])].join(', ')) || '—', p ? esc(p.type) : '—', ok ? `${esc(ok.rev)} <span class="text-slate-500">${esc(ok.date)}</span>` : '—',
-            now ? `${statusPill(now.status)}${now !== ok ? ` <span class="text-slate-500">revision ${esc(now.rev)}${now.date ? `, ${esc(now.date)}` : ''}</span>` : ''}` : '—', i ? '' : m2[stream] > 0 ? fmtNum(m2[stream]) : '-'];
-        };
-        const rows = (streams.length ? [...streams, ...(m2[''] > 0 ? [''] : [])] : ['']).flatMap(s => { const own = window.shellPlansFor(s); return own.length ? own.map((p, i) => row(s, p, i)) : [row(s, null)]; });
-        const ho = ($('sp-ho-date') || {}).value;
-        const levels = (appState.levels || []).length;
-        box.innerHTML = `<p>Project status: ${statusPill($('sp-rev-select').value)}${$('sp-act-date').value ? ` approved ${esc($('sp-act-date').value)}` : ''}${ho ? ` · model shared to head office ${esc(ho)}` : ''}${levels ? ` · ${plural(levels, 'building level')}` : ''}</p>
-          <div class="overflow-x-auto">${table(['Stream', 'Tower / block', 'Building type', 'Approved revision', 'Latest status', 'm²'], rows)}</div>`;
-        // The receiving form offers the streams and towers Shell Plan and BD really have
-        const fill = (id, list) => { const el = $(id); if (!el || !list.length || document.activeElement === el) return; const was = el.value; el.innerHTML = list.map(v => `<option>${esc(v)}</option>`).join(''); if (list.includes(was)) el.value = was; };
-        fill('site-stream-select', streams);
-        fill('site-block-select', [...new Set(Object.values(blocks).flatMap(b => [...b]))]);
-      }
-      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (appState.activeTab === 3) render(); if (appState.activeTab === 8) renderSiteShell(); return out; })(window.refreshAll);
+      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (appState.activeTab === 3) render(); return out; })(window.refreshAll);
     })();

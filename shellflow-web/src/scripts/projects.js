@@ -17,11 +17,11 @@
         if (!live) return {};
         const id = active();
         const lines = mr11Lines([live]).map(r => ({ ...plain(r), key: id, lineKey: `${id}~${r._line.id}`, isLive: false, _otherProject: true, _ownProcessed: processedOf(r) }));
-        const project = { ...plain(live), key: id, isLive: false, _otherProject: true, freightRef: appState.freightRef || '', deleted: false };
+        const project = { ...plain(live), key: id, isLive: false, _otherProject: true, deleted: false };
         return { name: live.customerProject.trim(), project, lines };
       };
 
-      // Other projects join MR11 (and the CEO hub, alerts and bank matching) like reference rows
+      // Other projects join MR11 (and the CEO hub and alerts) like reference rows
       window.mr11InjectOthers = function () {
         for (let i = referenceMR11Projects.length - 1; i >= 0; i--) if (referenceMR11Projects[i]._otherProject) referenceMR11Projects.splice(i, 1);
         Object.entries(window.MR11_OTHERS || {}).forEach(([id, s]) => {

@@ -14,13 +14,6 @@
     // Product type shows as the row's font colour, formwork type as its fill colour
     const PRODUCT_FONT = { 'MFE New': '#000000', 'Re-Design Only (Non-physical Despatch)': '#0000FF', 'Modification': '#FF0000', 'Direct': '#7030A0', 'MFE Used (Refurbished)': '#00B050' };
     const FORMWORK_FILL = { 'PREMIUM FORMWORK': '#E4B8F0', 'MIVAN/MONOLITIC FORMWORK': '', 'QUICK DECK / LIGHTDECK': '#FFA500', 'ROBUST FORMWORK / ROBUSTFORM': '#F8CBAD', 'ADAPTER FORMWORK / ADAPTERFORM': '#9DC3E6', 'ECO FORMWORK / ECOFORM': '#92D050', 'VERTICAL FORMWORK / VERTIPRO': '#FFFF00' };
-    const GATE_DEFS = [
-      { id: 'design', name: '1. Formwork Design', need: 'COMPLETED', impact: 'Drawing revisions pending; site will receive wrong panels' },
-      { id: 'payment', name: '2. Advance Payment', need: 'RECEIVED (per contract terms)', impact: 'Commercial hold active (PAYMENT_HOLD)' },
-      { id: 'holing', name: '3. Holing Operations', need: '100% DONE', impact: 'Panels lack tie-rod holes; on-site assembly will fail' },
-      { id: 'accessories', name: '4. Hardware/Accessories', need: '100% PACKED', impact: 'Pins, wedges, props missing; formwork cannot be erected' },
-      { id: 'freight', name: '5. Freight', need: 'CONFIRMED', impact: 'Freight carrier / vessel not confirmed; cargo cannot move' }
-    ];
     const PANEL_STAGES = ['DESIGNED', 'PROCESSED', 'PRODUCED', 'DISPATCHED', 'DELIVERED'];
     const MR11_EDITABLE = ['country', 'pic', 'status', 'po', 'incoterms'];
     // Project status (BD, Project details). Older values map onto the new list.
@@ -83,25 +76,21 @@
       advanceReceived: null,
       advanceDate: '2026-10-20',
       otherPaid: {},
+      // The payment terms the project had before terms were kept per MR11 line (18 Dec 2026). No longer
+      // shown; a line with no terms of its own still uses them. Saved with BD's form as pt-pct-N / pt-type-N
+      projectTermsRaw: { 'pt-pct-0': '20', 'pt-type-0': 'Advance', 'pt-pct-1': '80', 'pt-type-1': 'CAD', 'pt-pct-2': '', 'pt-type-2': 'LC' },
       // Payments Finance keys in and the invoices issued, by payment line (finance-pay.js)
       payReceipts: [],
       payInvoices: {},
       rules: {
-        productionCapacity: 110000, designCapacity: 110000, complexWeight: 1.5, reconTolerancePct: 2, paymentMatchTolerancePct: 1,
+        productionCapacity: 110000, designCapacity: 110000, complexWeight: 1.5, paymentMatchTolerancePct: 1,
         accessoriesSlaHours: 48, shellPlanClockDays: 14, designToProductionDays: 7, productionToSailingDays: 14, reminderLeadDays: 7,
-        lorryCapacityM2: 450, autoConfirmPayments: false, weeklyReport: true, sampleProjects: false,
+        lorryCapacityM2: 450, weeklyReport: true, sampleProjects: false,
         reportRecipients: 'MR11 owner, department heads',
         importOpen: false,
-        evidenceRequiredFor: ['PRODUCED', 'DISPATCHED', 'DELIVERED'],
-        gateChecks: { design: true, payment: true, holing: true, accessories: true, freight: true }
+        evidenceRequiredFor: ['PRODUCED', 'DISPATCHED', 'DELIVERED']
       },
       ncaVersions: [{ version: 1, ref: 'NCA-2026-001', date: '2026-10-15', qty: 850, reason: 'Original BD figure', status: 'APPROVED', decidedAt: '2026-10-15' }],
-      bankLines: [
-        { id: 1, date: '2026-10-20', ref: 'HSBC-WIRE-SKYLINE-ADV', amount: 29959.10, desc: 'SKYLINE TOWER PHASE 2 ADVANCE', source: 'Paste', status: 'CONFIRMED', score: 100, matchedTo: 'Skyline Tower Phase 2: Advance' },
-        { id: 2, date: '2026-11-16', ref: 'OCBC-TT-8812', amount: 23300, desc: 'MARINA VIEW RESIDENCES', source: 'Paste', status: 'OPEN' },
-        { id: 3, date: '2026-11-17', ref: 'MAYBANK-TT-5521', amount: 119000, desc: 'INWARD REMITTANCE', source: 'Paste', status: 'OPEN' },
-        { id: 4, date: '2026-11-17', ref: 'CIMB-IBG-3301', amount: 4200, desc: 'SUNDRY RECEIPT', source: 'Paste', status: 'OPEN' }
-      ],
       nextId: 100,
       // Each stream and building type's own shell plan (shell-plans.js)
       shellPlans: [],
@@ -115,17 +104,11 @@
       panels: buildPanels(),
       panelLog: [{ codes: 'W-001 to W-042', m2: 842, stage: 'PRODUCED', date: '2026-11-13', source: 'Web' }],
       planningSeries: [{ series: 'S1 to S3', building: 'Tower A', area: 850, processed: 850, date: '2026-11-10', pack: 'Pack', stock: 'New Stock', status: 'Released', reason: '' }],
-      confirmOver: false,
       yardEvidence: [{ name: 'IMG_YARD_BAY4_PALLET_01.jpg', type: 'Photo' }],
-      freightRef: 'MAERSK-88120',
-      etdLog: [{ date: '2026-11-16', reason: 'Initial lorry allocation', who: 'Logistics PIC', baseline: true }],
-      releases: [],
       lorries: [{ id: 'LORRY-01', date: '2026-11-16', kind: 'Local', ref: 'WXY 4412', dest: 'Skyline site', cap: 450, row: 'LIVE', m2: 450, status: 'Departed' }],
       // The Containers page, across every project (dispatch-logs.js)
       containers: [],
       lorrySeq: 1,
-      siteRegister: [{ lorry: 'LORRY-01', m2: 450, where: 'Stream 1 / Block A', note: 'All pallets intact, zero transit damage', evidence: 'IMG_SITE_LORRY01.jpg', date: '2026-11-16', source: 'Mobile' }],
-      siteProgressM2: 450,
       updates: [
         { kind: 'PRODUCED', row: 'Skyline Tower Phase 2', detail: '842 m² (W-001 to W-042)', sourceType: 'Photo', ref: 'IMG_BAY2_BATCH1.jpg', source: 'Mobile', who: 'Production', when: '2026-11-13 17:20' },
         { kind: 'NOTE', row: 'Ayala Park Terraces Phase 3', detail: 'Design revision expected next week', sourceType: '', ref: '', source: 'Web', who: 'Design', when: '2026-11-17 10:05' }
@@ -288,10 +271,10 @@
       readinessState: 'Got Payment & Design, Can Produce'
     });
     const REF_EXTRAS = {
-      'MY-26-0104': { designFinal: 1240, advancePct: 20, freightRef: 'PIL-55120', shellApproved: true, processedM2: 1240, shortName: 'GC4', stream: '1', location: 'Selangor', lmeType: 'Variable', shellStatus: 'Approved', designStatus: 'Completed', paymentDate: '2026-09-22', processedDate: '2026-10-20', producedDate: '2026-11-14', dispatchDate: '2026-11-12', etd: '', atd: '', seriesLedger: [{ series: 'S1', processed: 700, area: 700, date: '2026-10-05', closing: '2026-10-05 17:00' }, { series: 'S2', processed: 540, area: 540, date: '2026-10-20', closing: '' }], approvals: [{ status: 'Approved', revision: 1, approved: '2026-10-15', submitted: '2026-10-08', seen: '2026-10-15' }], monthStages: { '2026-11': { design: 0, processed: 0, produced: 400, dispatched: 300 } } },
-      'PH-26-0219': { designFinal: null, advancePct: 30, freightRef: '', shellApproved: true, processedM2: 600, shortName: 'AP3', stream: '2', location: 'Metro Manila', lmeType: 'Fixed', shellStatus: 'Reapprove', designStatus: 'Ongoing', paymentDate: '2026-10-06', processedDate: '2026-11-11', producedDate: '2026-11-16', dispatchDate: '', etd: '2026-12-08', atd: '', seriesLedger: [{ series: 'S1', processed: 600, area: 950, date: '2026-11-11', closing: '' }], approvals: [{ status: 'Approved', revision: 0, approved: '2026-10-20', submitted: '2026-10-12', seen: '2026-10-20' }, { status: 'Reapprove', revision: 1, approved: '', submitted: '2026-11-03', seen: '2026-11-05' }], monthStages: { '2026-11': { design: 0, processed: 300, produced: 300, dispatched: 0 } } },
-      'IN-26-0412': { designFinal: 300, advancePct: 100, freightRef: '', shellApproved: true, processedM2: 300, shortName: 'HG4', stream: '1', location: 'Telangana', lmeType: 'Fixed', shellStatus: 'Approved', designStatus: 'Completed', paymentDate: '2026-10-02', processedDate: '2026-11-12', producedDate: '', dispatchDate: '', etd: '', atd: '', seriesLedger: [{ series: 'S1', processed: 300, area: 300, date: '2026-11-12', closing: '2026-11-12 16:30' }], approvals: [{ status: 'Approved', revision: 0, approved: '2026-10-30', submitted: '2026-10-22', seen: '2026-10-30' }], monthStages: { '2026-11': { design: 300, processed: 300, produced: 0, dispatched: 0 } } },
-      'SG-26-0305': { designFinal: 620, advancePct: 20, freightRef: '', shellApproved: true, paymentOverdue: true, processedM2: 200, shortName: 'MV1', stream: '1', location: 'Singapore', lmeType: 'Variable', shellStatus: 'Approved', designStatus: 'Completed', paymentDate: '', processedDate: '2026-11-13', producedDate: '', dispatchDate: '', etd: '', atd: '', seriesLedger: [{ series: 'S1', processed: 200, area: 620, date: '2026-11-13', closing: '' }], approvals: [{ status: 'Approved', revision: 0, approved: '2026-10-20', submitted: '2026-10-14', seen: '2026-10-20' }], monthStages: { '2026-11': { design: 620, processed: 200, produced: 0, dispatched: 0 } } }
+      'MY-26-0104': { designFinal: 1240, advancePct: 20, shellApproved: true, processedM2: 1240, shortName: 'GC4', stream: '1', location: 'Selangor', lmeType: 'Variable', shellStatus: 'Approved', designStatus: 'Completed', paymentDate: '2026-09-22', processedDate: '2026-10-20', producedDate: '2026-11-14', dispatchDate: '2026-11-12', etd: '', atd: '', seriesLedger: [{ series: 'S1', processed: 700, area: 700, date: '2026-10-05', closing: '2026-10-05 17:00' }, { series: 'S2', processed: 540, area: 540, date: '2026-10-20', closing: '' }], approvals: [{ status: 'Approved', revision: 1, approved: '2026-10-15', submitted: '2026-10-08', seen: '2026-10-15' }], monthStages: { '2026-11': { design: 0, processed: 0, produced: 400, dispatched: 300 } } },
+      'PH-26-0219': { designFinal: null, advancePct: 30, shellApproved: true, processedM2: 600, shortName: 'AP3', stream: '2', location: 'Metro Manila', lmeType: 'Fixed', shellStatus: 'Reapprove', designStatus: 'Ongoing', paymentDate: '2026-10-06', processedDate: '2026-11-11', producedDate: '2026-11-16', dispatchDate: '', etd: '2026-12-08', atd: '', seriesLedger: [{ series: 'S1', processed: 600, area: 950, date: '2026-11-11', closing: '' }], approvals: [{ status: 'Approved', revision: 0, approved: '2026-10-20', submitted: '2026-10-12', seen: '2026-10-20' }, { status: 'Reapprove', revision: 1, approved: '', submitted: '2026-11-03', seen: '2026-11-05' }], monthStages: { '2026-11': { design: 0, processed: 300, produced: 300, dispatched: 0 } } },
+      'IN-26-0412': { designFinal: 300, advancePct: 100, shellApproved: true, processedM2: 300, shortName: 'HG4', stream: '1', location: 'Telangana', lmeType: 'Fixed', shellStatus: 'Approved', designStatus: 'Completed', paymentDate: '2026-10-02', processedDate: '2026-11-12', producedDate: '', dispatchDate: '', etd: '', atd: '', seriesLedger: [{ series: 'S1', processed: 300, area: 300, date: '2026-11-12', closing: '2026-11-12 16:30' }], approvals: [{ status: 'Approved', revision: 0, approved: '2026-10-30', submitted: '2026-10-22', seen: '2026-10-30' }], monthStages: { '2026-11': { design: 300, processed: 300, produced: 0, dispatched: 0 } } },
+      'SG-26-0305': { designFinal: 620, advancePct: 20, shellApproved: true, paymentOverdue: true, processedM2: 200, shortName: 'MV1', stream: '1', location: 'Singapore', lmeType: 'Variable', shellStatus: 'Approved', designStatus: 'Completed', paymentDate: '', processedDate: '2026-11-13', producedDate: '', dispatchDate: '', etd: '', atd: '', seriesLedger: [{ series: 'S1', processed: 200, area: 620, date: '2026-11-13', closing: '' }], approvals: [{ status: 'Approved', revision: 0, approved: '2026-10-20', submitted: '2026-10-14', seen: '2026-10-20' }], monthStages: { '2026-11': { design: 620, processed: 200, produced: 0, dispatched: 0 } } }
     };
     referenceMR11Projects.forEach(r => Object.assign(r, { key: r.projectNo }, REF_EXTRAS[r.projectNo]));
 
@@ -411,7 +394,7 @@
     // =========================================================================
     function termsList() {
       const terms = [0, 1, 2]
-        .map(i => ({ idx: i, pct: parseFloat($(`pt-pct-${i}`).value) || 0, type: $(`pt-type-${i}`).value }))
+        .map(i => ({ idx: i, pct: parseFloat(appState.projectTermsRaw[`pt-pct-${i}`]) || 0, type: appState.projectTermsRaw[`pt-type-${i}`] || 'Advance' }))
         .filter(t => t.pct > 0);
       let allocated = 0;
       terms.forEach((t, n) => {
@@ -426,115 +409,9 @@
       const terms = termsList();
       return terms.find(t => t.type === 'Advance') || terms[0] || { idx: 0, pct: 0, type: 'Advance', amount: 0 };
     }
-    function openFinanceLines() {
-      const lines = [];
-      const adv = advanceTerm();
-      termsList().forEach(t => {
-        const paid = window.payState(t).paid;
-        // Part of a line may have come in already: only the rest is open
-        if (!paid) lines.push({ row: 'LIVE', term: t, isAdvance: t.idx === adv.idx, label: `${appState.projectName}: ${t.type}`, amount: window.payState(t).left, project: appState.projectName, projectNo: appState.projectNo, type: t.type });
-      });
-      referenceMR11Projects.filter(r => !/CLEARED/.test(r.advStatus)).forEach(r => {
-        lines.push({ row: r.key, isAdvance: true, label: `${r.customerProject}: Advance`, amount: Math.round(r.ncaQty * r.finalPrice * r.advancePct) / 100, project: r.customerProject, projectNo: r.projectNo, type: 'Advance' });
-      });
-      return lines;
-    }
-    // +60 amount within tolerance, +30 project named in the bank text, +10 payment type named
-    function scoreBankLine(line) {
-      const text = `${line.ref} ${line.desc}`.toUpperCase();
-      const tol = appState.rules.paymentMatchTolerancePct / 100;
-      let best = { score: 0, target: null, parts: [] };
-      openFinanceLines().forEach(open => {
-        const parts = [];
-        let score = 0;
-        if (open.amount > 0 && Math.abs(line.amount - open.amount) <= open.amount * tol) { score += 60; parts.push('amount +60'); }
-        const nameKey = open.project.trim().split(/\s+/).slice(0, 2).join(' ').toUpperCase();
-        if (text.includes(nameKey) || text.includes(String(open.projectNo).toUpperCase())) { score += 30; parts.push('project +30'); }
-        const typeWords = open.type === 'Advance' ? ['ADVANCE', 'ADV'] : [open.type.toUpperCase()];
-        if (typeWords.some(w => new RegExp(`\\b${w}\\b`).test(text))) { score += 10; parts.push('type +10'); }
-        if (score > best.score) best = { score, target: open, parts };
-      });
-      return best;
-    }
-    function bankLineCanStand(line) { return line.status === 'OPEN' ? scoreBankLine(line) : { score: line.score, parts: [] }; }
-    function confirmBankLine(id, automatic) {
-      if (!automatic && !guard(['FINANCE'], 'confirm payments')) return;
-      const line = appState.bankLines.find(l => l.id === id);
-      const match = scoreBankLine(line);
-      if (!match.target) { notify('No open Finance line matches this bank line.', 'error'); return; }
-      line.status = 'CONFIRMED';
-      line.score = match.score;
-      line.matchedTo = match.target.label;
-      if (match.target.row === 'LIVE') {
-        window.addPayReceipt(match.target.term.idx, { amount: line.amount, date: line.date, note: line.ref });
-      } else {
-        const r = referenceMR11Projects.find(x => x.key === match.target.row);
-        r.advStatus = `CLEARED (${r.advancePct}%)`;
-        r.paymentOverdue = false;
-        r.readinessState = /pending/i.test(r.designDate) ? 'Got Payment, Waiting Design' : 'Got Payment & Design, Can Produce';
-      }
-      addUpdate('PAYMENT', match.target.label, `${formatUSD(line.amount)} confirmed`, 'Document Link', line.ref, line.source);
-      logActivity(`${automatic ? 'Auto-confirmed' : 'Confirmed'} ${formatUSD(line.amount)} from ${line.ref} against ${match.target.label} (score ${match.score})`);
-      notify(`Payment confirmed: ${match.target.label}. Finance line and MR11 updated.`, 'success');
-      refreshAll();
-    }
-    function rejectBankLine(id) {
-      if (!guard(['FINANCE'], 'mark bank lines')) return;
-      const line = appState.bankLines.find(l => l.id === id);
-      line.status = 'NOT_OURS';
-      logActivity(`Marked bank line ${line.ref} as not ours`);
-      refreshAll();
-    }
-    function addBankLine(line) {
-      const added = { id: ++appState.nextId, status: 'OPEN', ...line };
-      appState.bankLines.unshift(added);
-      const match = scoreBankLine(added);
-      if (appState.rules.autoConfirmPayments && added.source === 'Mailbox' && match.score >= 90) confirmBankLine(added.id, true);
-      return added;
-    }
-    function importBankLines() {
-      if (!guard(['FINANCE'], 'import bank lines')) return;
-      const raw = $('bank-paste').value.split('\n').map(l => l.trim()).filter(Boolean);
-      if (!raw.length) { notify('Paste at least one line: date, reference, amount, description.', 'error'); return; }
-      let added = 0, refused = 0;
-      raw.forEach(text => {
-        const parts = text.split(text.includes('\t') ? '\t' : ',').map(p => p.trim());
-        const amount = parseFloat((parts[2] || '').replace(/[^0-9.-]/g, ''));
-        const date = parts[0];
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > DEMO_TODAY || isNaN(amount)) { refused++; return; }
-        addBankLine({ date, ref: parts[1] || 'NO-REF', amount, desc: parts.slice(3).join(' '), source: 'Paste' });
-        added++;
-      });
-      $('bank-paste').value = '';
-      notify(`${added} line(s) matched${refused ? `, ${refused} refused (date must be YYYY-MM-DD and not in the future; amount must be a number)` : ''}.`, refused ? 'error' : 'success');
-      refreshAll();
-    }
     function renderFinance() {
       window.renderFinanceLines();
-      $('fin-auto-pill').textContent = `Auto-confirm: ${appState.rules.autoConfirmPayments ? 'ON' : 'OFF'} | Tolerance ${appState.rules.paymentMatchTolerancePct}%`;
-      $('bank-lines-list').innerHTML = appState.bankLines.map(line => {
-        const m = bankLineCanStand(line);
-        const s = line.status === 'CONFIRMED' ? line.score : m.score;
-        const tone = line.status === 'CONFIRMED' ? 'emerald' : line.status === 'NOT_OURS' ? 'slate' : s >= 60 ? 'amber' : 'slate';
-        const label = line.status === 'CONFIRMED' ? 'CONFIRMED' : line.status === 'NOT_OURS' ? 'NOT OURS' : s >= 90 ? 'SUGGESTED (≥90 CAN AUTO-CONFIRM)' : s >= 60 ? 'SUGGESTED (≥60)' : 'NO MATCH (<60)';
-        const target = line.status === 'CONFIRMED' ? line.matchedTo : m.target?.label;
-        const actions = line.status === 'OPEN'
-          ? `<div class="flex gap-1.5 shrink-0">${s >= 60 ? `<button onclick="confirmBankLine(${line.id})" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">Confirm</button>` : ''}<button onclick="rejectBankLine(${line.id})" class="px-2.5 py-1 rounded border border-slate-300 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">Not Ours</button></div>`
-          : '';
-        return `<div class="p-3.5 rounded-xl border border-${tone}-200 bg-${tone}-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-3">
-            <div class="w-9 h-9 rounded-full bg-${tone === 'slate' ? 'slate-400' : tone + '-600'} text-white font-mono font-bold flex items-center justify-center shrink-0">${s}</div>
-            <div>
-              <div class="font-bold text-slate-900">${esc(line.ref)} <span class="font-normal text-slate-500">${esc(line.source)} • ${esc(line.date)}</span></div>
-              <div class="text-[11px] text-slate-600">${esc(line.desc)} | Value: <strong class="font-mono">${formatUSD(line.amount)}</strong>${target ? ` | Match: ${esc(target)}` : ''}${m.parts && m.parts.length ? ` (${m.parts.join(', ')})` : ''}</div>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0 flex-wrap">${pill(label, tone)}${actions}</div>
-        </div>`;
-      }).join('');
     }
-
-    // The advance not being confirmed is a warning for Design, not a lock (Aiteswar, 10 Dec 2026)
     function applyDesignWarning() {
       $('design-payment-warning').classList.toggle('hidden', !!appState.advanceCleared);
       const adv = advanceTerm();
@@ -545,30 +422,6 @@
       const finTopPill = $('fin-top-pill');
       finTopPill.textContent = appState.advanceCleared ? 'Advance Cleared' : 'Awaiting Advance';
       finTopPill.className = `px-3 py-1 rounded-full text-xs font-bold shrink-0 ${appState.advanceCleared ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`;
-    }
-
-    function renderForecastInputs() {
-      const count = parseInt(document.getElementById('bd-forecast-months').value, 10) || 3;
-      const grid = document.getElementById('bd-forecast-grid');
-      const totalArea = appState.ncaArea || 0;
-      const monthNames = ['Nov 2026', 'Dec 2026', 'Jan 2027', 'Feb 2027', 'Mar 2027', 'Apr 2027'];
-      const baseShare = Math.floor((totalArea / count) * 100) / 100;
-      let running = 0;
-      let html = '';
-
-      for (let i = 0; i < count; i++) {
-        const val = (i === count - 1) ? (totalArea - running).toFixed(2) : baseShare.toFixed(2);
-        running += parseFloat(val);
-        html += `
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <label class="sf-bd-label">${monthNames[i]} (m²)</label>
-            <input type="number" step="1" value="${val}" oninput="validateForecastSum()" class="fc-month-input w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs font-bold text-slate-900">
-          </div>
-        `;
-      }
-      grid.innerHTML = html;
-      document.getElementById('fc-month-count').textContent = count;
-      validateForecastSum();
     }
 
     // =========================================================================
@@ -586,7 +439,6 @@
     // After the NCA changes, everything that follows it is worked out again
     function ncaChanged() {
       recalculateCommercial();
-      renderForecastInputs();
       refreshAll();
     }
     // Log the lines' total as the NCA when it has moved. reason says what changed it
@@ -700,12 +552,9 @@
       document.getElementById('des-proj-title').textContent = appState.projectName;
       document.getElementById('des-bldg-title').textContent = appState.buildingName;
       document.getElementById('pwa-prod-proj-tag').textContent = appState.projectName;
-      document.getElementById('log-proj-label').textContent = appState.projectName;
-      document.getElementById('log-bldg-label').textContent = appState.buildingName;
-      document.getElementById('site-proj-tag').textContent = appState.projectName;
 
       // Populate all downstream Stream & Block dropdown selectors
-      const streamSelectIds = ['des-stream-select', 'prod-stream-select', 'log-stream-select', 'site-stream-select'];
+      const streamSelectIds = ['des-stream-select', 'prod-stream-select'];
       streamSelectIds.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -714,7 +563,7 @@
         if (appState.streams.includes(currentVal)) el.value = currentVal;
       });
 
-      const blockSelectIds = ['des-block-select', 'prod-block-select', 'log-block-select', 'site-block-select'];
+      const blockSelectIds = ['des-block-select', 'prod-block-select'];
       blockSelectIds.forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
@@ -797,10 +646,7 @@
       renderRulesLme();
 
       const terms = termsList();
-      const termsTotal = terms.reduce((a, t) => a + t.pct, 0);
       $('summary-terms-preview').innerHTML = terms.map(t => `<div class="flex justify-between"><span>M${t.idx + 1} ${esc(t.type)} (${fmtNum(t.pct, 0)}%):</span><strong class="text-white font-mono">${formatUSD(t.amount)}</strong></div>`).join('');
-      $('bd-terms-total').textContent = `Total ${fmtNum(termsTotal, 0)}%`;
-      $('bd-terms-total').className = `text-xs font-mono font-bold ${Math.abs(termsTotal - 100) < 0.001 ? 'text-emerald-700' : 'text-rose-600'}`;
 
       // Update Global Header
       document.getElementById('ctx-area').textContent = area > 0 ? area.toFixed(2) + ' m²' : '-';
@@ -811,11 +657,8 @@
       document.getElementById('fin-table-header-total').textContent = formatUSD(totalContract);
       applyDesignWarning();
 
-
-      validateForecastSum();
       recalculateDCF();
       updateShellPlanCard();
-      runFourWayRecon();
     }
     function renderBdWarnings() {
       const w = [];
@@ -827,29 +670,6 @@
       if ($('bd-nca-date').value && $('bd-po-date').value && $('bd-nca-date').value < $('bd-po-date').value) w.push('NCA date is before the PO date.');
       $('bd-warnings').innerHTML = w.map(t => `<div class="px-2.5 py-1.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-semibold">⚠ ${esc(t)}</div>`).join('');
     }
-    function validateForecastSum() {
-      const inputs = document.querySelectorAll('.fc-month-input');
-      let sum = 0;
-      inputs.forEach(inp => {
-        sum += parseFloat(inp.value) || 0;
-      });
-      document.getElementById('fc-sum-m2').textContent = sum.toFixed(2) + ' m²';
-      const statusBox = document.getElementById('bd-forecast-status');
-      const badge = document.getElementById('fc-match-badge');
-      const diff = Math.abs(sum - appState.ncaArea);
-
-      if (diff <= 0.05) {
-        statusBox.className = 'p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2 text-emerald-900';
-        badge.className = 'font-bold text-emerald-700';
-        badge.textContent = `✓ Matches the NCA (${fmtNum(appState.ncaArea)} m²)`;
-      } else {
-        statusBox.className = 'p-3 rounded-lg bg-amber-50 border border-amber-300 text-xs flex flex-wrap items-center justify-between gap-2 text-amber-900';
-        badge.className = 'font-bold text-amber-800';
-        badge.textContent = `⚠ ${fmtNum(Math.abs(sum - appState.ncaArea))} m² ${sum < appState.ncaArea ? 'short of' : 'over'} the NCA (${fmtNum(appState.ncaArea)} m²)`;
-      }
-      refreshAll();
-    }
-
     // =========================================================================
     // STEP 3: SHELL PLAN & DESIGN DATE LOGIC + DCF CALCULATOR
     // =========================================================================
@@ -1015,10 +835,7 @@
       const m2 = panels.reduce((a, p) => a + p.m2, 0);
       appState.panelLog.unshift({ codes: codesText, m2, stage, date, source, reason });
       addUpdate(stage, appState.projectName, `${fmtNum(m2)} m² (${codesText})${reason ? `; ${reason}` : ''}`, sourceType, evidence, source);
-      const prodInput = $('recon-prod-input');
-      const produced = panelM2AtOrPast('PRODUCED');
-      if (produced > (parseFloat(prodInput.value) || 0)) prodInput.value = produced;
-      runFourWayRecon();
+      refreshAll();
       notify(`Saved ${fmtNum(m2)} m² for ${codesText}: now ${stage}`, 'success');
       return true;
     }
@@ -1051,75 +868,8 @@
     }
 
     // =========================================================================
-    // STEP 4 & 5: YARD EVIDENCE & 4-WAY RECONCILIATION
+    // STEP 4: YARD EVIDENCE
     // =========================================================================
-    function reconFor(r) {
-      const tol = appState.rules.reconTolerancePct;
-      const issues = [];
-      if (!r.ncaQty || r.designFinal === null || r.designFinal === undefined) return { status: 'INCOMPLETE', issues: ['Design final not entered yet'], tol };
-      // The design's final m² can be well off the NCA (the design decides it), so that is not a variance;
-      // only what is made and shipped is held to the design
-      if (r.producedM2 > r.designFinal * (1 + tol / 100)) issues.push(`Produced ${fmtNum(r.producedM2)} m² runs past design final ${fmtNum(r.designFinal)} m²`);
-      if (r.shippedM2 > r.producedM2 * (1 + tol / 100)) issues.push(`Shipped ${fmtNum(r.shippedM2)} m² runs past produced ${fmtNum(r.producedM2)} m²`);
-      return { status: issues.length ? 'VARIANCE' : 'RECONCILED', issues, tol };
-    }
-    function runFourWayRecon() {
-      const prod = Math.max(0, parseFloat(document.getElementById('recon-prod-input').value) || 0);
-      const ship = Math.max(0, parseFloat(document.getElementById('recon-ship-input').value) || 0);
-      const design = parseFloat($('des-final-m2').value) || 0;
-      const tol = appState.rules.reconTolerancePct;
-
-      $('recon-nca-m2').textContent = fmtNum(appState.ncaArea);
-      $('recon-nca-ver').textContent = latestNca() ? `v${latestNca().version}` : '—';
-      $('recon-des-m2').textContent = fmtNum(design);
-      $('recon-tol-label').textContent = fmtNum(tol, 1);
-      $('recon-panel-m2').textContent = fmtNum(panelM2AtOrPast('PRODUCED'));
-      document.getElementById('recon-ship-limit-hint').textContent = `To ship: ${fmtNum(Math.max(0, prod - ship))} m². Must be ≤ Produced unless confirmed.`;
-
-      const alertBanner = document.getElementById('shipped-exceeds-produced-alert');
-      const shipCard = document.getElementById('recon-ship-card');
-      const statusBox = document.getElementById('recon-status-box');
-      const refused = ship > prod && !appState.confirmOver;
-
-      alertBanner.classList.toggle('hidden', !refused);
-      shipCard.className = `${refused ? 'bg-rose-50 border-rose-600' : 'bg-white border-emerald-400'} rounded-xl border-2 p-4 space-y-1.5 transition-all`;
-      if (refused) {
-        document.getElementById('shipped-violation-detail').textContent =
-          `Shipped (${fmtNum(ship)} m²) is ${fmtNum(ship - prod)} m² ahead of Produced (${fmtNum(prod)} m²). Correct it, or confirm on purpose so that it is logged.`;
-      }
-      const live = getLiveRow1Record();
-      const recon = reconFor(live);
-      if (refused) {
-        statusBox.className = 'p-3.5 rounded-xl bg-rose-100 border border-rose-300 text-xs text-rose-900 font-bold';
-        statusBox.textContent = '✗ Entry refused: Shipped cannot run ahead of Produced without confirmation.';
-      } else if (recon.status === 'VARIANCE') {
-        statusBox.className = 'p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold';
-        statusBox.textContent = `⚠ RECON_VARIANCE alert raised (over ${fmtNum(tol, 1)}%): ${recon.issues.join('; ')}. Shipment is not blocked.`;
-      } else {
-        statusBox.className = 'p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium';
-        statusBox.textContent = `✓ Reconciled within ${fmtNum(tol, 1)}%: NCA ${fmtNum(appState.ncaArea)} / Design ${fmtNum(design)} / Produced ${fmtNum(prod)} / Shipped ${fmtNum(live.shippedM2)} m². Shipped counts once loads go out.`;
-      }
-      const processed = appState.planningSeries.reduce((a, s) => a + s.processed, 0);
-      $('recon-reference').innerHTML = [['Processed (Reference)', processed], ['Panel Register Total', appState.panels.reduce((a, p) => a + p.m2, 0)], ['To Ship', Math.max(0, live.producedM2 - live.shippedM2)]]
-        .map(([k, v]) => `<div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500 block text-[11px]">${k}</span><span class="font-mono font-bold">${fmtNum(v)} m²</span></div>`).join('');
-      refreshAll();
-    }
-    function onShippedTyped() {
-      appState.confirmOver = false;
-      runFourWayRecon();
-    }
-    function confirmOverShip() {
-      appState.confirmOver = true;
-      logActivity(`Confirmed shipped ${$('recon-ship-input').value} m² above produced ${$('recon-prod-input').value} m² on purpose`);
-      notify('Confirmed on purpose and logged. A RECON_VARIANCE alert stays open if it is over tolerance.', 'info');
-      runFourWayRecon();
-    }
-    function clampShippedToProduced() {
-      const prod = parseFloat(document.getElementById('recon-prod-input').value) || 0;
-      document.getElementById('recon-ship-input').value = prod;
-      onShippedTyped();
-      notify(`Corrected Shipped to Produced (${prod} m²)`, 'success');
-    }
     function addEvidenceFiles(input) {
       const files = [...input.files];
       const bad = files.filter(f => !(f.type.startsWith('image/') || f.type === 'application/pdf') || f.size > 5 * 1024 * 1024);
@@ -1146,108 +896,18 @@
     }
 
     // =========================================================================
-    // STEP 5: 5-POINT DISPATCH-READINESS GATE
-    // =========================================================================
-    function gateFor(key) {
-      const r = referenceMR11Projects.find(x => x.key === key);
-      const live = key === 'LIVE';
-      const nonPhysical = /Re-Design Only/.test(live ? appState.productType : r.product);
-      const kindOk = kind => appState.items.filter(i => i.row === key && i.kind === kind).every(itemDone);
-      const raw = {
-        design: live ? designIsComplete() : !/pending/i.test(r.designDate),
-        payment: live ? appState.advanceCleared : /CLEARED/.test(r.advStatus),
-        holing: kindOk('HOLING'),
-        accessories: kindOk('ACCESSORY'),
-        freight: live ? !!appState.freightRef : !!r.freightRef
-      };
-      const checks = GATE_DEFS.map(d => {
-        const off = !appState.rules.gateChecks[d.id];
-        return { ...d, off, pass: off || !!raw[d.id] };
-      });
-      const green = checks.every(c => c.pass);
-      const released = appState.releases.some(x => x.row === key && x.active);
-      if (nonPhysical) return { checks: checks.map(c => ({ ...c, pass: true, na: true })), green: true, released: false, ok: true, failed: [], nonPhysical: true };
-      return { checks, green, released, ok: green || released, failed: checks.filter(c => !c.pass).map(c => c.name) };
-    }
-    function renderGate6Cards() {
-      const gate = gateFor('LIVE');
-      const passedCount = gate.checks.filter(c => c.pass).length;
-      $('gate6-cards-grid').innerHTML = gate.checks.map(chk => {
-        const tone = chk.off ? 'slate' : chk.pass ? 'emerald' : 'rose';
-        return `<div class="p-4 rounded-xl border-2 border-${tone}-${chk.off ? '300' : '500'} bg-${tone}-50/60 text-${tone}-950 transition space-y-2">
-          <div class="flex items-center justify-between gap-1">
-            <span class="px-2 py-0.5 rounded text-[10px] font-extrabold bg-${tone}-600 text-white">${chk.off ? 'OFF' : chk.pass ? 'GREEN' : 'RED'}</span>
-          </div>
-          <div class="font-bold text-xs">${chk.name}</div>
-          <div class="text-[11px] text-slate-600">${chk.pass ? `Required: ${chk.need}` : esc(chk.impact)}</div>
-        </div>`;
-      }).join('');
-      const badge = $('gate6-overall-badge');
-      if (gate.green) {
-        badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800';
-        badge.textContent = `${passedCount} / 5 GREEN — DISPATCH OPEN`;
-      } else if (gate.released) {
-        badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900';
-        badge.textContent = `${passedCount} / 5 GREEN — ADMIN RELEASE ACTIVE`;
-      } else {
-        badge.className = 'px-3 py-1.5 rounded-full text-xs font-extrabold bg-amber-100 text-amber-900';
-        badge.textContent = `${passedCount} / 5 GREEN — NOT READY (WARNING)`;
-      }
-      $('gate-matrix').innerHTML = table(['MR11 Row', ...GATE_DEFS.map(d => d.name.slice(3)), 'Result', 'Production Release', 'Stock Waiting (m²)', '<span class="sr-only">Actions</span>'], allMr11Rows().map(r => {
-        const g = gateFor(r.key);
-        return [`<strong>${esc(r.customerProject)}</strong>`,
-          ...g.checks.map(c => c.na ? pill('N/A', 'slate') : c.off ? pill('OFF', 'slate') : c.pass ? pill('GREEN', 'emerald') : pill('RED', 'rose')),
-          g.nonPhysical ? pill('NO PHYSICAL DISPATCH', 'slate') : g.green ? pill('GREEN', 'emerald') : g.released ? pill('RELEASED', 'amber') : pill('NOT GREEN', 'rose'),
-          productionReleaseFlag(r.key).length ? pill(`FLAGGED: NO ${productionReleaseFlag(r.key).join(' / ').toUpperCase()}`, 'amber') : pill('OK', 'emerald'),
-          `<span class="font-mono">${fmtNum(stockWaiting(r))}</span>`,
-          g.green ? '' : g.released ? `<button onclick="endRelease('${r.key}')" class="text-[11px] text-slate-600 hover:underline">End release</button>` : `<button onclick="openReleaseModal('${r.key}')" class="text-[11px] font-bold text-amber-700 hover:underline">Release</button>`];
-      }));
-      $('gate-release-log').innerHTML = appState.releases.map(x => `<div class="p-2.5 rounded bg-amber-50 border border-amber-200 flex justify-between gap-2"><span><strong>${esc(rowLabel(x.row))}</strong> released: ${esc(x.reason)}${x.active ? '' : ' (ended)'}</span><span class="font-mono text-amber-800">${esc(x.who)} • ${esc(x.when)}</span></div>`).join('');
-    }
-    function saveFreightRef() {
-      if (!guard(['DISPATCH'], 'confirm freight')) return;
-      appState.freightRef = $('freight-ref').value.trim();
-      logActivity(appState.freightRef ? `Freight confirmed: ${appState.freightRef}` : 'Freight confirmation removed');
-      notify(appState.freightRef ? 'Freight confirmed.' : 'Freight confirmation removed; check 5 is red.', appState.freightRef ? 'success' : 'error');
-      refreshAll();
-    }
-    function openReleaseModal(key) {
-      if (!guard(['ADMIN'], 'release a row')) return;
-      const g = gateFor(key);
-      if (g.green) { notify(`${rowLabel(key)} is already green, so no release is needed.`, 'info'); return; }
-      askModal({
-        title: 'Admin Release', desc: `${rowLabel(key)} is not green (${g.failed.join(', ')}). Releasing lets its lorries go out. Your name and reason are logged.`, label: 'Written reason', confirm: 'Release Row', min: 10,
-        onOk: reason => {
-          appState.releases.unshift({ row: key, reason, who: ROLES[appState.role], when: nowStamp(), active: true });
-          logActivity(`Released ${rowLabel(key)} at the gate: ${reason}`);
-          notify('Release logged with your reason.', 'success');
-          refreshAll();
-        }
-      });
-    }
-    function endRelease(key) {
-      appState.releases.filter(x => x.row === key).forEach(x => { x.active = false; });
-      logActivity(`Ended the gate release on ${rowLabel(key)}`);
-      refreshAll();
-    }
-
-    // =========================================================================
-    // STEP 6 & 7: FORWARD LORRY PLANNING, ETD LOG AND SITE RECEIVING
+    // DISPATCH: ROW NAMES, STOCK WAITING AND THE MONTHLY FORECAST
+    // (The readiness gate, 4-way check, shipping form, ETD log and site receiving were removed on 18 Dec 2026)
     // =========================================================================
     function rowLabel(key) {
       if (key === 'LIVE') return appState.projectName;
       return referenceMR11Projects.find(r => r.key === key)?.customerProject.trim() || key;
     }
     function stockWaiting(r) { return Math.max(0, r.producedM2 - r.shippedM2); }
-    // A row that is not green warns Dispatch, who may log the lorry anyway (Aiteswar, 10 Dec 2026)
-    function cancelIfNotGreen(key) {
-      const g = gateFor(key);
-      if (g.ok) return false;
-      return !window.confirm(`${rowLabel(key)} is not ready to dispatch yet. Not green: ${g.failed.join(', ')}.\n\nGo ahead anyway?`);
-    }
+    // The open project's forecast on the six-month window: its MR11 lines' months added up
     function forecastInputs() {
       const months = [0, 0, 0, 0, 0, 0];
-      document.querySelectorAll('.fc-month-input').forEach((inp, i) => { if (i < 6) months[i] = parseFloat(inp.value) || 0; });
+      if (typeof window.lineMonths === 'function') (appState.mr11Lines || []).forEach(l => window.lineMonths(l).forEach((v, i) => { months[i] += v; }));
       return months;
     }
     function forecastByMonthAllRows() {
@@ -1266,99 +926,21 @@
       }
       return total;
     }
-    function renderLorries() {
-      const cap = appState.rules.lorryCapacityM2;
-      const rows = allMr11Rows();
-      $('log-cap-label').textContent = cap;
-      $('log-area-m2').textContent = `${fmtNum(rows.reduce((a, r) => a + stockWaiting(r), 0))} m²`;
-      $('log-lorry-count').textContent = Math.ceil(forecastNext8Weeks() / cap);
-      const byMonth = forecastByMonthAllRows();
-      $('lorry-forecast').innerHTML = table(['Month', 'Forecast m²', 'Lorries Needed'], MONTH_KEYS.map((key, i) => [MONTH_LABELS[i], `<span class="font-mono">${fmtNum(byMonth[i])}</span>`, `<span class="font-mono">${Math.ceil(byMonth[i] / cap)}</span>`]));
-    }
-    function renderEtdLog() {
-      $('log-audit-entries').innerHTML = appState.etdLog.map(e => `<div class="p-2.5 rounded ${e.baseline ? 'bg-white border border-slate-200' : 'bg-amber-50 border border-amber-200'} flex justify-between gap-2">
-        <span><strong>${e.baseline ? 'Baseline' : 'Revised'} ETD: ${esc(e.date)}</strong>${e.reason ? ` — ${esc(e.reason)}` : ''}</span>
-        <span class="font-mono ${e.baseline ? 'text-slate-400' : 'text-amber-800'}">${e.baseline ? `Logged by ${esc(e.who)}` : `${esc(e.who)} • In-platform alert to BD`}</span>
-      </div>`).join('');
-    }
-    function toggleShipMode() {
-      const overseas = $('ship-mode').value === 'OVERSEAS';
-      $('ship-local').classList.toggle('hidden', overseas);
-      $('ship-overseas').classList.toggle('hidden', !overseas);
-    }
-    function saveShipping() {
-      if (!guard(['DISPATCH'], 'save shipping details')) return;
-      const overseas = $('ship-mode').value === 'OVERSEAS';
-      const m2 = parseFloat($(overseas ? 'ship-o-m2' : 'ship-l-m2').value);
-      if (!(m2 > 0)) { notify('Enter the m² as a number above 0.', 'error'); return; }
-      if (cancelIfNotGreen('LIVE')) return;
-      if (overseas) appState.sailedM2 += m2;
-      addUpdate('DISPATCHED', appState.projectName, overseas ? `${m2} m² sailed, POD ${$('ship-o-pod').value}, vessel ${$('ship-o-vessel').value}` : `${m2} m² dispatched on ${$('ship-l-lorry').value}`, 'Document Link', overseas ? $('ship-o-vessel').value : $('ship-l-lorry').value, 'Web');
-      notify('Shipping details saved to the update log.', 'success');
-      refreshAll();
-    }
-    function addLogisticsRevision() {
-      if (!guard(['DISPATCH'], 'change ETDs')) return;
-      const date = document.getElementById('log-new-etd').value;
-      const reason = document.getElementById('log-delay-reason').value.trim();
-      if (!date) { notify('Pick the new ETD date.', 'error'); return; }
-      appState.etdLog.unshift({ date, reason, who: ROLES[appState.role] });
-      document.getElementById('log-delay-reason').value = '';
-      logActivity(`ETD changed to ${date}${reason ? `: ${reason}` : ''}`);
-      notify('Audited ETD change logged.', 'info');
-      refreshAll();
-    }
-    function recordSiteProgress({ m2, where, note, evidence, source, lorry }) {
-      if (appState.rules.evidenceRequiredFor.includes('DELIVERED') && !evidence.trim()) { notify('No evidence, no change: attach a photo or give a reference.', 'error'); return false; }
-      appState.siteRegister.unshift({ lorry, m2, where, note, evidence, date: DEMO_TODAY, source });
-      appState.siteProgressM2 += m2;
-      addUpdate('DELIVERED', appState.projectName, `${fmtNum(m2)} m² at ${where}${lorry ? ` from ${lorry}` : ''}`, 'Photo', evidence, source);
-      refreshAll();
-      return true;
-    }
-    function confirmSiteDelivery() {
-      const m2 = parseFloat($('site-m2').value);
-      if (!(m2 > 0)) { notify('Enter the m² received as a number above 0.', 'error'); return; }
-      const where = [$('site-stream-select').value, $('site-block-select').value].filter(Boolean).join(' / ');
-      if (recordSiteProgress({ m2, where, note: $('site-note-input').value, evidence: $('site-evidence').value, source: 'Web', lorry: '' })) {
-        $('site-evidence').value = ''; $('site-m2').value = '';
-        notify(`${fmtNum(m2)} m² received at ${where}.`, 'success');
-      }
-    }
-    function renderSite() {
-      $('site-delivery-list').innerHTML = appState.siteRegister.map(s => `<div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-2">
-        <div>
-          <div class="font-bold text-emerald-950">${esc(s.lorry || 'Site progress')} (${fmtNum(s.m2)} m²) — ${esc(s.where)}: DELIVERED</div>
-          <div class="text-[11px] text-emerald-800">${esc(s.note)} • Evidence: ${esc(s.evidence)} • ${esc(s.date)}</div>
-        </div>
-        ${pill(s.source, 'emerald')}
-      </div>`).join('');
-    }
     // =========================================================================
     // STEP 8: LIVE MR11 PIPELINE BUILDER & SHEETJS (.XLSX) MULTI-SHEET EXPORT
     // =========================================================================
-    // A project's produced and shipped m² are the 4-way boxes, raised to what its MR11 lines hold in the
-    // Production and Dispatch sheets (typed, Viacron upload or the mobile app), so the gate, alerts and
-    // reconciliation count those entries too. Never lowered here: a figure typed in the box stays.
+    // A project's produced and shipped m² are what its MR11 lines hold in the Production and Dispatch
+    // sheets (typed, Viacron upload or the mobile app)
     function lineSheetTotal(key, field) {
       return Object.values(appState[key] || {}).reduce((a, e) => a + (Number(e && e[field]) || 0), 0);
     }
-    function syncGateFiguresFromSheets() {
-      [['recon-prod-input', 'lineProduction', 'producedM2'], ['recon-ship-input', 'lineDispatch', 'shippedM2']].forEach(([id, key, field]) => {
-        const box = document.getElementById(id);
-        const sheet = Math.round(lineSheetTotal(key, field) * 100) / 100;
-        if (box && sheet > (parseFloat(box.value) || 0)) box.value = sheet;
-      });
-    }
     function getLiveRow1Record() {
-      syncGateFiguresFromSheets();
       const monthsM2 = forecastInputs();
       const totalForecastM2 = monthsM2.reduce((a, b) => a + b, 0);
 
-      const prodM2 = Math.max(0, parseFloat(document.getElementById('recon-prod-input')?.value) || 0);
-      const shipM2 = Math.max(0, parseFloat(document.getElementById('recon-ship-input')?.value) || 0);
-      const validShipM2 = appState.confirmOver ? shipM2 : Math.min(prodM2, shipM2);
-      const pendingM2 = Math.max(0, appState.ncaArea - validShipM2);
+      const prodM2 = Math.round(lineSheetTotal('lineProduction', 'producedM2') * 100) / 100;
+      const shipM2 = Math.round(lineSheetTotal('lineDispatch', 'shippedM2') * 100) / 100;
+      const pendingM2 = Math.max(0, appState.ncaArea - shipM2);
 
       const spDate = document.getElementById('sp-act-date')?.value || document.getElementById('sp-due-date')?.value || document.getElementById('sp-est-date')?.value || '';
       const desDate = document.getElementById('des-act-date')?.value || document.getElementById('des-est-date')?.value || '';
@@ -1418,7 +1000,7 @@
         totalForecastM2: totalForecastM2,
         formworkSystem: appState.formworkType,
         producedM2: prodM2,
-        shippedM2: validShipM2,
+        shippedM2: shipM2,
         pendingM2: pendingM2,
         readinessState: readinessState
       };
@@ -1763,10 +1345,8 @@
         ['Step 2', 'Finance', 'Payment Terms', liveRow.paymentTerm, appState.advanceCleared ? 'ADVANCE CLEARED' : 'AWAITING ADVANCE'],
         ['Step 3', 'Shellplan & Design', 'Shell Plan & Design Completion', `Shell: ${liveRow.shellDate} | Design: ${liveRow.designDate}`, `Dates checked; ${designWeight()}x DCF Weight`],
         ['Step 5', 'Production', 'Produced Area Logged', `${liveRow.producedM2.toFixed(2)} m²`, 'Panel Register & Evidence'],
-        ['Step 6', 'Dispatch Readiness', '4-Way Recon (Shipped vs Produced)', `Shipped: ${liveRow.shippedM2.toFixed(2)} m² ≤ Produced: ${liveRow.producedM2.toFixed(2)} m²`, '4-Way Check'],
-        ['Step 6', 'Dispatch Readiness', '5-Point Readiness Gate', `${gateFor('LIVE').checks.filter(c => c.pass).length} / 5 Checks Green`, gateFor('LIVE').released ? 'Admin Release Logged' : 'Gate Active'],
-        ['Step 6', 'Dispatch', `Lorries (${appState.rules.lorryCapacityM2} m²/lorry)`, `${Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2)} needed, next 8 weeks`, 'Audited ETD Log Active'],
-        ['Step 7', 'Site Receiving', 'Site Progress', `${appState.siteProgressM2} m²`, 'Evidence-Based Site Receipt']
+        ['Step 6', 'Dispatch', 'Shipped Area', `${liveRow.shippedM2.toFixed(2)} m²`, 'Dispatch sheet'],
+        ['Step 6', 'Dispatch', `Lorries (${appState.rules.lorryCapacityM2} m²/lorry)`, `${Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2)} needed, next 8 weeks`, 'Monthly forecast']
       ];
       const wsAudit = XLSX.utils.aoa_to_sheet(auditAOA);
       XLSX.utils.book_append_sheet(wb, wsAudit, 'Workflow Audit');
@@ -1788,7 +1368,7 @@
       };
       const rules = appState.rules;
       if (!$('sp-act-date').value && $('sp-start-date').value) add('auto-shell', `Shell plan not approved: ${appState.projectName}`, addDays($('sp-start-date').value, rules.shellPlanClockDays), 'SHELLPLAN');
-      if (designIsComplete() && !(parseFloat($('recon-prod-input').value) > 0)) add('auto-d2p', `Design complete, production not started: ${appState.projectName}`, addDays($('des-act-date').value, rules.designToProductionDays), 'PRODUCTION');
+      if (designIsComplete() && !(lineSheetTotal('lineProduction', 'producedM2') > 0)) add('auto-d2p', `Design complete, production not started: ${appState.projectName}`, addDays($('des-act-date').value, rules.designToProductionDays), 'PRODUCTION');
       if (!$('des-act-date').value && $('des-est-date').value) add('auto-design', `Design completion due: ${appState.projectName}`, $('des-est-date').value, 'DESIGN');
       allMr11Rows().forEach(r => {
         if (r.producedM2 > r.shippedM2 && r.producedM2 > 0) {
@@ -1838,19 +1418,13 @@
         if (r.state === 'SOON') add('REMINDER_SOON', 'LOW', r.id, reminderDepts(r.dept), `${r.title} (due ${r.date})`, 10);
       });
       rows.forEach(r => {
-        const g = gateFor(r.key);
         const label = r.customerProject.trim();
-        if (r.shippedM2 > 0 && !g.green && !g.released) add('DISPATCH_NOT_READY', 'HIGH', r.key, null, `${label} was dispatched while its gate is not green (${g.failed.join(', ')})`, 6);
         if (!/CLEARED/.test(r.advStatus) && stockWaiting(r) > 0) add('PAYMENT_HOLD', 'MEDIUM', r.key, null, `${label}: ${fmtNum(stockWaiting(r))} m² produced, waiting on the advance`, 2);
         if (r.paymentOverdue) add('PAYMENT_OVERDUE', 'HIGH', r.key, null, `${label}: the advance is overdue`, 2);
-        const recon = reconFor(r);
-        if (recon.status === 'VARIANCE') add('RECON_VARIANCE', 'HIGH', r.key, null, `${label}: ${recon.issues.join('; ')}`, 6);
         // Design final differing from the NCA is normal, so it raises no alert
       });
       const liveShipped = rows[0].shippedM2;
       if (liveShipped > 0 && !$('sp-act-date').value) add('DISPATCH_BEFORE_SHELLPLAN', 'HIGH', 'LIVE', null, `${appState.projectName} was dispatched with no shell-plan approval date`, 3);
-      if (appState.siteProgressM2 > liveShipped) add('SITE_DISPATCH_MISMATCH', 'HIGH', 'LIVE', null, `Site progress ${fmtNum(appState.siteProgressM2)} m² is ahead of shipped ${fmtNum(liveShipped)} m²`, 8);
-      appState.bankLines.filter(l => l.source === 'Mobile' && l.status === 'OPEN').forEach(l => add('PAYMENT_REPORTED', 'HIGH', l.id, null, `Payment of ${formatUSD(l.amount)} reported from the field, not confirmed yet`, 2));
       appState.items.filter(i => !itemDone(i) && slaOf(i).over).forEach(i => add('ACCESSORY_SLA', 'HIGH', i.id, null, `${i.name} on ${rowLabel(i.row)} is ${hhmm(slaOf(i).left)} past its ${rules.accessoriesSlaHours}h SLA`, 3));
       appState.ncaVersions.forEach(v => {
         if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, null, `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
@@ -1925,14 +1499,11 @@
       const rows = allMr11Rows();
       const alerts = computeAlerts().filter(a => a.decision !== 'RESOLVED');
       const totalM2 = rows.reduce((a, r) => a + r.ncaQty, 0);
-      const green = rows.filter(r => gateFor(r.key).green).length;
       const statuses = [...new Set(rows.map(r => r.status))];
       return {
-        Summary: [['MR11 Weekly Report', DEMO_TODAY], [], ['Rows', rows.length], ['Total NCA m²', totalM2], ['Green rows', green], ['Blocked rows', rows.length - green], ['Open alerts', alerts.length], ['Recipients', appState.rules.reportRecipients]],
+        Summary: [['MR11 Weekly Report', DEMO_TODAY], [], ['Rows', rows.length], ['Total NCA m²', totalM2], ['Open alerts', alerts.length], ['Recipients', appState.rules.reportRecipients]],
         Pipeline: [['Status', 'Rows', 'm²'], ...statuses.map(s => { const m = rows.filter(r => r.status === s); return [s, m.length, m.reduce((a, r) => a + r.ncaQty, 0)]; })],
-        Reconciliation: [['MR11 Row', 'NCA', 'Design Final', 'Produced', 'Shipped', 'Result'], ...rows.map(r => [r.customerProject.trim(), r.ncaQty, r.designFinal ?? '', r.producedM2, r.shippedM2, reconFor(r).status])],
         Alerts: [['Level', 'Rule', 'For', 'Message'], ...alerts.map(a => [a.severity, a.rule, a.dept, a.message])],
-        'Dispatch Gate': [['MR11 Row', ...GATE_DEFS.map(d => d.name), 'Result'], ...rows.map(r => { const g = gateFor(r.key); return [r.customerProject.trim(), ...g.checks.map(c => c.pass ? 'GREEN' : 'RED'), g.green ? 'GREEN' : g.released ? 'RELEASED' : 'NOT GREEN']; })],
         'Lorry Forecast': [['Month', 'Forecast m²', 'Lorries Needed'], ...MONTH_KEYS.map((key, i) => [MONTH_LABELS[i], forecastByMonthAllRows()[i], Math.ceil(forecastByMonthAllRows()[i] / appState.rules.lorryCapacityM2)])],
         'Design Capacity': [['Month', 'Design Load (Weighted m²)', 'Design Capacity', 'Active Plant m²', 'Plant Capacity'], ...capacityByMonth().map(m => [m.label, Math.round(m.design), appState.rules.designCapacity, Math.round(m.plant), appState.rules.productionCapacity])]
       };
@@ -1952,9 +1523,7 @@
     function renderReports() {
       const rows = allMr11Rows();
       const kpi = (label, value, tone) => `<div class="p-3.5 rounded-xl bg-${tone}-50 border border-${tone}-200"><span class="text-${tone}-700 font-semibold block">${label}</span><span class="text-lg font-extrabold font-mono text-slate-900">${value}</span></div>`;
-      const green = rows.filter(r => gateFor(r.key).green).length;
       $('report-kpis').innerHTML = kpi('Pipeline m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0), 'sky')
-        + kpi('Green / Blocked Rows', `${green} / ${rows.length - green}`, 'emerald')
         + kpi('Lorries Needed, 8 Weeks', Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2), 'indigo');
       $('reports-list').innerHTML = appState.reports.map(r => `<div class="p-3 rounded-lg border border-slate-200 flex flex-wrap items-center justify-between gap-2">
         <div><strong>Weekly Report, ${esc(r.date)}</strong><div class="text-[11px] text-slate-500">${esc(r.trigger)} • ${Object.keys(r.sheets).length} sheets • To: ${esc(appState.rules.reportRecipients)}</div></div>
@@ -1969,7 +1538,6 @@
       ['productionCapacity', 'Plant capacity (m²/month, unweighted)', 'number'],
       ['designCapacity', 'Design capacity (weighted m²/month)', 'number', true],
       ['complexWeight', 'Complex DCF weight', 'number', true],
-      ['reconTolerancePct', '4-way m² tolerance (%)', 'number', true],
       ['paymentMatchTolerancePct', 'Payment match tolerance (%)', 'number', true],
       ['accessoriesSlaHours', 'Accessories & holing SLA (hours)', 'number', true],
       ['shellPlanClockDays', 'Shell plan clock (days to approval)', 'number', true],
@@ -1980,7 +1548,6 @@
       ['reportRecipients', 'Weekly report recipients', 'text']
     ];
     const RULE_SWITCHES = [
-      ['autoConfirmPayments', 'Auto-confirm mailbox payments scoring ≥ 90', true],
       ['weeklyReport', 'Save the weekly report every Monday'],
       ['sampleProjects', 'Show the four sample projects beside the BD project (for demonstrations)'],
       ['importOpen', 'Open the one-time go-live workbook import', true]
@@ -1995,12 +1562,10 @@
         <input id="rule-${key}" type="${type}" value="${esc(appState.rules[key])}" ${disabled} onchange="saveRule('${key}', this.value)" class="w-full px-3 py-2 border border-slate-300 rounded-lg ${type === 'number' ? 'font-mono' : ''} disabled:bg-slate-100">
       </div>`).join('');
       const switches = RULE_SWITCHES.map(([key, label, open]) => `<label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200"><input type="checkbox" ${appState.rules[key] ? 'checked' : ''} ${disabled} onchange="saveRule('${key}', this.checked)"><span>${label}${open ? confirmTag : ''}</span></label>`).join('');
-      const gates = GATE_DEFS.map(d => `<label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200"><input type="checkbox" ${appState.rules.gateChecks[d.id] ? 'checked' : ''} ${disabled} onchange="saveGateRule('${d.id}', this.checked)"><span>${d.name}</span></label>`).join('');
       const kinds = ['SITE', 'PROCESSED', 'PRODUCED', 'DISPATCHED', 'DELIVERED'];
       const evidence = kinds.map(k => `<label class="flex items-center gap-2 p-2.5 rounded-lg border border-slate-200"><input type="checkbox" ${appState.rules.evidenceRequiredFor.includes(k) ? 'checked' : ''} ${disabled} onchange="saveEvidenceRule('${k}', this.checked)"><span>${k}</span></label>`).join('');
       $('rules-form').innerHTML = `${fields}
         <div class="sm:col-span-2 lg:col-span-3 space-y-2 pt-2"><h3 class="text-xs font-bold uppercase text-slate-500">Switches</h3><div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${switches}</div></div>
-        <div class="sm:col-span-2 lg:col-span-3 space-y-2"><h3 class="text-xs font-bold uppercase text-slate-500">Gate Checks</h3><div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${gates}</div></div>
         <div class="sm:col-span-2 lg:col-span-3 space-y-2"><h3 class="text-xs font-bold uppercase text-slate-500">No Evidence, No Change Applies To</h3><div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${evidence}</div></div>
         ${admin ? '' : '<p class="sm:col-span-2 lg:col-span-3 text-amber-700 font-semibold">Only administrators can change the rules.</p>'}`;
     }
@@ -2018,12 +1583,6 @@
       if (!isText && !isFlag && !(parsed > 0)) { notify('Enter a number above 0.', 'error'); renderRules(); return; }
       logActivity(`Rule ${key} changed from ${appState.rules[key]} to ${parsed}`);
       appState.rules[key] = parsed;
-      afterRuleChange();
-    }
-    function saveGateRule(id, on) {
-      if (!guard(['ADMIN'], 'change the rules')) return;
-      appState.rules.gateChecks[id] = on;
-      logActivity(`Gate check ${id} turned ${on ? 'on' : 'off'}`);
       afterRuleChange();
     }
     function saveEvidenceRule(kind, on) {
@@ -2299,13 +1858,6 @@
       const lorries = appState.lorries.filter(l => l.row === r.key && l.status === 'Departed' && l.date.startsWith(key)).reduce((a, l) => a + l.m2, 0);
       return lorries + ((r.monthStages && r.monthStages[key]?.dispatched) || 0);
     }
-    function renderMonthlyDispatch() {
-      const rows = allMr11Rows();
-      $('monthly-dispatched').innerHTML = table(['MR11 Row', ...MONTH_LABELS, 'Total'], rows.map(r => {
-        const values = MONTH_KEYS.map(key => dispatchedInMonth(r, key));
-        return [esc(r.customerProject.trim()), ...values.map((v, i) => `<span class="font-mono ${v ? 'font-bold' : 'text-slate-300'}">${fmtNum(v, 0)}${i === 0 && v ? ' <span class="text-[9px] text-slate-500 font-normal">so far</span>' : ''}</span>`), `<span class="font-mono font-bold">${fmtNum(values.reduce((a, b) => a + b, 0), 0)}</span>`];
-      }));
-    }
 
     // =========================================================================
     // PHASE 1: VALIDATION FLAGS & PRODUCTION-RELEASE FLAG
@@ -2325,15 +1877,6 @@
       $('validation-list').innerHTML = flagged.length
         ? flagged.map(x => `<div class="p-3 rounded-lg border border-amber-200 bg-amber-50/50 flex flex-wrap items-center justify-between gap-2"><div><strong>${esc(x.r.customerProject.trim())}</strong><div class="text-[11px] text-slate-600">${x.issues.map(esc).join(' • ')}</div></div>${pill('FLAGGED', 'amber')}</div>`).join('')
         : '<p class="text-slate-400">No rows are flagged. Every row passes validation.</p>';
-    }
-    // Production-release rule: a row is flagged, not stopped, until advance and freight are both in place
-    function productionReleaseFlag(key) {
-      const g = gateFor(key);
-      const missing = [];
-      if (g.nonPhysical) return missing;
-      if (!g.checks.find(c => c.id === 'payment').pass) missing.push('advance');
-      if (!g.checks.find(c => c.id === 'freight').pass) missing.push('freight');
-      return missing;
     }
 
     // =========================================================================
@@ -2584,7 +2127,6 @@
       const value = rows.reduce((a, r) => a + r.ncaQty * r.finalPrice, 0);
       const area = rows.reduce((a, r) => a + r.ncaQty, 0);
       const avg = area ? value / area : 0;
-      const green = rows.filter(r => gateFor(r.key).green).length;
       const ended = series.filter(s => s.actual !== null && s.forecast > 0);
       const accuracy = ended.length ? Math.max(0, 100 - ended.reduce((a, s) => a + Math.abs(s.actual - s.forecast), 0) / ended.reduce((a, s) => a + s.forecast, 0) * 100) : null;
       const card = (label, val, unit = 'm²') => `<div class="p-4 rounded-xl bg-white border border-slate-200 shadow-xs"><span class="text-xs font-semibold text-slate-500 block">${label}</span><span class="text-xl font-extrabold font-mono text-slate-900">${fmtNum(val, 0)}</span> <span class="text-[11px] text-slate-500">${unit}</span></div>`;
@@ -2652,7 +2194,7 @@
           </div>
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2.5 text-xs">
             <h3 class="text-sm font-bold text-slate-900">Pricing &amp; Readiness</h3>
-            ${[['Average price per m² (USD)', formatUSD(avg)], ['Average price per m² (MYR)', `MYR ${fmtNum(avg * USD_RATES.MYR)}`], ['USD to MYR', fmtNum(USD_RATES.MYR)], ['LME cash (USD/MT)', fmtNum(appState.lmeToday, 0)], ['Green / blocked rows', `${green} / ${rows.length - green}`], ['Forecast accuracy, ended months', accuracy === null ? 'n/a' : `${fmtNum(accuracy, 1)}%`]].map(([k, v]) => `<div class="flex justify-between gap-2 border-b border-slate-100 pb-1.5"><span class="text-slate-500">${k}</span><strong class="font-mono text-right">${v}</strong></div>`).join('')}
+            ${[['Average price per m² (USD)', formatUSD(avg)], ['Average price per m² (MYR)', `MYR ${fmtNum(avg * USD_RATES.MYR)}`], ['USD to MYR', fmtNum(USD_RATES.MYR)], ['LME cash (USD/MT)', fmtNum(appState.lmeToday, 0)], ['Forecast accuracy, ended months', accuracy === null ? 'n/a' : `${fmtNum(accuracy, 1)}%`]].map(([k, v]) => `<div class="flex justify-between gap-2 border-b border-slate-100 pb-1.5"><span class="text-slate-500">${k}</span><strong class="font-mono text-right">${v}</strong></div>`).join('')}
           </div>
         </div>
         <div class="grid grid-cols-1 gap-6">
@@ -2684,7 +2226,7 @@
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
           <h3 class="text-sm font-bold text-slate-900">MR11 Raw Data</h3>
-          <div class="overflow-x-auto">${table(['MR11 Row', 'Country', 'Status', 'NCA m²', 'Final Price', 'Produced m²', 'Shipped m²', 'Advance', 'Gate'], rows.map(r => [esc(r.customerProject.trim()), esc(countryOf(r)), esc(r.status), `<span class="font-mono">${fmtNum(r.ncaQty)}</span>`, `<span class="font-mono">${formatUSD(r.finalPrice)}</span>`, `<span class="font-mono">${fmtNum(r.producedM2)}</span>`, `<span class="font-mono">${fmtNum(r.shippedM2)}</span>`, esc(r.advStatus), gateFor(r.key).green ? pill('GREEN', 'emerald') : pill('NOT GREEN', 'rose')]))}</div>
+          <div class="overflow-x-auto">${table(['MR11 Row', 'Country', 'Status', 'NCA m²', 'Final Price', 'Produced m²', 'Shipped m²', 'Advance'], rows.map(r => [esc(r.customerProject.trim()), esc(countryOf(r)), esc(r.status), `<span class="font-mono">${fmtNum(r.ncaQty)}</span>`, `<span class="font-mono">${formatUSD(r.finalPrice)}</span>`, `<span class="font-mono">${fmtNum(r.producedM2)}</span>`, `<span class="font-mono">${fmtNum(r.shippedM2)}</span>`, esc(r.advStatus)]))}</div>
         </div>`;
     }
 
@@ -3061,11 +2603,6 @@
       renderPanels();
       renderSeriesHistory();
       renderYardEvidence();
-      renderGate6Cards();
-      renderLorries();
-      renderEtdLog();
-      renderMonthlyDispatch();
-      renderSite();
       renderMarket();
       // The two heaviest views are drawn only while their page is open; switchTab draws them on arrival
       if (appState.activeTab === 9) renderMR11PipelineTab();
@@ -3121,7 +2658,6 @@
       $('reminder-filter').innerHTML = `<option value="">All departments</option>${deptOptions}`;
       $('rem-dept').innerHTML = deptOptions;
       propagateBDData();
-      renderForecastInputs();
       recalculateCommercial();
       validateShellPlanSchedule();
       validateDesignSchedule();
