@@ -277,18 +277,17 @@
 
       // How Shell Plan breaks the open project down: streams, the lines in each, and building levels
       function breakdownHtml() {
-        const plan = appState.streamPlan || { names: [], split: {} };
+        // One stream per tower; a line Shell Plan broke down shows each building type
         const byStream = {};
-        appState.mr11Lines.forEach((l, i) => {
-          const pieces = (plan.split || {})[l.id] || [];
-          if (!pieces.length) { const s = l.stream || 'Not split yet'; (byStream[s] = byStream[s] || []).push({ l, i, m2: n0(l.m2), est: true }); return; }
-          pieces.forEach(pc => (byStream[pc.stream] = byStream[pc.stream] || []).push({ l, i, m2: n0(pc.m2) }));
+        (window.livePieceLines ? livePieceLines() : []).forEach(pc => {
+          const s = [pc.stream, pc.blocks].filter(Boolean).join(' · ') || 'Stream 1';
+          (byStream[s] = byStream[s] || []).push({ l: pc, i: pc._bdIndex, m2: n0(pc.m2), est: !pc._split });
         });
         const names = Object.keys(byStream).sort((a, b) => (parseFloat(String(a).replace(/[^0-9.]/g, '')) || 999) - (parseFloat(String(b).replace(/[^0-9.]/g, '')) || 999));
         const rows = names.map(s => {
           const items = byStream[s];
           const total = items.reduce((a, x) => a + x.m2, 0);
-          return `<tr><td><strong>${esc(s)}</strong></td><td>${items.map(x => `Line ${x.i + 1}: ${esc(x.l.formwork || '')}${x.l.product ? ` · ${esc(x.l.product)}` : ''}${x.l.blocks ? ` · ${esc(x.l.blocks)}` : ''} — ${fmtNum(x.m2)} m²${x.est ? ' <span class="mf-muted">(BD estimate)</span>' : ''}`).join('<br>')}</td><td class="mf-num">${fmtNum(total)}</td></tr>`;
+          return `<tr><td><strong>${esc(s)}</strong></td><td>${items.map(x => `Line ${x.i + 1}: ${esc(x.l.formwork || '')}${x.l.product ? ` · ${esc(x.l.product)}` : ''}${x.l.buildingType ? ` · ${esc(x.l.buildingType)}` : ''} — ${fmtNum(x.m2)} m²${x.est ? ' <span class="mf-muted">(BD estimate)</span>' : ''}`).join('<br>')}</td><td class="mf-num">${fmtNum(total)}</td></tr>`;
         });
         const levels = {};
         appState.levels.forEach(l => (levels[l.block || '—'] = levels[l.block || '—'] || []).push(l));

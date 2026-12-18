@@ -410,7 +410,7 @@
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4 sf-bd-card">
             <div class="border-b border-slate-100 pb-3">
 <div class="flex items-start justify-between gap-3"><div><h3 class="sf-bd-title">NCA versions</h3>
-                <p class="sf-bd-hint">The NCA is the total of the MR11 lines: Shell Plan's actual m² for each line split into streams, BD's estimate for the rest. Every change to that total is logged here.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
+                <p class="sf-bd-hint">The NCA is the total of the MR11 lines: Shell Plan's actual m² for each line broken down by building type, BD's estimate for the rest. Every change to that total is logged here.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
             </div>
             <div id="nca-history" class="overflow-x-auto"></div>
           </div>
@@ -584,7 +584,7 @@
             </div>
             <span id="sp-clock-pill" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Shell-plan clock: 14 days</span>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 text-xs sf-dc-dates">
             <div>
               <label class="block font-semibold text-slate-700 mb-1.5">Start Date</label>
               <input type="date" id="sp-start-date" value="2026-10-22" onchange="validateShellPlanSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">
@@ -661,7 +661,7 @@
               <p class="text-xs text-slate-500">Set a completion date before marking it Completed.</p>
             </div>
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs sf-dc-dates">
             <div>
               <label class="block font-semibold text-slate-700 mb-1.5">Design Start Date</label>
               <input type="date" id="des-start-date" value="2026-11-04" onchange="validateDesignSchedule()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-slate-800 font-medium focus:ring-2 focus:ring-sky-500 outline-none">

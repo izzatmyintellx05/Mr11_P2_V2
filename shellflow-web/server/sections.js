@@ -121,7 +121,10 @@ const VALIDATORS = {
       pieces.forEach(pc => {
         if (!pc || typeof pc !== 'object' || !SAFE_KEY.test(String(pc.id || '')) || ids.has(pc.id)) fail('A stream piece is not valid');
         ids.add(pc.id);
-        if (typeof pc.stream !== 'string' || !pc.stream.trim() || pc.stream.length > 60) fail('A stream piece needs a stream');
+        // A piece is a building type of the line (18 Dec 2026); pieces from the old stream split carry a stream instead
+        const hasType = typeof pc.type === 'string' && pc.type.length <= 80;
+        const hasStream = typeof pc.stream === 'string' && pc.stream.trim() && pc.stream.length <= 60;
+        if (!hasType && !hasStream) fail('A building type piece needs a building type');
         if (!isNum(pc.m2) || pc.m2 < 0 || pc.m2 > 10000000) fail('A stream piece m² is not valid');
       });
     });

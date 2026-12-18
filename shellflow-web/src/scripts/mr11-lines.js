@@ -48,7 +48,7 @@
       if (typeof orig === 'function') window[name] = r => orig(r) * shareOf(r);
     });
 
-    // ---- Streams: Shell Plan splits each BD line into streams ----
+    // ---- Streams and building types: one stream per tower; Shell Plan breaks each BD line down ----
     // BD's line m² is an estimate. Shell Plan gives each line its actual m² per stream, kept in
     // appState.streamPlan.split[lineId] = [{ id, stream, m2 }] (its own saved section, which only
     // Shell Plan and Design write). The first piece of a line keeps the line's id, so what departments
@@ -60,10 +60,37 @@
     // Saved data may come back without parts of the plan, so read it through these
     const splitOf = () => ((appState.streamPlan && appState.streamPlan.split) || {});
     window.streamSplitOf = splitOf;
+    // As in Phase 1 (Aiteswar, 18 Dec 2026): each tower / block is one stream. A tower keeps the stream
+    // a line of it was saved with (lines from before), and a new tower takes the next free number, in
+    // the order BD's lines name them. Shell Plan then breaks a line down into building types
+    // (Typical floor, Floor 10-20 ...), each with its own m².
+    const towerOf = l => String((l && l.blocks) || '').trim();
+    function towerStreams() {
+      const map = new Map(), used = new Set();
+      const lines = appState.mr11Lines || [];
+      lines.forEach(l => {
+        const t = towerOf(l), n = parseInt(String(l.stream || '').replace(/\D/g, ''), 10);
+        if (!map.has(t) && n > 0 && !used.has(n)) { map.set(t, n); used.add(n); }
+      });
+      let next = 1;
+      lines.forEach(l => {
+        const t = towerOf(l);
+        if (map.has(t)) return;
+        while (used.has(next)) next++;
+        map.set(t, next); used.add(next);
+      });
+      return new Map([...map].map(([t, n]) => [t, `Stream ${n}`]));
+    }
+    window.towerStreams = towerStreams;
+    const lineStream = l => towerStreams().get(towerOf(l)) || 'Stream 1';
+    window.lineStream = lineStream;
+    // A piece's building type; pieces from the old stream split kept their stream name, shown as the type until renamed
+    const typeOf = pc => String(pc.type ?? pc.stream ?? '').slice(0, 80);
     function linePieces(l) {
       const own = splitOf()[l.id];
-      if (Array.isArray(own) && own.length) return own.map(pc => ({ id: String(pc.id), stream: String(pc.stream || ''), m2: Number(pc.m2) || 0, split: true }));
-      return [{ id: l.id, stream: String(l.stream || ''), m2: Number(l.m2) || 0, split: false }];
+      const stream = lineStream(l);
+      if (Array.isArray(own) && own.length) return own.map(pc => ({ id: String(pc.id), stream, type: typeOf(pc), m2: Number(pc.m2) || 0, split: true }));
+      return [{ id: l.id, stream, type: '', m2: Number(l.m2) || 0, split: false }];
     }
     window.linePieces = linePieces;
     // A line's actual m²: Shell Plan's split when there is one, else BD's estimate
@@ -80,7 +107,7 @@
         const forecast = lineForecast(l);
         return pieces.map((pc, k) => {
           const share = actual > 0 ? pc.m2 / actual : (k === 0 ? 1 : 0);
-          const piece = { ...l, id: pc.id, bdId: l.id, _bdIndex: i, stream: pc.stream, m2: pc.m2, _split: pc.split, _m2Forecast: true };
+          const piece = { ...l, id: pc.id, bdId: l.id, _bdIndex: i, stream: pc.stream, buildingType: pc.type, m2: pc.m2, _split: pc.split, _m2Forecast: true };
           delete piece.months;
           piece.forecast = forecast.map(f => ({ month: f.month, value: f.value * share }));
           return piece;
@@ -120,7 +147,7 @@
             ...p,
             _line: l, _share: share, _lineIndex: i, _lineCount: lines.length,
             lineKey: `${p.key}~${l.id || i}`,
-            buildingStream: [l.stream, l.blocks].filter(Boolean).join(' / '),
+            buildingStream: [l.stream, l.blocks, l.buildingType].filter(Boolean).join(' / '),
             stream: streamNumber(l.stream),
             formworkSystem: l.formwork || p.formworkSystem,
             product: l.product || p.product,
@@ -579,9 +606,9 @@
               ? field('Actual m²', `<input type="text" value="${m2Text(lineActual(l))}" readonly class="${inp} text-right font-mono bg-slate-50" title="Shell Plan's amended m². It replaces the first amount"><span class="sf-line-n">${Math.abs(lineActual(l) - (Number(l.m2) || 0)) < 0.005 ? 'Confirmed by Shell Plan' : `Amended by Shell Plan · was ${m2Text(l.m2)}`}</span>`)
               : field('Estimated m²', `<input data-field="m2" type="number" min="0" step="0.01" value="${Number(l.m2) > 0 ? Number(l.m2) : ''}" placeholder="-" class="${inp} text-right font-mono" ${dis}>`)}
           </div>
-          ${(() => { const pieces = linePieces(l); return `<p class="sf-lc-streams text-[11px] ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">Streams (Shell Plan)</span> ${isSplit(l)
-            ? `${pieces.map(pc => `${esc(pc.stream)}: ${fmtNum(pc.m2)} m²`).join(' · ')} · actual ${fmtNum(lineActual(l))} m²`
-            : `Not split yet: counts at the estimate${l.stream ? ` under ${esc(l.stream)}` : ''}`}</p>`; })()}
+          ${(() => { const pieces = linePieces(l); return `<p class="sf-lc-streams text-[11px] ${isSplit(l) ? 'text-slate-700' : 'text-slate-500'}"><span class="sf-line-k">${esc(lineStream(l))} (from the tower)</span> ${isSplit(l)
+            ? `${pieces.map(pc => `${esc(pc.type || 'Not named')}: ${fmtNum(pc.m2)} m²`).join(' · ')} · actual ${fmtNum(lineActual(l))} m²`
+            : 'Not broken down by building type yet: counts at the estimate'}</p>`; })()}
           <div class="sf-lc-grid sf-lc-money">
             ${(() => { const sp = lineSelling(l); return field('Selling price (USD/m²)', `<input data-field="price" type="number" min="0" step="0.01" value="${sp.missing ? '' : round2(sp.price)}" placeholder="Enter price" aria-invalid="${sp.missing}" class="${inp} text-right font-mono${sp.missing ? ' sf-lc-need' : ''}" ${dis}><span class="sf-line-n${sp.missing ? ' sf-lc-bad' : ''}">${sp.missing ? 'Enter the selling price for this line' : `${sp.legacy ? 'The project price from before' : ''}${isNewLine(l) ? `${sp.legacy ? ' · ' : ''}final ${formatUSD(money.final)}` : ''}`}</span>`); })()}
             ${field('Payment terms', `<input data-field="terms" list="bd-lines-terms" value="${money.ownTerms ? esc(l.terms) : ''}" placeholder="${esc(projectTerms)}" class="${inp}" ${dis}>${termsNote(money)}`, 'sf-lc-wide')}
@@ -663,7 +690,7 @@
       if (!guard(['BD'], 'change MR11 lines')) { renderBdLines(); return; }
       mutate(appState.mr11Lines);
       logActivity(what);
-      // A line not split into streams yet counts at BD's estimate, so this can move the NCA
+      // A line not broken down yet counts at BD's estimate, so this can move the NCA
       if (typeof logNcaFromLines === 'function') logNcaFromLines(`BD: ${what}`);
       syncProjectFromLines();
       recalculateCommercial();

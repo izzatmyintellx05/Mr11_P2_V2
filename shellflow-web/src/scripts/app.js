@@ -527,6 +527,8 @@
       const rawStreams = document.getElementById('bd-streams-input').value;
       const rawBlocks = document.getElementById('bd-blocks-input').value;
       appState.streams = rawStreams.split(',').map(s => s.trim()).filter(Boolean);
+      // One stream per tower / block on BD's lines (18 Dec 2026)
+      if (typeof window.towerStreams === 'function' && (appState.mr11Lines || []).length) appState.streams = [...new Set(window.towerStreams().values())].sort((x, y) => parseFloat(x.replace(/\D/g, '')) - parseFloat(y.replace(/\D/g, '')));
       appState.blocks = rawBlocks.split(',').map(b => b.trim()).filter(Boolean);
       if (appState.streams.length === 0) appState.streams = ['Stream 1'];
       if (appState.blocks.length === 0) appState.blocks = ['Block A'];
