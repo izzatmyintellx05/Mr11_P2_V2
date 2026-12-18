@@ -678,6 +678,16 @@ test('Streams: only Shell Plan, Design and administrators split MR11 lines, and 
   }
   const state = await sp.call('GET', '/api/state');
   assert.strictEqual(state.data.sections.streams.data.streamPlan.split.L1[1].m2, 200);
+  // Since 18 Dec 2026 a piece is a building type of the line (the stream comes from its tower)
+  const typed = { streamPlan: { names: [], split: { L1: [{ id: 'L1', type: 'Typical floor', m2: 300 }, { id: 'L1-2', type: 'Floor 10-20', m2: 150 }] } } };
+  assert.deepStrictEqual((await sp.call('PUT', '/api/state', { changes: { streams: { baseVersion: base + 1, data: typed } } })).data.saved, ['streams']);
+  for (const wrong of [{ type: 'x'.repeat(81) }, { type: 5 }]) {
+    const data = { streamPlan: { names: [], split: { L1: [typed.streamPlan.split.L1[0], { id: 'L1-2', m2: 10, ...wrong }] } } };
+    const res = await sp.call('PUT', '/api/state', { changes: { streams: { baseVersion: base + 2, data } } });
+    assert.ok((res.data.invalid || []).some(x => x.section === 'streams'), JSON.stringify(wrong));
+  }
+  const after = await sp.call('GET', '/api/state');
+  assert.strictEqual(after.data.sections.streams.data.streamPlan.split.L1[1].type, 'Floor 10-20');
 });
 
 test('NCA: Shell Plan logs the actual NCA, and the first save of a never-saved NCA sets its history', async () => {

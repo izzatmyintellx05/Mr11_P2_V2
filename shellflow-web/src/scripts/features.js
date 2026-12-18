@@ -99,8 +99,7 @@
         ];
         case 3: return [
           check('Shell plan approved', () => val('sp-act-date'), 'Shell plan not approved yet'),
-          check('Every MR11 line split into streams', () => appState.mr11Lines.every(lineIsSplit),
-            () => `${count(appState.mr11Lines.filter(l => !lineIsSplit(l)).length, 'line', 'lines')} not split into streams yet`),
+          // Only some lines are broken down by building type (Phase 1), so that is not a step to finish
           check('Design complete', () => designIsComplete(), 'Design not complete yet'),
           check('Design final m² entered', () => (parseFloat(val('des-final-m2')) || 0) > 0, 'Design final m² not entered'),
           check('Accessories inside their SLA', () => !appState.items.some(i => !itemDone(i) && slaOf(i).over),

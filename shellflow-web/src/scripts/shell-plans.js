@@ -55,6 +55,8 @@
       window.mr11Lines = (orig => function () {
         return orig.apply(this, arguments).map(r => {
           if (!r || !r.isLive || !r._line) return r;
+          // A line Shell Plan broke down is one building type
+          if (r._line.buildingType) return { ...r, _bType: r._line.buildingType };
           const types = [...new Set(window.shellPlansFor(r._line.stream).map(p => p.type).filter(Boolean))].join(', ');
           return types ? { ...r, _bType: types } : r;
         });

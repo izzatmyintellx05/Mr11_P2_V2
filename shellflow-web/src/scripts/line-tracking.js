@@ -58,7 +58,7 @@
     // ---- The tracker on each department's page ----
     function lineLabel(r, i) {
       const l = r._line;
-      return `<span class="font-bold text-slate-900">Line ${i + 1}</span><span class="block text-slate-500">${esc([l.stream, l.blocks].filter(Boolean).join(' · '))}</span><span class="block text-slate-500">${esc(l.formwork || '')}</span>`;
+      return `<span class="font-bold text-slate-900">Line ${i + 1}</span><span class="block text-slate-500">${esc([l.stream, l.blocks, l.buildingType].filter(Boolean).join(' · '))}</span><span class="block text-slate-500">${esc(l.formwork || '')}</span>`;
     }
     function trackerCell(t, c, split, i) {
       const id = split._line.id;

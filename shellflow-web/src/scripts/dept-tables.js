@@ -73,7 +73,7 @@
         return [
           { label: 'Project Shortname', type: 'show', text: true, first: !everyLine, stick: true, shortEdit, value: r => r.shortName || '' },
           { label: 'Project Name', type: 'show', text: true, first: true, wide: true, value: r => r.customerProject.trim() },
-          { label: 'Stream', type: 'show', text: true, value: r => r._line.stream || '' },
+          { label: 'Stream', type: 'show', text: true, value: r => [r._line.stream, r._line.buildingType].filter(Boolean).join(' · ') },
           { label: 'Building Name', type: 'show', text: true, value: r => r._line.blocks || '' },
           { f: 'bType', label: 'Building Type', type: 'text', def: r => (other ? ownOf(r, other, 'bType') : '') || r._bType || '' },
           { f: 'track', label: 'Output Tracking', type: 'select', options: ['Normal', 'Spec', 'Refurbished'], def: r => (other ? ownOf(r, other, 'track') : '') || '' },

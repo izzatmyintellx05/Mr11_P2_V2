@@ -1118,6 +1118,10 @@
     .sf-lc-tick { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
     .sf-lc-tick input { width: 16px; height: 16px; }
     .sf-lc-props-rate { width: 100%; max-width: 240px; margin-left: 24px; }
+    .sf-sp-stream { display: grid; gap: 6px; }
+    .sf-sp-stream-h { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+    .sf-sp-stream-h > span:first-child { padding: 1px 8px; border-radius: 999px; background: var(--panel, #f1f5f9); border: 1px solid var(--joint); font-weight: 700; color: var(--ink); }
+    .sf-sp-stream-m2 { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--ink-3); }
     .sf-lc-need { border-color: var(--oxide) !important; background: var(--oxide-tint); }
 
     /* ---- Requests from the 2 Dec 2026 department meetings (meeting-features.js) ---- */
@@ -1412,6 +1416,44 @@
     /* While the page reloads for another project's card: only the dimmed "Opening ..." shows */
     html.sf-dc-switching { visibility: hidden; background: #5B6170; }
     html.sf-dc-switching::after { content: attr(data-dc-name); visibility: visible; position: fixed; z-index: 1001; top: 24px; left: 50%; transform: translateX(-50%); width: min(1100px, calc(100vw - 32px)); min-height: 340px; display: flex; align-items: center; justify-content: center; background: var(--ground, #F7F7F4); border-radius: 14px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.35); font: 600 14px/1.4 Inter, system-ui, sans-serif; color: #44474A; }
+    /* ---- The Design card, compact (18 Dec 2026): one part at a time under tabs, tighter fields and
+       spacing, so each part fits on a laptop screen without scrolling ---- */
+    #design-card-modal.sf-dc-overlay { padding: 12px; }
+    #design-card-modal .sf-dc-card { max-width: 1280px; max-height: calc(100vh - 24px); }
+    #design-card-modal .sf-dc-head { flex-wrap: wrap; gap: 8px 16px; padding: 8px 16px; }
+    #design-card-modal .sf-dc-head h2 { margin-right: auto; }
+    #design-card-modal .sf-dc-ctx { padding: 0 !important; border: 0; box-shadow: none; background: none; gap: 8px; }
+    #design-card-modal .sf-dc-ctx > div:first-child { display: none; }
+    #design-card-modal .sf-dc-ctx > div:last-child > div { display: flex; align-items: center; gap: 6px; }
+    #design-card-modal .sf-dc-ctx label { margin: 0 !important; font-size: 11px !important; text-transform: none; }
+    #design-card-modal .sf-dc-ctx select { min-height: 30px; padding: 2px 8px; font-size: 12.5px; }
+    #design-card-modal .sf-dc-tabs { display: flex; gap: 2px; padding: 0 12px; background: #FFFFFF; border-bottom: 1px solid var(--joint); overflow-x: auto; }
+    #design-card-modal .sf-dc-tab { display: flex; align-items: baseline; gap: 6px; padding: 9px 12px 7px; border: 0; border-bottom: 2px solid transparent; background: none; font-size: 13px; font-weight: 600; color: var(--ink-3); white-space: nowrap; cursor: pointer; }
+    #design-card-modal .sf-dc-tab:hover { color: var(--ink); }
+    #design-card-modal .sf-dc-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--verd, #2F6B5E); }
+    #design-card-modal .sf-dc-tab span { font-size: 11px; font-weight: 500; color: var(--ink-3); }
+    #design-card-modal .sf-dc-off { display: none !important; }
+    #design-card-modal .sf-dc-body { padding: 12px 16px; gap: 10px; }
+    #design-card-modal .sf-collapse-btn { display: none; }
+    #design-card-modal #design-workspace-content > * { padding: 12px 16px !important; }
+    #design-card-modal #design-workspace-content :is(.space-y-6, .space-y-5, .space-y-4, .space-y-3) > :not([hidden]) ~ :not([hidden]) { margin-top: 10px; }
+    #design-card-modal #design-workspace-content > * > .border-b { padding-bottom: 8px; }
+    #design-card-modal #design-workspace-content :is(h3.text-base, .sf-collapse-head h3) { font-size: 14px; }
+    #design-card-modal #design-workspace-content :is(.p-5, .p-4, .p-3\.5) { padding: 8px 12px; }
+    #design-card-modal .grid { gap: 8px 12px; }
+    #design-card-modal .sf-dc-dates { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    #design-card-modal :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(.sf-dc-ctx *) { min-height: 32px; padding: 4px 8px; border-radius: 6px; font-size: 13px; }
+    #design-card-modal textarea:not(td *) { min-height: 48px; }
+    #design-card-modal :is(label.block, .sf-collapsible label:not(:has(input[type="checkbox"])):not(.mf-form *)) { margin-bottom: 3px !important; font-size: 11.5px !important; }
+    #design-card-modal .mf-form { margin-top: 6px; padding: 8px; }
+    #design-card-modal .mf-form :is(.mf-in, .mf-btn) { min-height: 32px !important; }
+    #design-card-modal #approval-history { max-height: calc(100vh - 220px); overflow: auto; }
+    #design-card-modal :has(> #sp-load-output) { display: flex; align-items: baseline; gap: 8px; padding: 6px 12px; }
+    #design-card-modal #sp-streams .sf-lc-list { gap: 6px; }
+    #design-card-modal #sp-streams .sf-lc { gap: 6px; padding: 6px 10px; border-radius: 8px; }
+    #design-card-modal #sp-streams .sf-lc:not(:has(.space-y-2)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    #design-card-modal #sp-streams .sf-lc:not(:has(.space-y-2)) > div { flex-wrap: nowrap; }
+    #design-card-modal #sp-streams .sf-lc :is(input, select) { min-height: 30px; padding: 2px 8px; }
     .sf-dc-warn { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid #FCD34D; background: #FFFBEB; color: #78350F; }
     .sf-dc-warn[hidden] { display: none; }
     .sf-dc-warn h3 { margin: 0; font-size: 14px; font-weight: 700; }

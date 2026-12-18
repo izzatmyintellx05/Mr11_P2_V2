@@ -36,9 +36,66 @@
           <div class="sf-dc-wait" hidden><span class="sf-dc-spin" aria-hidden="true"></span><span data-dc-wait></span></div>
           <div class="sf-dc-body"><div class="sf-dc-warn" role="alert" hidden></div></div></div>`;
       const bodyEl = modal.querySelector('.sf-dc-body');
-      bodyEl.append(context, work);
+      bodyEl.append(work);
       panel.append(modal);
       let back = null;
+
+      // Compact card (Aiteswar, 18 Dec 2026): the stream and block pickers sit in the card's header, and
+      // the card shows one part at a time under tabs, so each part fits on the screen
+      const head = modal.querySelector('.sf-dc-head');
+      context.classList.add('sf-dc-ctx');
+      head.insertBefore(context, head.querySelector('[data-dc-close]'));
+      const tabBar = document.createElement('div');
+      tabBar.className = 'sf-dc-tabs';
+      tabBar.setAttribute('role', 'tablist');
+      tabBar.setAttribute('aria-label', 'Parts of the card');
+      head.after(tabBar);
+      // The approval history (every project) gets a tab of its own, so the Shell Plan tab fits
+      const hist = $c('approval-history') && $c('approval-history').parentElement;
+      if (hist) {
+        const box = document.createElement('div');
+        box.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
+        box.append(hist);
+        work.append(box);
+      }
+      const partOf = id => { const el = $c(id); return el && el.closest('#design-workspace-content > *'); };
+      const valueOf = id => ($c(id) || {}).value || '';
+      const PARTS = [
+        { key: 'shell', label: '1. Shell Plan', el: () => partOf('sp-plans'), note: () => valueOf('sp-rev-select') },
+        { key: 'streams', label: 'Streams & building types', el: () => partOf('sp-streams') },
+        { key: 'design', label: '2. Design', el: () => partOf('des-status'), note: () => valueOf('des-status') },
+        { key: 'items', label: '3. Accessories & holing', el: () => partOf('items-table') },
+        { key: 'history', label: 'Approval history', el: () => partOf('approval-history') }
+      ];
+      const TAB_KEY = 'mf.designCardTab';
+      let tab = 'shell';
+      try { tab = sessionStorage.getItem(TAB_KEY) || tab; } catch {}
+      function showTab() {
+        const parts = PARTS.filter(p => p.el());
+        if (!parts.some(p => p.key === tab)) tab = parts.length ? parts[0].key : tab;
+        parts.forEach(p => p.el().classList.toggle('sf-dc-off', p.key !== tab));
+        const html = parts.map(p => {
+          const note = p.note ? p.note() : '';
+          return `<button type="button" role="tab" id="dc-tab-${p.key}" data-dc-tab="${p.key}" aria-selected="${p.key === tab}" tabindex="${p.key === tab ? 0 : -1}" class="sf-dc-tab">${p.label}${note ? `<span>${esc(note)}</span>` : ''}</button>`;
+        }).join('');
+        if (tabBar.innerHTML !== html) tabBar.innerHTML = html;
+      }
+      function pickTab(key, focus) {
+        tab = key;
+        try { sessionStorage.setItem(TAB_KEY, key); } catch {}
+        showTab();
+        bodyEl.scrollTop = 0;
+        if (focus) $c(`dc-tab-${key}`)?.focus();
+      }
+      tabBar.addEventListener('click', e => { const b = e.target.closest('[data-dc-tab]'); if (b) pickTab(b.dataset.dcTab); });
+      // Left and right arrows move between the tabs
+      tabBar.addEventListener('keydown', e => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const keys = [...tabBar.querySelectorAll('[data-dc-tab]')].map(b => b.dataset.dcTab);
+        const i = keys.indexOf(tab);
+        pickTab(keys.at((i + (e.key === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length), true);
+        e.preventDefault();
+      });
 
       // The card's own heading names the project it shows (it is filled in as the project loads)
       const setTitle = () => { $c('dc-title').textContent = `${(title.textContent || '').trim() || 'Project'}: card`; };
@@ -70,6 +127,7 @@
         bodyEl.hidden = false;
         setTitle();
         setWarning();
+        showTab();
         modal.hidden = false;
         document.body.classList.add('sf-dc-on');
         // Its sections open in full here, whatever was folded before
@@ -87,7 +145,7 @@
         if (typeof refreshAll === 'function') refreshAll();
       }
       window.openDesignCard = open;
-      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!modal.hidden && !bodyEl.hidden) { setTitle(); setWarning(); } return out; })(window.refreshAll);
+      window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); if (!modal.hidden && !bodyEl.hidden) { setTitle(); setWarning(); showTab(); } return out; })(window.refreshAll);
 
       document.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('[data-dc-open]');
