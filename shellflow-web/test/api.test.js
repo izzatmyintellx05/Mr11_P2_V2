@@ -662,6 +662,43 @@ test('Lost projects: BD and administrators may mark and revive them, and bad rec
   assert.strictEqual(state.data.sections.projects.data.projects.length, 2);
 });
 
+test('Completed projects and the recycle bin: administrators only, and deleting for good removes the project', async () => {
+  const bd = await signedInUser('bd.bin@example.com', ['BD']);
+  const boss = await signedInUser('admin.bin@example.com', ['ADMIN']);
+  const projects = [{ id: 'P1', name: 'Skyline Tower Phase 2', createdAt: '' }, { id: 'PB1', name: 'Bay View', createdAt: '2026-12-01' }, { id: 'PB2', name: 'Hill Crest', createdAt: '2026-12-02' }];
+  const rec = { date: '2026-12-18', by: 'Admin', name: 'Bay View', projectNo: '260020', ncaM2: 800, value: 120000 };
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { projects: { baseVersion: v.data.versions.projects || 0, data } } }));
+  assert.deepStrictEqual((await put(bd, { projects, lost: {} })).data.saved, ['projects']);
+  // BD keeps the project list but cannot delete or complete a project
+  assert.ok(((await put(bd, { projects, lost: {}, deleted: { PB1: rec } })).data.invalid || []).some(x => x.section === 'projects'));
+  assert.ok(((await put(bd, { projects, lost: {}, completed: { PB1: rec } })).data.invalid || []).some(x => x.section === 'projects'));
+  // An administrator completes one and deletes another; bad records are refused
+  assert.deepStrictEqual((await put(boss, { projects, lost: {}, completed: { PB2: { ...rec, name: 'Hill Crest' } }, deleted: { PB1: rec } })).data.saved, ['projects']);
+  for (const wrong of [{ date: '18/12/2026' }, { ncaM2: -1 }, { value: '1' }]) {
+    assert.ok(((await put(boss, { projects, lost: {}, deleted: { PB1: { ...rec, ...wrong } } })).data.invalid || []).some(x => x.section === 'projects'), JSON.stringify(wrong));
+  }
+  assert.ok(((await put(boss, { projects, lost: {}, deleted: { PB1: rec }, completed: { PB1: rec } })).data.invalid || []).some(x => x.section === 'projects'));
+  // BD's later saves keep the administrator's lists as they are
+  let data = (await bd.call('GET', '/api/state')).data.sections.projects.data;
+  assert.deepStrictEqual((await put(bd, data)).data.saved, ['projects']);
+  // The project's own data, to be removed when it is deleted for good
+  assert.deepStrictEqual((await boss.call('PUT', '/api/state', { changes: { 'form_bd@PB1': { baseVersion: 0, data: { values: { 'bd-project-name': 'Bay View' } } } } })).data.saved, ['form_bd@PB1']);
+  // Only an administrator deletes for good, and only a project in the recycle bin
+  assert.strictEqual((await bd.call('POST', '/api/projects/PB1/purge', {})).status, 403);
+  assert.strictEqual((await boss.call('POST', '/api/projects/PB2/purge', {})).status, 400);
+  const res = await boss.call('POST', '/api/projects/PB1/purge', {});
+  assert.strictEqual(res.status, 200);
+  const state = (await boss.call('GET', '/api/state')).data.sections;
+  assert.strictEqual(state['form_bd@PB1'], undefined);
+  data = state.projects.data;
+  assert.deepStrictEqual(data.purged, ['PB1']);
+  assert.deepStrictEqual(data.deleted, {});
+  assert.ok(!data.projects.some(p => p.id === 'PB1'));
+  assert.ok(data.completed.PB2);
+  // Nobody changes the deleted-for-good list by saving
+  assert.ok(((await put(boss, { ...data, purged: [] })).data.invalid || []).some(x => x.section === 'projects'));
+});
+
 test('Streams: only Design and administrators break MR11 lines down, and bad breakdowns are refused', async () => {
   const sp = await signedInUser('design.streams@example.com', ['DESIGN']);
   const shell = await signedInUser('shellplan.streams@example.com', ['SHELLPLAN']);
@@ -871,6 +908,7 @@ test('Shell plans: streams are approved on their own, and an approved revision i
   const two = { id: 'sp-2', stream: 'Stream 2', type: 'Podium', revs: [open] };
   const put = (who, version, shellPlans) => who.call('PUT', '/api/state', { changes: { 'shell@REV1': { baseVersion: version, data: { shellRevisions: [], levels: [], shellPlans } } } });
   const refused = async (who, version, plans) => assert.ok(((await put(who, version, plans)).data.invalid || []).length, JSON.stringify(plans));
+  const who = (c, version, plans) => put(c, version, plans);
   assert.deepStrictEqual((await put(bd, 0, [one([open]), two])).data.denied, ['shell@REV1']);
   assert.deepStrictEqual((await put(sp, 0, [one([open]), two])).data.saved, ['shell@REV1']);
   // Letters in order, a real status, an approval with a date, and no next letter before approval
@@ -881,6 +919,24 @@ test('Shell plans: streams are approved on their own, and an approved revision i
   for (const who of [sp, admin]) {
     for (const plans of [[one([open]), two], [one([{ ...a, date: '2026-12-15' }]), two], [{ ...one([a]), type: 'Other' }, two], [two], []]) await refused(who, 2, plans);
   }
-  // A customer change adds B and keeps A
+  // A customer change adds B and keeps A (plans saved before 18 Dec 2026)
   assert.deepStrictEqual((await put(sp, 2, [one([a, b]), two])).data.saved, ['shell@REV1']);
+  // Revision letters from 18 Dec 2026: not approved and resubmitted is the next letter, changes after
+  // approval add a second letter, and a rejected two-letter revision moves its second letter
+  const no = rev => ({ rev, status: 'Not Approved', date: '', remarks: '', by: 'S', sent: true });
+  const ok = rev => ({ rev, status: 'Approved', date: '2026-12-17', remarks: '', by: 'S', sent: true });
+  const sub = rev => ({ rev, status: 'Submitted', date: '', remarks: '', by: 'S', sent: true });
+  const tbs = rev => ({ rev, status: 'To Be Submitted', date: '', remarks: '', by: 'S' });
+  const part = (n, revs) => ({ id: `sp-x${n}`, stream: '', type: `Part ${n}`, revs });
+  const kept = [one([a, b]), two];
+  let v = 3;
+  for (const [n, revs] of [[tbs('A')], [no('A'), sub('B')], [no('A'), ok('B'), tbs('BA')], [no('A'), ok('B'), no('BA'), sub('BB')], [ok('A'), ok('AA'), sub('AB')]].entries()) {
+    kept.push(part(n, revs));
+    assert.deepStrictEqual((await who(sp, v, kept)).data.saved, ['shell@REV1'], JSON.stringify(revs));
+    v++;
+  }
+  // Wrong letters, an open revision before the newest, Not Approved as the newest and a bad status are refused
+  for (const revs of [[no('A'), sub('C')], [ok('A'), sub('B'), sub('C')], [ok('A'), sub('AA'), sub('AB')], [no('A')], [no('A'), sub('BA')], [ok('A'), { ...sub('AA'), status: 'Done' }]]) await refused(sp, v, [...kept, part(9, revs)]);
+  // A rejected revision is frozen like an approved one
+  await refused(sp, v, kept.map((p, i) => (i === 3 ? part(1, [{ ...no('A'), remarks: 'Changed' }, sub('B')]) : p)));
 });

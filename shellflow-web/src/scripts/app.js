@@ -1975,8 +1975,7 @@
       document.body.appendChild(tip);
       window.chartTip = tip;
       document.addEventListener('pointermove', e => {
-        // Only chart shapes: the "!" tips (info-tips.js) use data-tip too and have their own pop-up
-        const el = e.target.closest?.('svg [data-tip]');
+        const el = e.target.closest?.('[data-tip]');
         document.querySelectorAll('.chart-cross').forEach(c => c.setAttribute('visibility', 'hidden'));
         if (!el) { tip.classList.add('hidden'); return; }
         tip.textContent = el.dataset.tip;
@@ -2485,7 +2484,7 @@
 
     // Shell Plan approval history, newest first, with a project picker
     function renderApprovalHistory() {
-      const own = (appState.shellPlans || []).flatMap(p => p.revs.filter(x => x.status === 'Approved').map(x => ({ project: appState.projectName, no: appState.projectNo, stream: p.stream || 'All', type: p.type, status: x.status, revision: x.rev, approved: x.date, submitted: $('sp-sub-date').value, seen: x.date })));
+      const own = (appState.shellPlans || []).flatMap(p => p.revs.filter(x => x.status === 'Approved').map(x => ({ project: appState.projectName, no: appState.projectNo, stream: 'Whole project', type: p.type, status: x.status, revision: x.rev, approved: x.date, submitted: $('sp-sub-date').value, seen: x.date })));
       const live = appState.shellRevisions.filter(x => /^(Approved|Reapprove)$/.test(x.status)).map(x => ({ project: appState.projectName, no: appState.projectNo, stream: rowStreamNo(mr11RowsKeepLive()[0]), status: x.status, revision: window.revLetter(x.rev), approved: x.status === 'Approved' ? x.date : '', submitted: $('sp-sub-date').value, seen: x.date }));
       const samples = referenceMR11Projects.filter(r => !r.deleted).flatMap(r => (r.approvals || []).map(a => ({ project: r.customerProject.trim(), no: r.projectNo, stream: r.stream, ...a })));
       const all = [...own, ...live, ...samples].sort((a, b) => String(b.seen).localeCompare(String(a.seen)));

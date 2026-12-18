@@ -8,12 +8,12 @@
     // =========================================================================
     (function () {
       const attr = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-      window.tip = (text, label = 'About this') => (text ? `<button type="button" class="sf-i" data-tip="${attr(text)}" aria-label="${attr(label)}: ${attr(text)}"></button>` : '');
+      window.tip = (text, label = 'About this') => (text ? `<button type="button" class="sf-i" data-info="${attr(text)}" aria-label="${attr(label)}: ${attr(text)}"></button>` : '');
       function tipButton(text) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'sf-i';
-        b.dataset.tip = text;
+        b.dataset.info = text;
         b.setAttribute('aria-label', `About this: ${text}`);
         return b;
       }
@@ -37,7 +37,7 @@
       function show(b) {
         if (current && current !== b) current.removeAttribute('aria-describedby');
         current = b;
-        pop.textContent = b.dataset.tip || '';
+        pop.textContent = b.dataset.info || '';
         pop.hidden = false;
         b.setAttribute('aria-describedby', 'sf-i-pop');
         place(b);
@@ -73,7 +73,7 @@
       const textOf = el => el.textContent.trim().replace(/\s+/g, ' ');
       function addTip(heading, text) {
         if (!heading || !text) return;
-        const had = [...heading.querySelectorAll(':scope > .sf-i')].find(b => b.dataset.tip === text);
+        const had = [...heading.querySelectorAll(':scope > .sf-i')].find(b => b.dataset.info === text);
         if (!had) heading.append(tipButton(text));
       }
       function tipify() {

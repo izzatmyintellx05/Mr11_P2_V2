@@ -1430,7 +1430,7 @@
       .dc-cols-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
       .dc-span-2 { grid-column: span 2; }
       .dc-add { grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr) minmax(0, 1.4fr) minmax(0, 0.8fr) auto; align-items: end; }
-      .dc-inline-add { grid-template-columns: minmax(0, 200px) minmax(0, 280px) auto; justify-content: start; }
+      .dc-inline-add { grid-template-columns: minmax(0, 320px) auto; justify-content: start; }
     }
     .dc-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .dc-l { display: flex; align-items: center; gap: 5px; }
@@ -1476,12 +1476,33 @@
     .dc-sub td { padding-top: 2px; border-bottom-color: var(--joint); }
     .dc-rev { display: inline-block; min-width: 20px; margin-right: 3px; padding: 0 5px; border-radius: 4px; border: 1px solid var(--joint); text-align: center; font-size: 11.5px; color: var(--ink-3); }
     .dc-rev.is-frozen { background: var(--verd-tint); border-color: #A7F3D0; color: var(--verd-deep); }
+    .dc-rev.is-rejected { background: var(--oxide-tint); border-color: #FCA5A5; color: var(--oxide); text-decoration: line-through; }
     .dc-rev.is-now { font-weight: 700; color: var(--ink); border-color: var(--ink-3); }
     #design-card-modal #approval-history { max-height: calc(100vh - 230px); overflow: auto; padding: 0 16px 14px; }
     #design-card-modal .dc-sec > .mf-nca-warn, #design-card-modal .dc-sec > [class*="warn"]:not(.dc-chip) { margin: 12px 16px 0; }
     #design-card-modal .dc-sec > .overflow-x-auto { padding: 4px 16px 14px; }
     #design-card-modal .dc-sec > .dc-empty { padding: 12px 16px; }
     #design-card-modal .sf-dc-head .sf-dc-ctx[hidden] { display: none !important; }
+
+    /* ---- Completed projects and the recycle bin, by the MR11 toolbar (18 Dec 2026) ---- */
+    .sf-pj-acts { display: flex; gap: 4px; margin-top: 4px; }
+    .sf-pj-btn { padding: 1px 7px; border: 1px solid var(--joint); border-radius: 4px; background: var(--face); font-size: 10.5px; font-weight: 600; line-height: 1.6; color: var(--ink-2); cursor: pointer; }
+    .sf-pj-btn.is-done:hover { border-color: var(--verd); color: var(--verd); background: var(--verd-tint); }
+    .sf-pj-btn.is-del:hover { border-color: var(--oxide); color: var(--oxide); background: var(--oxide-tint); }
+    .sf-pj-panel { box-sizing: border-box; width: 100%; flex: 1 0 100%; margin-top: 8px; padding: 12px 14px; border: 1px solid var(--joint); border-radius: 10px; background: var(--face); }
+    .sf-pj-panel[hidden] { display: none; }
+    .sf-pj-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+    .sf-pj-head h3 { display: flex; align-items: center; margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+    .sf-pj-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .sf-pj-table th { padding: 6px 8px; text-align: left; font-size: 11px; font-weight: 600; color: var(--ink-3); border-bottom: 1px solid var(--joint); white-space: nowrap; }
+    .sf-pj-table td { padding: 7px 8px; border-bottom: 1px solid var(--joint-soft); color: var(--ink); vertical-align: middle; }
+    .sf-pj-table .sf-num { text-align: right; font-variant-numeric: tabular-nums; }
+    .sf-pj-cell-acts { white-space: nowrap; text-align: right; }
+    .sf-pj-cell-acts .sf-btn + .sf-btn { margin-left: 6px; }
+    .sf-pj-danger { color: var(--oxide) !important; border-color: #FCA5A5 !important; }
+    .sf-pj-danger:hover { background: var(--oxide-tint) !important; }
+    .sf-pj-now { margin-left: 4px; font-size: 11px; color: var(--ink-3); }
+    .sf-pj-empty { margin: 0; font-size: 12.5px; color: var(--ink-3); }
 
     /* ---- "!" tips: the explanation shows on hover or focus (18 Dec 2026) ---- */
     .sf-i { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; padding: 0; border: 1px solid #C9C9C2; border-radius: 50%; background: var(--face); color: var(--ink-3); font: 700 10px/1 var(--font); vertical-align: middle; cursor: help; text-transform: none; letter-spacing: 0; }

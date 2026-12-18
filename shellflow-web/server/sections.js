@@ -87,6 +87,10 @@ const list = (data, key) => {
   return v;
 };
 // 0 is A, 25 is Z, 26 is AA
+// A shell plan revision's statuses; Not Approved is a revision sent back and resubmitted as the next one
+const SHELL_STATUS = ['To Be Submitted', 'Pending Consultant Drawings', 'Submitted', 'To Be Approved', 'Approved', 'Not Approved'];
+const stepLetter = c => (c === 'Z' ? 'Z' : String.fromCharCode(c.charCodeAt(0) + 1));
+const nextRevision = (rev, afterApproval) => (rev.length === 1 ? (afterApproval ? `${rev}A` : stepLetter(rev)) : rev.slice(0, -1) + stepLetter(rev.slice(-1)));
 const revLetter = n => (n < 26 ? String.fromCharCode(65 + n) : revLetter(Math.floor(n / 26) - 1) + revLetter(n % 26));
 const object = data => { if (!data || typeof data !== 'object' || Array.isArray(data)) fail('Expected an object'); return data; };
 
@@ -226,6 +230,23 @@ const VALIDATORS = {
         if (!ok) fail('A lost project is not valid');
       });
     }
+    // Projects in the recycle bin and completed projects, by project id: who, when, and the project's
+    // name and figures that day (18 Dec 2026). purged lists the ids deleted for good.
+    ['deleted', 'completed'].forEach(key => {
+      const v = d[key];
+      if (v === undefined) return;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) fail('That project list is not valid');
+      const entries = Object.entries(v);
+      if (entries.length > 200) fail('There are too many projects in that list');
+      entries.forEach(([id, r]) => {
+        const ok = SAFE_KEY.test(id) && r && typeof r === 'object' && !Array.isArray(r) && DATE.test(String(r.date || ''))
+          && typeof r.by === 'string' && r.by.length <= 120 && isText(r.name, 160) && isText(r.projectNo, 40)
+          && isNum(r.ncaM2) && r.ncaM2 >= 0 && isNum(r.value) && r.value >= 0;
+        if (!ok) fail(key === 'deleted' ? 'A deleted project is not valid' : 'A completed project is not valid');
+      });
+    });
+    if (d.deleted && d.completed && Object.keys(d.deleted).some(id => d.completed[id])) fail('A project cannot be both deleted and completed');
+    if (d.purged !== undefined && (!Array.isArray(d.purged) || d.purged.length > 500 || !d.purged.every(id => typeof id === 'string' && SAFE_KEY.test(id)))) fail('The deleted project list is not valid');
   },
   summary(d) {
     if (JSON.stringify(d).length > 400000) fail('The project summary is too large');
@@ -236,16 +257,24 @@ const VALIDATORS = {
     list(d, 'shellRevisions').forEach(r => {
       if (!Number.isInteger(r.rev) || !isText(r.status, 60) || !isText(r.date, 20) || !isText(r.remarks, 500)) fail('A Shell Plan revision is not valid');
     });
-    // Each stream and building type's shell plan, with its lettered revisions (A, B, C ...): only the
-    // newest can still be open
+    // Each building part's shell plan, with its revisions: only the newest can still be open; the
+    // earlier ones are approved or not approved. Revision letters (18 Dec 2026): A, then after a
+    // rejection the next letter (B), after an approval a second letter (BA), and a two-letter revision
+    // moves its second letter (BA -> BB). Plans saved before kept A, B, C after each approval.
     const plans = list(d, 'shellPlans');
     if (plans.length > 300) fail('There are too many shell plans');
+    const revOk = (r, i, revs) => {
+      if (!r || typeof r.rev !== 'string') return false;
+      if (i === 0) return r.rev === 'A';
+      const prev = revs[i - 1], approved = prev.status === 'Approved';
+      return r.rev === nextRevision(prev.rev, approved) || (approved && r.rev === revLetter(i) && revs.slice(0, i).every(x => x.status === 'Approved'));
+    };
     plans.forEach(p => {
       const ok = p && SAFE_KEY.test(String(p.id || '')) && typeof p.stream === 'string' && p.stream.length <= 60 && typeof p.type === 'string' && p.type.trim() && p.type.length <= 80
-        && Array.isArray(p.revs) && p.revs.length > 0 && p.revs.length <= 100 && p.revs.every((r, i) => r && r.rev === revLetter(i)
-          && ['Pending Consultant Drawings', 'Submitted', 'To Be Approved', 'Approved'].includes(r.status)
+        && Array.isArray(p.revs) && p.revs.length > 0 && p.revs.length <= 100 && p.revs.every((r, i) => revOk(r, i, p.revs)
+          && SHELL_STATUS.includes(r.status) && (r.sent === undefined || typeof r.sent === 'boolean')
           && (DATE.test(String(r.date || '')) || (r.date === '' && r.status !== 'Approved')) && isText(r.remarks, 500) && isText(r.by, 120)
-          && (i === p.revs.length - 1 || r.status === 'Approved'));
+          && (i === p.revs.length - 1 ? r.status !== 'Not Approved' : ['Approved', 'Not Approved'].includes(r.status)));
       if (!ok) fail('A shell plan is not valid');
     });
     if (new Set(plans.map(p => p.id)).size !== plans.length) fail('A shell plan is not valid');
@@ -501,10 +530,16 @@ function checkRoleRules(name, before, after, user, newProject) {
   if (name === 'shell') {
     const next = new Map((after.shellPlans || []).map(p => [p.id, p]));
     (before?.shellPlans || []).forEach(p => (p.revs || []).forEach((r, i) => {
-      if (r.status !== 'Approved') return;
+      if (r.status !== 'Approved' && r.status !== 'Not Approved') return;
       const now = next.get(p.id);
       if (!now || now.stream !== p.stream || now.type !== p.type || !same(now.revs[i], r)) fail(`Revision ${r.rev} is approved and frozen. Start the next revision instead`);
     }));
+  }
+  // Only an administrator deletes, completes, restores or reopens a project. Deleting for good is the
+  // server's own step (POST /api/projects/:id/purge), so no save changes that list
+  if (name === 'projects') {
+    if (!admin && ['deleted', 'completed'].some(k => !same(before?.[k] || {}, after[k] || {}))) fail('Only an administrator can delete, complete or restore a project');
+    if (!same(before?.purged || [], after.purged || [])) fail('A project is deleted for good from the recycle bin');
   }
   if (name === 'approvals' && !admin) {
     const old = new Map((before?.approvals || []).map(a => [a.id, a]));
@@ -564,4 +599,4 @@ function validateSection(fullName, data, before, user) {
   checkRoleRules(name, before, data, user, name !== fullName);
 }
 
-module.exports = { SECTION_WRITERS, MERGED_LISTS, ATTACH_DEPTS, canWrite, validateSection, mergeList, mergeComments };
+module.exports = { SECTION_WRITERS, MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, mergeList, mergeComments };
