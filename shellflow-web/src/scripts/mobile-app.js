@@ -36,10 +36,9 @@
       function work() {
         const w = myWork(computeAlerts());
         const admin = myRoles().includes('ADMIN');
-        const bank = has('FINANCE') ? appState.bankLines.filter(l => l.status === 'OPEN') : [];
         const approvals = admin ? appState.approvals.filter(a => a.status === 'PENDING') : [];
         const alerts = w.mine.filter(a => a.decision !== 'RESOLVED');
-        return { approvals, bank, due: w.due, waiting: w.waiting, alerts, toDecide: approvals.length + bank.length + w.due.filter(r => r.state === 'OVERDUE').length };
+        return { approvals, due: w.due, waiting: w.waiting, alerts, toDecide: approvals.length + w.due.filter(r => r.state === 'OVERDUE').length };
       }
 
       // ---------------- The things to key in ----------------
@@ -87,54 +86,6 @@
             const ok = recordPanelActuals({ codesText: f.get('codes'), stage: 'PRODUCED', date: f.get('date'), sourceType: 'Photo', evidence: fileName(f.get('photo')), reason: '', source: 'Mobile' });
             return ok ? 'Panel actuals saved.' : false;
           }
-        },
-        {
-          id: 'site', icon: 'hard-hat', title: 'Site progress', hint: 'm² installed, with a photo', roles: ['SITE', 'DISPATCH'],
-          render() {
-            return field('Tower / block', select('block', (appState.blocks || []).map(b => [b, b])))
-              + field('Installed (m²)', input('m2', 'number', 'inputmode="decimal" step="0.01" min="0" required'))
-              + field('Photo', photo('photo'))
-              + field('Or a reference', input('ref', 'text', 'placeholder="Delivery order, WhatsApp, etc."'), 'A photo or a reference is needed.')
-              + field('Note', input('note', 'text', 'maxlength="200"'));
-          },
-          save(f) {
-            const m2 = num(f.get('m2'));
-            if (!(m2 > 0)) return notify('Enter the m² as a number above 0.', 'error');
-            const evidence = fileName(f.get('photo')) || String(f.get('ref') || '').trim();
-            const ok = recordSiteProgress({ m2, where: f.get('block'), note: String(f.get('note') || ''), evidence, source: 'Mobile', lorry: '' });
-            return ok ? 'Site progress saved.' : false;
-          }
-        },
-        {
-          id: 'payment', icon: 'wallet', title: 'Payment landed', hint: 'Tell Finance a payment came in', roles: ['FINANCE', 'BD'],
-          render() {
-            return field('Project', select('row', projects().map(r => [r.key, r.customerProject.trim()])))
-              + field('Amount (USD)', input('amount', 'number', 'inputmode="decimal" step="0.01" min="0" required'))
-              + field('Reference', input('ref', 'text', 'placeholder="TT number or bank advice" maxlength="80"'));
-          },
-          save(f) {
-            const amount = num(f.get('amount'));
-            if (!(amount > 0)) return notify('Enter the amount as a number above 0.', 'error');
-            const row = projects().find(r => r.key === f.get('row'));
-            if (!row) return notify('Pick a project.', 'error');
-            const ref = String(f.get('ref') || '').trim();
-            addBankLine({ date: DEMO_TODAY, ref: ref || 'MOBILE-REPORT', amount, desc: `${row.customerProject.trim().toUpperCase()} ${row.projectNo}`, source: 'Mobile' });
-            appState.updates.unshift({ kind: 'PAYMENT', row: row.customerProject.trim(), detail: `${formatUSD(amount)} reported from the field`, sourceType: 'Document Link', ref, source: 'Mobile', who: ROLES[appState.role], when: nowStamp(), urgent: true });
-            refreshAll();
-            return 'Sent to Finance to confirm.';
-          }
-        },
-        {
-          id: 'green', icon: 'traffic-cone', title: 'Green to load?', hint: 'Check a project before loading', roles: ['DISPATCH', 'PRODUCTION', 'SITE'], check: true,
-          render() {
-            const key = ui.greenRow || (projects()[0] || {}).key;
-            const g = key ? gateFor(key) : null;
-            if (!g) return '<p class="ma-empty">No projects yet.</p>';
-            const state = g.green ? ['ok', 'Green: OK to load'] : g.released ? ['ok', 'Released by an administrator'] : ['bad', 'Not green: check before loading'];
-            return field('Project', select('row', projects().map(r => [r.key, r.customerProject.trim()]), key).replace('<select', '<select data-ma-green'))
-              + `<div class="ma-verdict is-${state[0]}">${ic(state[0] === 'ok' ? 'circle-check' : 'circle-x')}${state[1]}</div>`
-              + `<ul class="ma-checks">${g.checks.map(c => `<li class="${c.pass ? 'is-ok' : 'is-bad'}">${ic(c.pass ? 'check' : 'x')}<span>${H(c.name)}</span></li>`).join('')}</ul>`;
-          }
         }
       ];
       const myForms = () => FORMS.filter(f => has(...f.roles));
@@ -170,7 +121,7 @@
         const f = FORMS.find(x => x.id === ui.form);
         return `<button type="button" class="ma-back" data-ma-form="">${ic('chevron-left')}Key in</button>
           <form class="ma-form" data-ma-save="${f.id}" novalidate><h1>${H(f.title)}</h1>${f.render()}
-          ${f.check ? '' : `<button type="submit" class="ma-btn is-primary is-big">${ic('check')}Save</button>`}</form>`;
+          <button type="submit" class="ma-btn is-primary is-big">${ic('check')}Save</button></form>`;
       }
       function approveScreen(w) {
         const approvals = w.approvals.map(a => card({
@@ -179,25 +130,15 @@
           body: `<p>${a.type === 'DELETE' ? 'Delete this row' : `${H(MR11_FIELD_LABELS[a.field] || a.field)}: <s>${H(a.before)}</s> → <b>${H(a.value)}</b>`}</p>${a.reason ? `<p class="ma-quote">${H(a.reason)}</p>` : ''}`,
           actions: [['Reject', 'reject', a.id], ['Approve', 'approve', a.id, true]]
         }));
-        const bank = w.bank.map(l => {
-          const m = scoreBankLine(l);
-          return card({
-            tone: 'decide', title: `${formatUSD(l.amount)} received`,
-            meta: `${l.ref || l.id} · ${fmtDate(l.date) || 'no date'} · ${l.source || 'Bank'}`,
-            body: m.target ? `<p>Looks like <b>${H(m.target.label)}</b> · ${m.score}% match${m.score < 60 ? ': check before confirming' : ''}</p>` : '<p>No payment line matches it yet. Match it on the website.</p>',
-            actions: m.target ? [['Not ours', 'notours', l.id], ['Confirm', 'confirm', l.id, true]] : [['Not ours', 'notours', l.id]]
-          });
-        });
         const due = w.due.map(r => card({
           tone: r.state === 'OVERDUE' ? 'bad' : 'warn', title: r.title,
           meta: `${ROLES[r.dept] || r.dept} · ${r.left < 0 ? `${plural(-r.left, 'day')} overdue` : r.left === 0 ? 'due today' : `due in ${plural(r.left, 'day')}`}`,
           actions: [['Mark done', 'done', r.id, true]]
         }));
         const waiting = w.waiting.map(a => card({ title: `${rowLabel(a.row)}: ${a.type === 'DELETE' ? 'delete row' : MR11_FIELD_LABELS[a.field] || a.field}`, meta: `Sent ${a.when} · waiting for an administrator` }));
-        const empty = !approvals.length && !bank.length && !due.length && !waiting.length;
+        const empty = !approvals.length && !due.length && !waiting.length;
         return empty ? `<div class="ma-clear">${ic('circle-check-big')}<h1>All clear</h1><p>Nothing is waiting on you.</p></div>`
           : (myRoles().includes('ADMIN') ? section('Changes to approve', approvals, 'No changes waiting.') : '')
-          + (has('FINANCE') ? section('Payments to confirm', bank, 'No bank lines waiting.') : '')
           + section('Dates due', due, 'No dates due in the next few days.')
           + (waiting.length ? section('Sent by you, waiting', waiting, '') : '');
       }
@@ -294,8 +235,6 @@
           switch (act.dataset.maAct) {
             case 'approve': decideApproval(n, true); break;
             case 'reject': decideApproval(n, false); break;
-            case 'confirm': confirmBankLine(n); break;
-            case 'notours': rejectBankLine(n); break;
             case 'done': doneReminder(id); break;
             case 'seen': decideAlert(id, 'SEEN'); break;
             case 'resolve': decideAlert(id, 'RESOLVED'); break;
@@ -306,7 +245,6 @@
           render();
         });
         root.addEventListener('change', e => {
-          if (e.target.matches('[data-ma-green]')) { ui.greenRow = e.target.value; render(); return; }
           if (e.target.closest('form [data-ma-day]') || e.target.closest('form')?.querySelector('[data-ma-day]')) dayNote();
         });
         root.addEventListener('submit', e => {

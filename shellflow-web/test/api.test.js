@@ -185,27 +185,27 @@ test('alerts: heads switch them per person for their own departments only, and s
   await admin.call('PATCH', `/api/users/${head.id}`, { headOf: ['DISPATCH'] });
   const set = (who, id, off) => who.call('PUT', `/api/department/users/${id}/alerts`, { off });
   // Members and people outside the departments they head are refused
-  assert.strictEqual((await set(both, head.id, ['DISPATCH_NOT_READY'])).status, 403);
+  assert.strictEqual((await set(both, head.id, ['ACCESSORY_SLA'])).status, 403);
   assert.strictEqual((await set(head, other.id, ['LME_NO_RATE'])).status, 403);
   // Only known kinds of alert, each once
   assert.strictEqual((await set(head, both.id, ['NOT_A_RULE'])).status, 400);
-  assert.strictEqual((await set(head, both.id, ['DISPATCH_NOT_READY', 'DISPATCH_NOT_READY'])).status, 400);
+  assert.strictEqual((await set(head, both.id, ['ACCESSORY_SLA', 'ACCESSORY_SLA'])).status, 400);
   // A Dispatch alert can be switched off; a Planning-only alert cannot (they head Dispatch, not Planning)
-  const done = await set(head, both.id, ['DISPATCH_NOT_READY']);
+  const done = await set(head, both.id, ['ACCESSORY_SLA']);
   assert.strictEqual(done.status, 200);
-  assert.deepStrictEqual(done.data.user.alertsOff, ['DISPATCH_NOT_READY']);
-  assert.strictEqual((await set(head, both.id, ['DISPATCH_NOT_READY', 'PRODUCTION_OVER_CAPACITY'])).status, 403);
+  assert.deepStrictEqual(done.data.user.alertsOff, ['ACCESSORY_SLA']);
+  assert.strictEqual((await set(head, both.id, ['ACCESSORY_SLA', 'PRODUCTION_OVER_CAPACITY'])).status, 403);
   // An admin switched off a Planning alert: the head keeps it when changing their own departments' alerts
-  assert.strictEqual((await set(admin, both.id, ['DISPATCH_NOT_READY', 'PRODUCTION_OVER_CAPACITY'])).status, 200);
+  assert.strictEqual((await set(admin, both.id, ['ACCESSORY_SLA', 'PRODUCTION_OVER_CAPACITY'])).status, 200);
   assert.strictEqual((await set(head, both.id, ['PRODUCTION_OVER_CAPACITY'])).status, 200);
   assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsOff, ['PRODUCTION_OVER_CAPACITY']);
   // Seen belongs to the person who marked it
   assert.strictEqual((await both.call('POST', '/api/me/alerts-seen', { id: '<script>', seen: true })).status, 400);
-  const seen = await both.call('POST', '/api/me/alerts-seen', { id: 'DISPATCH_NOT_READY:L-1', seen: true });
-  assert.deepStrictEqual(seen.data.alertsSeen, ['DISPATCH_NOT_READY:L-1']);
-  assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsSeen, ['DISPATCH_NOT_READY:L-1']);
+  const seen = await both.call('POST', '/api/me/alerts-seen', { id: 'ACCESSORY_SLA:L-1', seen: true });
+  assert.deepStrictEqual(seen.data.alertsSeen, ['ACCESSORY_SLA:L-1']);
+  assert.deepStrictEqual((await both.call('GET', '/api/me')).data.user.alertsSeen, ['ACCESSORY_SLA:L-1']);
   assert.deepStrictEqual((await head.call('GET', '/api/me')).data.user.alertsSeen, []);
-  assert.deepStrictEqual((await both.call('POST', '/api/me/alerts-seen', { id: 'DISPATCH_NOT_READY:L-1', seen: false })).data.alertsSeen, []);
+  assert.deepStrictEqual((await both.call('POST', '/api/me/alerts-seen', { id: 'ACCESSORY_SLA:L-1', seen: false })).data.alertsSeen, []);
   // Other people's seen lists are not handed out
   const list = await head.call('GET', '/api/department/users');
   assert.ok(!JSON.stringify(list.data).includes('alertsSeen'));
@@ -217,10 +217,10 @@ test('alert emails: a new high alert goes once to the people it is for; the rest
   const fin = await signedInUser('mail.fin@example.com', ['FINANCE']);
   const ceo = await signedInUser('mail.ceo@example.com', ['CEO']);
   const quiet = await signedInUser('mail.quiet@example.com', ['DISPATCH']);
-  await admin.call('PUT', `/api/department/users/${quiet.id}/alerts`, { off: ['DISPATCH_NOT_READY'] });
+  await admin.call('PUT', `/api/department/users/${quiet.id}/alerts`, { off: ['ACCESSORY_SLA'] });
   const report = (who, alerts, project = 'MAILTEST') => who.call('POST', '/api/alerts/report', { project, projectName: 'Mail Test Tower', alerts });
-  const gate = { id: 'DISPATCH_NOT_READY:L-9', rule: 'DISPATCH_NOT_READY', severity: 'HIGH', message: 'L-9 is booked on a row that is no longer green' };
-  const late = { id: 'SITE_DISPATCH_MISMATCH:L-8', rule: 'SITE_DISPATCH_MISMATCH', severity: 'MEDIUM', message: 'L-8 was due and has not left' };
+  const gate = { id: 'ACCESSORY_SLA:L-9', rule: 'ACCESSORY_SLA', severity: 'HIGH', message: 'L-9 is booked on a row that is no longer green' };
+  const late = { id: 'NCA_CHANGED:L-8', rule: 'NCA_CHANGED', severity: 'MEDIUM', message: 'L-8 was due and has not left' };
   // Only this test's people (earlier tests leave a few accounts behind)
   const to = () => sentMail.map(m => m.to).filter(e => e.startsWith('mail.') || e === 'owner@example.com').sort();
   // Refused: unknown kinds, ids that do not match their kind, a bad project, signed-out callers
@@ -249,7 +249,7 @@ test('alert emails: a new high alert goes once to the people it is for; the rest
   // The daily summary: only with the cron secret; each person's open alerts, minus what they marked seen
   assert.strictEqual((await new Client().call('GET', '/api/cron/digest')).status, 401);
   assert.strictEqual((await new Client().call('GET', '/api/cron/digest', undefined, { Authorization: 'Bearer wrong' })).status, 401);
-  await disp.call('POST', '/api/me/alerts-seen', { id: 'SITE_DISPATCH_MISMATCH:L-8', seen: true });
+  await disp.call('POST', '/api/me/alerts-seen', { id: 'NCA_CHANGED:L-8', seen: true });
   const cron = () => new Client().call('GET', '/api/cron/digest', undefined, { Authorization: `Bearer ${CRON_SECRET}` });
   assert.strictEqual((await cron()).status, 200);
   const byTo = e => sentMail.find(m => m.to === e);
@@ -267,10 +267,10 @@ test('alert emails: a new high alert goes once to the people it is for; the rest
   assert.ok(!(await store.listOpenAlerts()).some(a => a.project === 'MAILTEST'));
   // The allow-list: people not on it are skipped and recorded, so removing the list sends no backlog
   fakeMailer.allowOnly = ['mail.disp@example.com'];
-  await report(fin, [{ ...gate, id: 'DISPATCH_NOT_READY:L-10' }]);
+  await report(fin, [{ ...gate, id: 'ACCESSORY_SLA:L-10' }]);
   assert.deepStrictEqual(to(), ['mail.disp@example.com']);
   fakeMailer.allowOnly = [];
-  await report(fin, [{ ...gate, id: 'DISPATCH_NOT_READY:L-10' }]);
+  await report(fin, [{ ...gate, id: 'ACCESSORY_SLA:L-10' }]);
   assert.deepStrictEqual(to(), ['mail.disp@example.com']);
   await report(fin, []);
   sentMail.length = 0;

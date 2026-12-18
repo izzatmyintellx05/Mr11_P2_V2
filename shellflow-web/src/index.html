@@ -339,8 +339,8 @@
             </div>
           </div>
 
-          <!-- Section 2: stream details. The MR11 lines (stream + formwork + product type), the
-               selling price and LME, the payment terms and the monthly forecast, in one card -->
+          <!-- Section 2: stream details. The MR11 lines (stream + formwork + product type) with their own
+               price, payment terms and monthly forecast, and the LME, in one card -->
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5 sf-bd-card sf-bd-stream">
             <div class="flex items-center justify-between border-b border-slate-100 pb-3">
               <div>
@@ -350,16 +350,11 @@
             </div>
 
             <section class="sf-bd-part" aria-label="MR11 lines">
-              <div class="sf-bd-sub">
-                  <div><h4 class="sf-bd-subtitle">MR11 lines</h4><p class="sf-bd-hint">The lines add up to the NCA.</p></div>
-
-                </div>
             <div id="bd-lines" class="space-y-3"></div>
             <p id="bd-colour-hint" class="hidden"></p>
             <div id="bd-warnings" class="space-y-1 text-[11px]"></div>
             </section>
 
-            <div class="sf-bd-parts">
               <section class="sf-bd-part" aria-label="LME, aluminium and freight">
                 <div class="sf-bd-sub">
                   <div><h4 class="sf-bd-subtitle">LME, aluminium and freight</h4><p class="sf-bd-hint">Each line's final price = its selling price + its props + its product type's LME, aluminium and freight.</p></div>
@@ -409,69 +404,6 @@
             </div>
               </section>
 
-              <div class="space-y-5">
-                <section class="sf-bd-part" aria-label="Payment terms">
-                  <div class="sf-bd-sub">
-                  <div><h4 class="sf-bd-subtitle">Project payment terms</h4><p class="sf-bd-hint">Used by lines with no terms of their own. Up to 3 milestones, total 100%.</p></div>
-              <span id="bd-terms-total" class="text-xs font-mono font-bold text-emerald-700">100%</span>
-                </div>
-            <div class="grid grid-cols-1 gap-2 text-xs sf-bd-terms">
-              <div class="flex gap-1.5">
-                <input type="number" id="pt-pct-0" value="20" oninput="recalculateCommercial()" class="w-1/2 px-2.5 py-2 border border-slate-300 rounded-lg font-mono font-bold" aria-label="Milestone 1 percent">
-                <select id="pt-type-0" aria-label="Milestone 1 payment type" onchange="recalculateCommercial()" class="w-1/2 px-1.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option selected>Advance</option><option>CAD</option><option>LC</option><option>TT</option></select>
-              </div>
-              <div class="flex gap-1.5">
-                <input type="number" id="pt-pct-1" value="80" oninput="recalculateCommercial()" class="w-1/2 px-2.5 py-2 border border-slate-300 rounded-lg font-mono font-bold" aria-label="Milestone 2 percent">
-                <select id="pt-type-1" aria-label="Milestone 2 payment type" onchange="recalculateCommercial()" class="w-1/2 px-1.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Advance</option><option selected>CAD</option><option>LC</option><option>TT</option></select>
-              </div>
-              <div class="flex gap-1.5">
-                <input type="number" id="pt-pct-2" value="" placeholder="%" oninput="recalculateCommercial()" class="w-1/2 px-2.5 py-2 border border-slate-300 rounded-lg font-mono font-bold" aria-label="Milestone 3 percent">
-                <select id="pt-type-2" aria-label="Milestone 3 payment type" onchange="recalculateCommercial()" class="w-1/2 px-1.5 py-2 bg-white border border-slate-300 rounded-lg font-semibold"><option>Advance</option><option>CAD</option><option selected>LC</option><option>TT</option></select>
-              </div>
-            </div>
-                </section>
-
-                <section class="sf-bd-part" aria-label="Monthly forecast">
-                  <div class="sf-bd-sub">
-                  <div><h4 class="sf-bd-subtitle">Project forecast</h4><p class="sf-bd-hint">The lines' months added up. Set each line's months above; the number here is the default for lines with no forecast of their own.</p></div>
-              <div class="flex items-center gap-2">
-                <label for="bd-forecast-months" class="sf-bd-label" style="margin:0">Default months</label>
-                <select id="bd-forecast-months" onchange="renderForecastInputs()" class="px-3 py-1.5 bg-sky-50 border border-sky-300 rounded-lg text-xs font-bold text-sky-900 focus:ring-2 focus:ring-sky-500 outline-none">
-                  <option value="1">1 Month</option>
-                  <option value="2">2 Months</option>
-                  <option value="3" selected="">3 Months</option>
-                  <option value="4">4 Months</option>
-                  <option value="5">5 Months</option>
-                  <option value="6">6 Months</option>
-                </select>
-              </div>
-                </div>
-            <!-- Dynamic Month Placeholders Grid -->
-            <div id="bd-forecast-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <label class="block text-[11px] font-bold text-slate-600">Month 1 (Nov 2026) Forecast (m²)</label>
-            <input type="number" step="1" value="283.33" oninput="validateForecastSum()" class="fc-month-input w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs font-bold text-slate-900">
-          </div>
-        
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <label class="block text-[11px] font-bold text-slate-600">Month 2 (Dec 2026) Forecast (m²)</label>
-            <input type="number" step="1" value="283.33" oninput="validateForecastSum()" class="fc-month-input w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs font-bold text-slate-900">
-          </div>
-        
-          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-1">
-            <label class="block text-[11px] font-bold text-slate-600">Month 3 (Jan 2027) Forecast (m²)</label>
-            <input type="number" step="1" value="283.34" oninput="validateForecastSum()" class="fc-month-input w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg font-mono text-xs font-bold text-slate-900">
-          </div>
-        </div>
-
-            <!-- Forecast vs NCA Balance Bar -->
-            <div id="bd-forecast-status" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2 text-emerald-900">
-              <span>Forecasted Sum across <strong id="fc-month-count">3</strong> month(s): <strong id="fc-sum-m2" class="font-mono">850.00 m²</strong></span>
-              <span id="fc-match-badge" class="font-bold text-emerald-700">✓ Matches the NCA (850.00 m²)</span>
-            </div>
-                </section>
-              </div>
-            </div>
           </div>
 
           <!-- Card: NCA Versioning & Change Gate -->
@@ -600,28 +532,6 @@
               <p class="text-xs text-slate-500">Type each payment as it comes in. A part payment shows as PARTIAL until the rest arrives.</p>
             </div>
             <div id="fin-pay-entry" class="space-y-3 text-xs"></div>
-          </div>
-
-          <!-- Bank Line Matching -->
-          <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-              <div>
-                <h3 class="text-sm font-bold text-slate-900">Or read it from a bank message</h3>
-                <p class="text-xs text-slate-500">Paste the bank's message. The amount, date and matching payment are filled in for you.</p>
-              </div>
-              <span id="fin-auto-pill" class="text-xs font-mono bg-slate-100 px-2.5 py-1 rounded text-slate-700">Auto-confirm: OFF</span>
-            </div>
-            <div class="sf-paypaste">
-              <label for="bank-paste" class="sf-step-label"><span class="sf-step-no">1</span>Paste what the bank sent</label>
-              <textarea id="bank-paste" rows="4" placeholder="A bank advice email, an SMS or a statement line, for example: Credit advice. USD 29,959.10 received on 16 Nov 2026 from Skyline Tower Phase 2, Ref HSBC-TT-4471, advance payment. Several payments? Leave a blank line between them."></textarea>
-              <div class="flex flex-wrap gap-2">
-                <button type="button" onclick="readPastedPayments()" class="sf-btn sf-primary">Read the payment</button>
-              </div>
-              <p class="sf-step-label"><span class="sf-step-no">2</span>Check what was read, then confirm</p>
-              <div id="pay-paste-preview" class="space-y-3"><p class="text-xs text-slate-500">What the site reads appears here.</p></div>
-              <p class="sf-step-label"><span class="sf-step-no">3</span>Bank lines so far</p>
-            </div>
-            <div id="bank-lines-list" class="space-y-2.5 text-xs"></div>
           </div>
 
       </div>
@@ -780,7 +690,7 @@
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1.5">Total Quantity Ordered m² (Design Final)</label>
-              <input type="number" id="des-final-m2" value="850" oninput="runFourWayRecon()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl font-mono font-bold text-slate-800">
+              <input type="number" id="des-final-m2" value="850" oninput="refreshAll()" class="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl font-mono font-bold text-slate-800">
             </div>
           </div>
           <!-- Planning reads these on its own sheet (16 Dec 2026) -->
@@ -968,223 +878,18 @@
     </section>
 
     <!-- ========================================================================= -->
-    <!-- YARD STAGING: MERGED INTO STEPS 4 AND 5 -->
-    <!-- ========================================================================= -->
-    <!-- Yard Staging is no longer its own step: its evidence card is in Step 4 and its 4-way check is in Step 5 -->
-
-    <!-- ========================================================================= -->
-    <!-- STEP 5: 5-POINT DISPATCH-READINESS GATE & 4-WAY M2 CHECK -->
-    <!-- ========================================================================= -->
-    <section id="step-panel-6" class="step-panel space-y-6 hidden">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Five-point dispatch-readiness gate &amp; 4-way m² check</h2>
-            <p class="text-xs text-slate-500">A lorry is ready to go out once all five checks are green. Dispatch is warned, not stopped, when one is not.</p>
-          </div>
-          <div class="flex items-center gap-2">
-            <span id="gate6-overall-badge" class="px-3 py-1.5 rounded-full text-xs font-extrabold bg-emerald-100 text-emerald-800"></span>
-            <button onclick="openReleaseModal('LIVE')" class="px-3 py-1.5 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-bold transition cursor-pointer">Admin Release</button>
-          </div>
-        </div>
-        <div id="gate6-cards-grid" class="grid grid-cols-1 sm:grid-cols-5 gap-3"></div>
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-end gap-2">
-          <div class="flex-1 min-w-[200px]">
-            <label class="block font-semibold text-slate-700 mb-1">Freight Booking Reference (Logistics, Passes Check 5)</label>
-            <input type="text" id="freight-ref" value="MAERSK-88120" class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono">
-          </div>
-          <button onclick="saveFreightRef()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white rounded-lg font-bold">Save Freight Confirmation</button>
-        </div>
-      </div>
-      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3">
-        <h3 class="text-sm font-bold text-slate-900">Gate by MR11 Row</h3>
-        <div id="gate-matrix" class="overflow-x-auto"></div>
-        <div id="gate-release-log" class="space-y-1.5 text-xs"></div>
-      </div>
-      <!-- 4-Way m² Reconciliation (moved here from the old Yard Staging step) -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
-        <div>
-          <h3 class="text-sm font-bold text-slate-900">4-Way m² Reconciliation</h3>
-          <p class="text-xs text-slate-500">NCA vs design vs produced vs shipped. A gap over <span id="recon-tol-label">2.0</span>% raises an alert.</p>
-        </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
-          <span class="text-xs font-bold text-slate-500">1. NCA (<span id="recon-nca-ver">v1</span>, Latest Approved)</span>
-          <div class="text-xl font-extrabold font-mono text-slate-900"><span id="recon-nca-m2">850.00</span> m²</div>
-          <span class="text-[11px] text-slate-400">Commercial baseline</span>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 p-4 space-y-1">
-          <span class="text-xs font-bold text-slate-500">2. Design Final</span>
-          <div class="text-xl font-extrabold font-mono text-sky-700"><span id="recon-des-m2">850.00</span> m²</div>
-          <span class="text-[11px] text-slate-400">Design's total quantity ordered</span>
-        </div>
-        <div class="bg-white rounded-xl border-2 border-sky-300 p-4 space-y-1.5">
-          <label class="text-xs font-bold text-slate-700 block">3. Produced (m²)</label>
-          <input type="number" id="recon-prod-input" value="842" step="1" oninput="runFourWayRecon()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-lg font-extrabold text-slate-900">
-          <span class="text-[11px] text-emerald-700 font-medium block">Panel register: <span id="recon-panel-m2">0</span> m²</span>
-        </div>
-        <div id="recon-ship-card" class="bg-white rounded-xl border-2 border-emerald-400 p-4 space-y-1.5 transition-all">
-          <label class="text-xs font-bold text-slate-700 block">4. Shipped (m²)</label>
-          <input type="number" id="recon-ship-input" value="450" step="1" oninput="onShippedTyped()" class="w-full px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono text-lg font-extrabold text-slate-900">
-          <span class="text-[11px] text-slate-500 block" id="recon-ship-limit-hint"></span>
-        </div>
-      </div>
-
-      <div id="shipped-exceeds-produced-alert" class="hidden p-4 rounded-xl bg-rose-950 text-white border-2 border-rose-500 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-md">
-        <div class="flex items-start gap-3">
-          <i data-lucide="shield-x" class="w-6 h-6 text-rose-300 shrink-0"></i>
-          <div>
-            <h4 class="text-sm font-extrabold text-rose-200">REFUSED: SHIPPED RUNS AHEAD OF PRODUCED</h4>
-            <p class="text-xs text-rose-100 mt-1" id="shipped-violation-detail"></p>
-          </div>
-        </div>
-        <div class="flex flex-col gap-2 shrink-0">
-          <button onclick="clampShippedToProduced()" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold text-xs cursor-pointer">Correct to Produced</button>
-          <button onclick="confirmOverShip()" class="px-4 py-2 rounded-lg border border-rose-300 hover:bg-rose-900 text-rose-100 font-bold text-xs cursor-pointer">Confirm on Purpose (Logged)</button>
-        </div>
-      </div>
-
-          <div id="recon-status-box" class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-medium"></div>
-          <div id="recon-reference" class="grid grid-cols-3 gap-2 text-xs"></div>
-      </div>
-    </section>
-
-    <!-- ========================================================================= -->
-    <!-- STEP 6: LOGISTICS & SHIPPING -->
+    <!-- STEP 6: DISPATCH -->
     <!-- ========================================================================= -->
     <section id="step-panel-7" class="step-panel space-y-6 hidden">
-      <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Shipping</h2>
-            <p class="text-xs text-slate-500">Project: <strong id="log-proj-label">Skyline Tower Phase 2</strong> (<span class="hidden" id="log-cap-label">450</span><span id="log-bldg-label">Tower A - Podium &amp; Core</span>)</p>
-          </div>
-          <div class="flex items-center gap-2 text-xs">
-            <select id="log-stream-select" aria-label="Stream" class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"></select>
-            <select id="log-block-select" aria-label="Block" class="px-3 py-1.5 bg-slate-50 border border-slate-300 rounded-lg font-semibold"></select>
-          </div>
-        </div>
-
-        <!-- Forward lorry planning was removed at Dispatch's request (2 Dec 2026 meetings). Its figures
-             stay in the page, hidden, because other parts of the page still read them. -->
-        <div class="hidden" aria-hidden="true">
-          <div>
-            <span>Produced Stock Waiting (All Rows)</span>
-            <span class="text-2xl font-extrabold font-mono text-slate-900" id="log-area-m2">0 m²</span>
-          </div>
-          <div class="p-4 rounded-xl bg-indigo-50 border border-indigo-200">
-            <span class="text-indigo-700 font-semibold block">Lorries Needed, Next 8 Weeks</span>
-            <span class="text-2xl font-extrabold font-mono text-indigo-900" id="log-lorry-count">0</span>
-          </div>
-          <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200">
-            <span class="text-emerald-700 font-semibold block">Departure Alert to Client &amp; PIC</span>
-            <span class="text-sm font-bold text-emerald-900 block mt-1">In-platform alert on ATD</span>
-            <span class="text-[11px] text-emerald-800">Email or Teams needs MFE IT</span>
-          </div>
-        </div>
-
-        <div class="hidden" aria-hidden="true"><div id="lorry-forecast"></div></div>
-
-        <div class="space-y-2">
-          <h3 class="text-sm font-bold text-slate-900">Monthly Dispatched (m²)</h3>
-          <div id="monthly-dispatched" class="overflow-x-auto"></div>
-        </div>
-
-        <!-- Shipping Form -->
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="font-bold text-slate-900">Shipping Form</div>
-            <select id="ship-mode" onchange="toggleShipMode()" aria-label="Shipping type" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="LOCAL">Local</option><option value="OVERSEAS">Overseas</option></select>
-          </div>
-          <div id="ship-local" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <input type="date" id="ship-l-date" value="2026-11-18" aria-label="Dispatch date" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="number" id="ship-l-m2" placeholder="m² dispatched" class="px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="ship-l-lorry" placeholder="Lorry" class="px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono">
-            <button onclick="saveShipping()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg">Save</button>
-          </div>
-          <div id="ship-overseas" class="hidden grid grid-cols-2 sm:grid-cols-5 gap-2">
-            <input type="text" id="ship-o-pod" placeholder="POD" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="text" id="ship-o-port" placeholder="Delivery to port (date)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="text" id="ship-o-eta" placeholder="ETA POL (date)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="text" id="ship-o-atd" placeholder="ATD (date)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="number" id="ship-o-m2" placeholder="m² sailed" class="px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono">
-            <input type="text" id="ship-o-cont" placeholder="20ft / 40ft containers" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="text" id="ship-o-vessel" placeholder="Feeder / mother vessel" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="number" id="ship-o-cost" placeholder="Cost (USD)" class="px-3 py-2 bg-white border border-slate-300 rounded-lg font-mono">
-            <button onclick="saveShipping()" class="sm:col-span-2 px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg">Save</button>
-          </div>
-        </div>
-
-        <!-- Audited Delay Log (Replaces Manual Rev 1-7 Spreadsheet Columns) -->
-        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3 text-xs">
-          <div class="font-bold text-slate-900">Audited ETD/ATD Log (Replaces Manual Rev 1–7 Columns). A comment is optional.</div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <input type="date" id="log-new-etd" value="2026-11-20" aria-label="New ETD" class="px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <input type="text" id="log-delay-reason" placeholder="Comment (optional)" class="sm:col-span-2 px-3 py-2 bg-white border border-slate-300 rounded-lg">
-            <button onclick="addLogisticsRevision()" class="px-3 py-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-lg cursor-pointer">Log Audited ETD Change</button>
-          </div>
-          <div id="log-audit-entries" class="space-y-1.5 pt-2">
-            <div class="p-2.5 rounded bg-white border border-slate-200 flex justify-between">
-              <span><strong>Baseline ETD: 2026-11-16</strong> — Initial lorry allocation</span>
-              <span class="font-mono text-slate-400">Logged by Logistics PIC</span>
-            </div>
-          </div>
-        </div>
-      </div>
+      <!-- The Dispatch sheet (dept-tables.js), packaging and the Overseas shipments are drawn here. The readiness
+           gate, 4-way m² check, shipping form and ETD log were removed on 18 Dec 2026 -->
     </section>
 
     <!-- ========================================================================= -->
-    <!-- STEP 7: SITE RECEIVING (FIELD ENGINEER MOBILE PWA) -->
+    <!-- STEP 7: SITE -->
     <!-- ========================================================================= -->
     <section id="step-panel-8" class="step-panel space-y-6 hidden">
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div class="lg:col-span-5 bg-slate-900 text-white rounded-3xl p-5 border-4 border-slate-800 shadow-xl space-y-4">
-          <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Site Progress &amp; Receiving</span>
-            <span class="text-[11px] font-mono text-slate-300" id="site-proj-tag">Skyline Tower Phase 2</span>
-          </div>
-          <div class="space-y-3 text-xs">
-            <div class="grid grid-cols-2 gap-2">
-              <div>
-                <label class="block text-[10px] text-slate-400 uppercase mb-1">Stream</label>
-                <select id="site-stream-select" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold"></select>
-              </div>
-              <div>
-                <label class="block text-[10px] text-slate-400 uppercase mb-1">Tower / Block</label>
-                <select id="site-block-select" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-semibold"></select>
-              </div>
-            </div>
-            <div>
-              <label for="site-m2" class="block text-[10px] text-slate-400 uppercase mb-1">Received (m²)</label>
-              <input type="number" id="site-m2" min="0" step="0.01" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white font-mono">
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400 uppercase mb-1">Condition &amp; Handover Note</label>
-              <input type="text" id="site-note-input" placeholder="For example: all pallets intact" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white">
-            </div>
-            <div>
-              <label class="block text-[10px] text-slate-400 uppercase mb-1">Evidence (Photo, Email, PO or Document Link)</label>
-              <input type="text" id="site-evidence" placeholder="Photo name, delivery order or link" class="w-full px-2.5 py-2 rounded-lg bg-slate-800 border border-slate-700 text-white">
-            </div>
-            <button onclick="confirmSiteDelivery()" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-extrabold text-xs transition cursor-pointer">
-              Confirm Site Handover (DELIVERED)
-            </button>
-          </div>
-        </div>
-
-        <div class="lg:col-span-7 space-y-6">
-          <!-- What Shell Plan has for this project (shell-plans.js) -->
-          <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <div><h3 class="text-sm font-bold text-slate-900">From Shell Plan</h3>
-            <p class="text-xs text-slate-500">Each stream's building type, approved revision and m². Shell Plan keeps these.</p></div>
-            <div id="site-shell" class="space-y-3 text-xs"></div>
-          </div>
-          <div class="bg-white rounded-xl border border-slate-200 p-6 space-y-4">
-            <h3 class="text-sm font-bold text-slate-900">Site Delivery Register (Replaces WhatsApp Chats)</h3>
-            <div id="site-delivery-list" class="space-y-2.5 text-xs"></div>
-          </div>
-        </div>
-      </div>
+      <!-- Site Status (meeting-features.js) is the only card here (18 Dec 2026) -->
     </section>
 
     <!-- ========================================================================= -->
@@ -1784,7 +1489,6 @@
   <script><!--@include scripts/line-tracking.js--></script>
   <script><!--@include scripts/stream-plan.js--></script>
   <script><!--@include scripts/finance-pay.js--></script>
-  <script><!--@include scripts/payment-paste.js--></script>
   <script><!--@include scripts/step-guide.js--></script>
   <script><!--@include scripts/header-scope.js--></script>
   <script><!--@include scripts/panel-picker.js--></script>

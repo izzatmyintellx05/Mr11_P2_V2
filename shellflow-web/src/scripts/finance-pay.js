@@ -60,7 +60,7 @@
         return { isAdvance, inv, due, list, old, got, date, paid, left: covers(got, due) ? 0 : Math.max(0, r2(due - got)) };
       }
       window.payState = payState;
-      // The dispatch gate, Design's warning and MR11 read the paid flags: keep them on what the receipts add up to
+      // Design's warning and MR11 read the paid flags: keep them on what the receipts add up to
       function sync(idx) {
         const t = termsList().find(x => x.idx === idx);
         if (!t) return;
@@ -72,7 +72,7 @@
         else { const next = { ...appState.otherPaid }; if (ok) next[idx] = { amount: got, date }; else delete next[idx]; appState.otherPaid = next; }
         applyDesignWarning();
       }
-      // Adds one payment in USD. Used by the form here and by a confirmed bank message
+      // Adds one payment in USD (the form here)
       window.addPayReceipt = function (idx, { amount, local, currency, rate, date, note }) {
         const t = termsList().find(x => x.idx === idx);
         if (!t) return null;
@@ -110,7 +110,7 @@
             ? `<span class="font-semibold">Issued ${esc(s.inv.date)}</span>${fx.cur !== 'USD' ? `<span class="block text-[11px] text-slate-500">Final rate: ${rateText(fx)}</span>` : ''}${edit ? ` <button type="button" data-fin="uninvoice" data-idx="${t.idx}" class="sf-link">Undo</button>` : ''}`
             : `<span class="text-slate-500">${fx.cur === 'USD' ? 'Not issued' : 'Not issued, rate floating'}</span>${edit ? `<span class="flex flex-wrap items-center gap-1.5 mt-1">${fx.cur === 'USD' ? '' : `<input type="number" min="0" step="0.0001" data-fin-rate="${t.idx}" value="${fx.rate ? Number(fx.rate).toFixed(4) : ''}" placeholder="Rate" aria-label="Final rate for M${t.idx + 1}, ${fx.cur} for 1 USD" class="w-24 px-2 py-1 border border-slate-300 rounded font-mono">`}<button type="button" data-fin="invoice" data-idx="${t.idx}" class="sf-btn sf-btn-sm">Issue invoice</button></span>` : ''}`;
           return `<tr class="align-top">
-            <td class="py-3 px-3 font-bold text-slate-900">M${t.idx + 1}: ${esc(t.type)}${s.isAdvance ? '<span class="block text-[11px] font-normal text-slate-500">Checked at the dispatch gate</span>' : ''}</td>
+            <td class="py-3 px-3 font-bold text-slate-900">M${t.idx + 1}: ${esc(t.type)}</td>
             <td class="py-3 px-3 font-mono font-bold text-sky-700">${fmtNum(t.pct, 1)}%</td>
             <td class="py-3 px-3 font-mono font-bold text-slate-900">${formatUSD(s.due)}${local}${moved}</td>
             <td class="py-3 px-3">${invoice}</td>

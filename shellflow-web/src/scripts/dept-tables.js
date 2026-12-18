@@ -231,7 +231,7 @@
           tools: () => `<div class="sf-seg" role="group" aria-label="Summary period">${[[1, 'Next month'], [3, 'Next 3 months']].map(([n, l]) => `<button type="button" data-dt-desm="${n}" aria-pressed="${view.desMonths === n}">${l}</button>`).join('')}</div>` },
         planning: { key: 'lineProduction', page: 5, roles: ['PLANNING'], title: 'Planning', cols: planningCols, own: true, more: 'More: panel register, series ledger' },
         lineProduction: { key: 'lineProduction', page: 4, roles: ['PRODUCTION'], title: 'Production', cols: productionCols, more: 'More: panels and yard photos' },
-        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, more: 'More: readiness gate, shipping form, ETD log', cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
+        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
       };
 
       // ---- The sheet ----
@@ -321,15 +321,7 @@
       // For the tools drawer (dept-tools.js)
       window.sfDeptTables = { tables: TABLES, view, redraw };
 
-      // ---- The dispatch-readiness gate is part of Dispatch now, not a step of its own ----
-      const gate = $('step-panel-6'), dispatchPanel = $('step-panel-7');
-      if (gate && dispatchPanel) {
-        const wrap = document.createElement('div');
-        wrap.className = 'space-y-6';
-        [...gate.children].forEach(el => wrap.appendChild(el));
-        dispatchPanel.appendChild(wrap);
-        gate.remove();
-      }
+      // The old dispatch-readiness step (6) was removed on 18 Dec 2026; a link to it opens Dispatch
       window.switchTab = (orig => n => orig(n === 6 ? 7 : n))(window.switchTab);
 
       // ---- The page: the sheet first, the one-project forms folded underneath ----
@@ -351,6 +343,8 @@
           return;
         }
         const rest = [...panel.children].filter(el => el !== box && !el.matches('.sf-stepguide'));
+        // Dispatch has no one-project forms left to fold away (18 Dec 2026)
+        if (!t.more) { panel.prepend(box); return; }
         const more = document.createElement('details');
         more.className = 'sf-dt-more';
         more.innerHTML = `<summary>${esc(t.more)} (<span data-dt-proj></span>)</summary>`;

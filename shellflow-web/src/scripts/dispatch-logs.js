@@ -23,12 +23,9 @@
 
       const tbl = (heads, rows) => `<div class="overflow-x-auto"><table class="mf-table"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.length ? rows.join('') : `<tr><td colspan="${heads.length}" class="mf-empty">No container yet.</td></tr>`}</tbody></table></div>`;
       const btn = (attrs, text, kind = '') => `<button ${/\btype=/.test(attrs) ? '' : 'type="button" '}${attrs} class="mf-btn ${kind}">${text}</button>`;
-      const tag = (text, tone) => `<span class="mf-pill mf-${tone}">${esc(text)}</span>`;
       const stat = (l, v, s = '') => `<div class="mf-stat"><span>${l}</span><strong>${v}</strong>${s ? `<em>${s}</em>` : ''}</div>`;
       const projects = () => allMr11Rows().map(r => ({ id: idOf(r), name: String(r.customerProject || '').trim(), live: !!r.isLive })).filter(p => p.id);
       const projectName = c => (projects().find(p => p.id === c.project) || {}).name || c.name || c.project;
-      // The freight booking Dispatch saved for the open project (readiness check 5)
-      const liveBooking = () => String(appState.freightRef || '').trim();
 
       // ---- Dispatch page: a pointer to Containers under the Overseas sheet ----
       function mount() {
@@ -58,14 +55,12 @@
         const overseas = dispatchMode() === 'Overseas';
         over.hidden = !overseas;
         if (!overseas) return;
-        const ref = liveBooking();
         const mine = appState.containers.filter(c => c.project === activeId());
-        const onRef = ref ? mine.filter(c => c.booking === ref) : [];
         over.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3">
             <div><h3 class="text-sm font-bold text-slate-900">Containers</h3>
             <p class="text-xs text-slate-500">Overseas shipments go by container. The Containers page lists every container, linked to its freight booking.</p></div>
             <button type="button" class="sf-btn sf-btn-sm" data-dl-open>Open Containers</button></div>
-          <p class="text-xs text-slate-700">${esc(appState.projectName || '')}: ${plural(mine.length, 'container')}${ref ? `, ${onRef.length} on freight booking <span class="font-mono font-bold">${esc(ref)}</span>` : '. No freight booking saved yet (readiness check 5).'}</p>`;
+          <p class="text-xs text-slate-700">${esc(appState.projectName || '')}: ${plural(mine.length, 'container')}.</p>`;
       }
 
       // ---- The Containers page ----
@@ -76,22 +71,15 @@
         const list = [...appState.containers].sort((a, b) => String(a.booking).localeCompare(String(b.booking)) || String(a.etd || '').localeCompare(String(b.etd || '')) || String(a.container || '').localeCompare(String(b.container || '')));
         const count = s => list.filter(c => c.size === s).length;
         const bookings = [...new Set(list.map(c => c.booking))];
-        const ref = liveBooking();
-        // Each booking's link to the shipment: the open project's own freight booking, or not
-        const linkOf = c => {
-          if (c.project !== activeId()) return '';
-          if (!ref) return tag('No freight booking saved on Dispatch', 'warn');
-          return c.booking === ref ? tag('Matches Dispatch', 'ok') : tag(`Dispatch has ${ref}`, 'warn');
-        };
-        const rows = list.map(c => `<tr><td class="mf-mono"><strong>${esc(c.booking)}</strong><br>${linkOf(c)}</td><td>${esc(projectName(c))}${c.project === activeId() ? ' <span class="mf-muted">(open)</span>' : ''}</td>
+        const rows = list.map(c => `<tr><td class="mf-mono"><strong>${esc(c.booking)}</strong></td><td>${esc(projectName(c))}${c.project === activeId() ? ' <span class="mf-muted">(open)</span>' : ''}</td>
           <td class="mf-mono">${esc(c.container || '—')}</td><td>${esc(c.size)}</td><td class="mf-num">${c.m2 === null || c.m2 === undefined ? '—' : fmtNum(c.m2)}</td>
           <td>${esc(c.vessel || '')}</td><td>${esc(c.pod || '')}</td><td>${c.etd ? esc(fmtD(c.etd)) : '—'}</td><td>${esc(c.note || '')}</td><td>${esc(c.by || '')}</td>
           <td class="mf-right">${edit ? btn(`data-dl="ct-del" data-id="${esc(c.id)}"`, 'Remove', 'mf-danger') : ''}</td></tr>`);
         const ps = projects();
-        const known = [...new Set([ref, ...bookings].filter(Boolean))];
+        const known = bookings.filter(Boolean);
         const form = !edit ? '<p class="mf-note">Read only: Dispatch keeps this.</p>' : `<form class="mf-form" data-dl-form="ct-add">
           <label>Project *<select name="project" required class="mf-in">${ps.map(p => `<option value="${esc(p.id)}" ${p.live ? 'selected' : ''}>${esc(p.name)}${p.live ? ' (open)' : ''}</option>`).join('')}</select></label>
-          <label>Freight booking ref *<input name="booking" required maxlength="80" list="ct-bookings" value="${esc(ref)}" class="mf-in mf-mono"></label>
+          <label>Freight booking ref *<input name="booking" required maxlength="80" list="ct-bookings" class="mf-in mf-mono"></label>
           <label>Container no.<input name="container" maxlength="40" class="mf-in mf-mono"></label>
           <label>Size *<select name="size" required class="mf-in">${SIZES.map(s => `<option>${s}</option>`).join('')}</select></label>
           <label>m²<input name="m2" type="number" min="0" step="0.01" class="mf-in"></label>

@@ -32,7 +32,6 @@
       ['attention', 'Needs attention', (r, alerts) => rowAttention(r, alerts).length > 0],
       ['payment', 'Waiting on advance', r => !/CLEARED/.test(r.advStatus)],
       ['design', 'Design not released', r => !/^\d{4}-\d{2}-\d{2}$/.test(r.designDate)],
-      ['ready', 'Ready to dispatch', r => gateFor(r.key).ok && r.producedM2 > r.shippedM2],
       ['shipped', 'Dispatched', r => r.shippedM2 > 0]
     ];
     // Columns whose figures add up in the totals row (rates, prices and dates do not)
@@ -331,7 +330,6 @@
       if (!r) { closeMr11Drawer(); return; }
       const cols = mr11Columns();
       const at = rows.indexOf(r);
-      const gate = gateFor(r.key);
       const flags = rowAttention(r, alerts);
       const comments = (appState.comments[r.key] || []).length;
       const sections = Object.entries(MR11_GROUPS).map(([key, g]) => {
@@ -343,7 +341,6 @@
           <button type="button" class="sf-drawer-close" data-mr11="drawer-close" aria-label="Close the project details">${LEDGER_ICONS.x}</button>
         </div>
         <div class="sf-drawer-status">
-          <span class="sf-pill" data-tone="${gate.ok ? 'ok' : 'warn'}">${gate.nonPhysical ? 'No dispatch gate (design only)' : gate.green ? 'Dispatch gate met' : gate.released ? 'Released by an administrator' : `Gate not met: ${esc(gate.failed.join(', '))}`}</span>
           ${flags.map(([tone, text]) => `<span class="sf-pill" data-tone="${tone === 'high' ? 'high' : 'warn'}">${esc(text)}</span>`).join('')}
         </div>
         <div class="sf-drawer-actions">

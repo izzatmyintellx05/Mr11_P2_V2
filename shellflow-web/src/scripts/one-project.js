@@ -35,7 +35,6 @@
         }
         if (on) return;
         appState.items = keep(appState.items, i => aboutSample(i.row));
-        appState.bankLines = keep(appState.bankLines, l => l.status === 'OPEN' && aboutSample(l.desc));
         appState.updates = keep(appState.updates, u => aboutSample(u.row));
         appState.lorries = keep(appState.lorries, l => aboutSample(l.row));
         appState.approvals = keep(appState.approvals, a => aboutSample(a.row));

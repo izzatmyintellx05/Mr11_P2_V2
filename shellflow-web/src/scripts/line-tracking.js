@@ -15,12 +15,8 @@
         cols: [
           { f: 'shippedM2', label: 'Shipped m²', type: 'number', def: r => r.shippedM2 },
           { f: 'dispatchDate', label: 'Dispatched on', type: 'date', def: r => r.dispatchDate }
-        ] },
-      { key: 'lineSite', page: 8, roles: ['DISPATCH'], title: 'Site receiving by MR11 line', hint: 'What the site has received for each line.',
-        cols: [
-          { f: 'receivedM2', label: 'Received m²', type: 'number', def: r => (appState.siteProgressM2 || 0) * (r._share ?? 1) },
-          { f: 'receivedDate', label: 'Received on', type: 'date', def: () => '' }
         ] }
+      // (Site receiving by MR11 line was removed on 18 Dec 2026: the Site page keeps only Site Status)
     ];
     if (!appState.lineFinance || typeof appState.lineFinance !== 'object') appState.lineFinance = {};
     LINE_TRACKS.forEach(t => { if (!appState[t.key] || typeof appState[t.key] !== 'object') appState[t.key] = {}; });
@@ -47,7 +43,6 @@
         x._ownPaid = !!paid;
         x.advStatus = paid ? `CLEARED (${fmtNum(x.advancePct || 0, 0)}%)` : 'PENDING (Awaiting Advance)';
       }
-      if (o('lineSite', 'receivedM2') !== undefined) x._receivedM2 = o('lineSite', 'receivedM2');
       return x;
     }
     window.mr11Lines = function () { return splitLines.apply(this, arguments).map(trackLine); };
@@ -95,29 +90,8 @@
         ${editable ? '' : '<p class="text-[11px] text-slate-500">View only</p>'}`;
     }
 
-    // ---- Readiness: every line's state in one read-only view ----
-    function renderLineReadiness() {
-      const box = $('lt-lineReadiness');
-      if (!box) return;
-      const rows = mr11Lines(mr11RowsKeepLive().filter(r => r.isLive)).filter(r => !window.sfLineInScope || window.sfLineInScope(r));
-      const tick = (ok, yes, no) => `<span class="sf-cond" data-met="${ok}">${esc(ok ? yes : no)}</span>`;
-      box.innerHTML = `<div class="border-b border-slate-100 pb-3"><h3 class="text-sm font-bold text-slate-900">Readiness by MR11 line</h3>
-          <p class="text-xs text-slate-500">Ready to dispatch = paid, designed and produced.</p></div>
-        <div class="overflow-x-auto"><table class="w-full text-xs border-collapse sf-table">
-          <thead><tr><th>Line</th><th class="text-right">NCA m²</th><th>Advance</th><th>Design</th><th class="text-right">Produced m²</th><th class="text-right">Shipped m²</th><th>State</th></tr></thead>
-          <tbody>${rows.map((r, i) => {
-            const paid = /CLEARED/.test(r.advStatus);
-            const designed = /complet/i.test(r.designStatus || '');
-            const produced = r.producedM2 >= r.ncaQty - 0.01;
-            const shipped = r.shippedM2 >= r.ncaQty - 0.01;
-            const state = shipped ? tick(true, 'Shipped', '') : paid && designed && r.producedM2 > r.shippedM2 ? tick(true, 'Ready to dispatch', '') : tick(false, '', !paid ? 'Waiting on advance' : !designed ? 'Waiting on design' : 'Waiting on production');
-            return `<tr class="align-top"><td>${lineLabel(r, i)}</td><td class="text-right font-semibold">${fmtNum(r.ncaQty)}</td><td>${tick(paid, 'Received', 'Waiting')}</td><td>${esc(r.designStatus || 'Not started')}</td><td class="text-right">${fmtNum(r.producedM2)}${produced ? '' : ` <span class="text-slate-500">of ${fmtNum(r.ncaQty)}</span>`}</td><td class="text-right">${fmtNum(r.shippedM2)}</td><td>${state}</td></tr>`;
-          }).join('')}</tbody>
-        </table></div>`;
-    }
-
     // ---- Place one tracker on each page, just under the page's opening card ----
-    [...LINE_TRACKS, { key: 'lineReadiness', page: 6 }].forEach(t => {
+    LINE_TRACKS.forEach(t => {
       const panel = $(`step-panel-${t.page}`);
       if (!panel || $(`lt-${t.key}`)) return;
       const box = document.createElement('div');
@@ -130,7 +104,6 @@
         const out = orig.apply(this, arguments);
         if (!appState.ready) return out;
         LINE_TRACKS.forEach(t => { if (appState.activeTab === t.page) renderLineTracker(t); });
-        if (appState.activeTab === 6 || appState.activeTab === 7) renderLineReadiness();
         return out;
       };
     })(window.refreshAll);

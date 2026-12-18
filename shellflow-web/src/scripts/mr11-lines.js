@@ -189,7 +189,7 @@
     // A line keeps its forecast in l.forecast as [{ month: 'YYYY-MM', value: m² }]. The user picks
     // how many months and which calendar month each one is; they need not be in a row, but a
     // month can be used once per line. A line with no forecast of its own is spread evenly over
-    // the project's default months (from this month on). Lines saved with the older l.months
+    // 3 months from this month on (the project forecast and its default months were removed on 18 Dec 2026). Lines saved with the older l.months
     // (m² per month from this month on) are read as the same months.
     const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     function monthKeyFrom(start, add) {
@@ -204,12 +204,12 @@
       const all = Array.from({ length: 24 }, (_, k) => monthKeyFrom(start, k));
       return [...new Set([...all, ...extra.filter(k => /^\d{4}-\d{2}$/.test(k))])].sort();
     }
-    function forecastCount() { return Math.min(12, Math.max(1, parseInt(($('bd-forecast-months') || {}).value, 10) || 3)); }
+    function forecastCount() { return 3; }
     // The forecast is entered in % of the line: l.forecast = [{ month, pct }]. Its m² are worked out
     // from the line's actual m² (Shell Plan's split, else BD's estimate), so the forecast follows
     // Shell Plan's figures without being typed again. Forecasts saved in m² before this ({ month,
     // value }, or the older l.months) are read as shares of BD's estimate, so they keep their m².
-    // A line with no forecast of its own is spread evenly over the default months.
+    // A line with no forecast of its own is spread evenly over 3 months.
     const hasPct = l => Array.isArray(l && l.forecast) && l.forecast.some(f => f && f.pct !== undefined);
     function savedM2Forecast(l) {
       if (Array.isArray(l && l.forecast)) return l.forecast.map(f => ({ month: String(f.month), value: Number(f.value) || 0 }));
@@ -252,48 +252,6 @@
       return out;
     }
     window.lineMonths = lineMonths;
-    // Every month any line forecasts, with the lines added up
-    function projectForecastTotals() {
-      const by = {};
-      appState.mr11Lines.forEach(l => lineForecast(l).forEach(f => { by[f.month] = (by[f.month] || 0) + f.value; }));
-      return Object.keys(by).sort().map(month => ({ month, value: round2(by[month]) }));
-    }
-    function syncProjectForecast() {
-      const inputs = [...document.querySelectorAll('.fc-month-input')];
-      if (!appState.mr11Lines.length) return;
-      const window6 = [0, 0, 0, 0, 0, 0];
-      appState.mr11Lines.forEach(l => lineMonths(l).forEach((v, k) => { window6[k] += v; }));
-      let changed = false;
-      inputs.forEach((inp, k) => {
-        const v = round2(window6[k] || 0).toFixed(2);
-        if (inp.value !== v) { inp.value = v; changed = true; }
-      });
-      showProjectForecast();
-      // validateForecastSum redraws everything; only call it when the totals moved
-      if (changed && typeof validateForecastSum === 'function') setTimeout(validateForecastSum, 0);
-    }
-    // The project's forecast box: each month the lines use, added up, and the check against the NCA
-    function showProjectForecast() {
-      const grid = $('bd-forecast-grid');
-      if (!grid) return;
-      let box = $('bd-fc-totals');
-      if (!box) { box = document.createElement('div'); box.id = 'bd-fc-totals'; box.className = 'sf-fc-totals'; grid.parentNode.insertBefore(box, grid); }
-      grid.hidden = true;
-      const totals = projectForecastTotals();
-      box.innerHTML = totals.length ? totals.map(t => `<div class="sf-fc-chip"><span>${monthLabel(t.month)}</span><strong>${fmtNum(t.value)}</strong></div>`).join('') : '<p class="text-xs text-slate-500">No months yet.</p>';
-      const sum = totals.reduce((a, t) => a + t.value, 0);
-      const ok = Math.abs(sum - appState.ncaArea) <= 0.05;
-      const status = $('bd-forecast-status'), badge = $('fc-match-badge');
-      if ($('fc-sum-m2')) $('fc-sum-m2').textContent = sum.toFixed(2) + ' m²';
-      if ($('fc-month-count')) $('fc-month-count').textContent = totals.length;
-      if (status) status.className = `p-3 rounded-lg text-xs flex flex-wrap items-center justify-between gap-2 border ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-amber-50 border-amber-300 text-amber-900'}`;
-      if (badge) { badge.className = `font-bold ${ok ? 'text-emerald-700' : 'text-amber-800'}`; badge.textContent = ok ? `✓ Matches the NCA (${fmtNum(appState.ncaArea)} m²)` : `⚠ ${fmtNum(Math.abs(sum - appState.ncaArea))} m² ${sum < appState.ncaArea ? 'short of' : 'over'} the NCA (${fmtNum(appState.ncaArea)} m²)`; }
-    }
-    // The project check counts every month, also those after the six-month window
-    if (typeof window.validateForecastSum === 'function') {
-      window.validateForecastSum = (orig => function () { const r = orig.apply(this, arguments); if (appState.mr11Lines.length) showProjectForecast(); return r; })(window.validateForecastSum);
-    }
-
     // ---- Each line's own selling price and payment terms ----
     // A line's selling price takes the place of the project's selling price. The project's
     // add-ons (props and accessories, LME, aluminium, freight) still go on top, so the line's
@@ -532,13 +490,6 @@
       renderTypePricing();
       return out;
     })(window.recalculateCommercial);
-    // A sample project's open advance is what its lines' advances add up to
-    window.openFinanceLines = (orig => () => orig().map(f => {
-      if (f.row === 'LIVE') return f;
-      const ref = referenceMR11Projects.find(r => r.key === f.row);
-      const q = ref && withLineMoney({ ...ref, isLive: false });
-      return q && q._linesPriced ? { ...f, amount: round2(q.ncaQty * q.finalPrice * (q.advancePct || 0) / 100) } : f;
-    }))(window.openFinanceLines);
     // A live line receives its part of each milestone that has been paid, by its own terms
     function liveLineReceived(r) {
       const byType = {};
@@ -585,12 +536,11 @@
       const termsNote = money => {
         const sum = termsTotalOf(money.terms);
         if (Math.abs(sum - 100) >= 0.01) return `<span class="block mt-0.5 text-[10px] font-bold text-rose-700">Adds up to ${fmtNum(sum, 0)}%, not 100%</span>`;
-        return `<span class="block mt-0.5 text-[10px] text-slate-500">${money.ownTerms ? 'Own terms' : 'Project terms'} · advance ${fmtNum(money.advancePct, 0)}%</span>`;
+        return `<span class="block mt-0.5 text-[10px] text-slate-500">${money.ownTerms ? 'Own terms' : 'Default terms'} · advance ${fmtNum(money.advancePct, 0)}%</span>`;
       };
       const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
-      box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Its m² is BD's estimate until Shell Plan splits it into streams. Blank payment terms use the project's, below.</p>
+      box.innerHTML = `<div class="flex flex-wrap items-center justify-end gap-3">
           <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">Actual ${m2Text(total)} m² · estimated ${m2Text(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
         ${editable ? (() => { const known = knownTowers(); const picked = addTowers(); const n = Math.max(1, picked.length) * addDraft.products.length; return `<div class="sf-lc-add" aria-label="Add lines">
@@ -666,7 +616,6 @@
         const back = box.querySelector(`[data-line="${keep.line}"] [data-field="${keep.field}"]${keep.m !== undefined ? `[data-m="${keep.m}"]` : ''}`);
         if (back) back.focus({ preventScroll: true });
       }
-      syncProjectForecast();
     }
     // The project's stream list, block list, formwork type and product type come from its lines.
     // The hidden fields in section 1 carry them on to Steps 2-7; the main formwork and product
@@ -816,7 +765,7 @@
           const follows = l => !ownTerms(l) || (was && String(l.terms).trim() === was);
           const n = appState.mr11Lines.slice(1).filter(follows).length;
           changeBdLines(lines => lines.forEach((l, k) => { if (k === 0 || follows(l)) l.terms = value; }),
-            `Payment terms set to ${value ? `"${value}"` : "the project's"} on line 1${n ? ` and ${plural(n, 'other line')}` : ''}`);
+            `Payment terms set to ${value ? `"${value}"` : 'the default'} on line 1${n ? ` and ${plural(n, 'other line')}` : ''}`);
           if (n) notify(`Line 1's payment terms now apply to ${plural(n, 'other line')} too. You can still change any line.`, 'success');
           return;
         }
@@ -825,7 +774,7 @@
       // different selling price): give them a label to tell them apart
       if (String(before ?? '') === String(value ?? '')) return;
       const name = { m2: 'estimated m²', price: 'selling price', terms: 'payment terms', label: 'comments' }[field] || field;
-      const shown = v => (v === null || v === undefined || v === '' ? "the project's" : `"${v}"`);
+      const shown = v => (v === null || v === undefined || v === '' ? (field === 'terms' ? 'the default' : "the project's") : `"${v}"`);
       changeBdLines(lines => { if (field === 'm2' && !hasPct(lines[i]) && (Array.isArray(lines[i].forecast) || Array.isArray(lines[i].months))) { lines[i].forecast = linePcts(lines[i]).map(f => ({ month: f.month, pct: Math.round(f.pct * 10000) / 10000 })); delete lines[i].months; } lines[i][field] = value; }, `MR11 line ${i + 1}: ${name} changed from ${shown(before)} to ${shown(value)}`);
     });
     // Ids no line and no stream piece has used (removed lines' ids are not reused)

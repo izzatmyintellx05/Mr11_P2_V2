@@ -23,7 +23,8 @@
   }
 
   // ----- Which part of the shared data each piece of the page belongs to -----
-  const FORM_PATTERNS = { form_bd: /^(bd-|pt-)/, form_design: /^(sp-|des-(start|est|act|status|level|final|dcf|holing|acc|remarks))/, form_gate: /^(recon-|freight-ref$)/ };
+  const FORM_PATTERNS = { form_bd: /^(bd-|pt-)/, form_design: /^(sp-|des-(start|est|act|status|level|final|dcf|holing|acc|remarks))/ };
+  // (form_gate held the 4-way boxes and the freight booking, removed on 18 Dec 2026; saved copies stay on the server)
   const SECTION_KEYS = {
     finance: ['advanceCleared', 'advanceReceived', 'advanceDate', 'otherPaid', 'purchaseOrders', 'payReceipts', 'payInvoices'],
     bankLines: ['bankLines'],
@@ -116,18 +117,10 @@
   }
   // A project that has nothing saved yet starts clean: its name, its NCA if BD knew it, one empty line,
   // no history. With no NCA the line starts at 0 m² and the first estimate BD enters logs NCA v1.
-  // The page's 4-way boxes start at the first project's sample figures (842 m² produced, 450 m² shipped).
-  // Any other project starts at 0: one with no saved figures, and one that saved that sample copy before
-  // this fix (it has no lorry and no produced panel of its own, so the figures cannot be its own). Done
-  // after the snapshot, so whoever may save the figures saves the correction.
+  // Any project other than the first starts without the first project's sample figures. Done after the
+  // snapshot, so whoever may save the figures saves the correction.
   function resetSampleFigures(mine) {
     if (PROJECT === 'P1') return;
-    const prod = $id('recon-prod-input'), ship = $id('recon-ship-input');
-    if (!prod || !ship) return;
-    const copied = String(prod.value) === '842' && String(ship.value) === '450' && !(appState.lorries || []).length && !(appState.panelLog || []).length;
-    if (!mine.form_gate || copied) { prod.value = 0; ship.value = 0; appState.confirmOver = false; }
-    // The same goes for the sample freight booking: a project has none until Dispatch confirms one
-    const fr = $id('freight-ref');
     // (startNewProject has just filled a brand-new project, its first NCA included)
     if (mine.form_bd) Object.entries(EMPTY).forEach(([name, empty]) => { if (!mine[name]) Object.assign(appState, copyOf(empty)); });
     const revs = appState.shellRevisions || [];
@@ -136,7 +129,6 @@
     recalculateCommercial();
     validateShellPlanSchedule();
     validateDesignSchedule();
-    if (fr && (!mine.form_gate || (fr.value.trim() === 'MAERSK-88120' && !(appState.lorries || []).length))) { fr.value = ''; appState.freightRef = ''; }
   }
   // Shell Plan and Design start blank too. The page's fields hold the first project's sample figures, and
   // projects added before 16 Dec 2026 saved that copy. Each of the two parts is cleared only where its
@@ -312,8 +304,6 @@
       if (el.type === 'checkbox' || el.type === 'radio') el.checked = was.checked; else el.value = was.value;
     });
     Object.entries(pristine.lists).forEach(([k, v]) => { if (v === undefined) delete appState[k]; else appState[k] = copyOf(v); });
-    const fr = $id('freight-ref');
-    appState.freightRef = fr ? fr.value.trim() : '';
   }
   // True when there is nothing more to do; false when the page has to load again instead
   async function swapProject(id) {
@@ -374,7 +364,8 @@
       });
       out[name] = { values };
     });
-    out.form_bd.months = [...document.querySelectorAll('.fc-month-input')].map(i => i.value);
+    // The old project payment terms have no fields on the page any more (18 Dec 2026): they are saved as before
+    Object.assign(out.form_bd.values, appState.projectTermsRaw);
     Object.entries(SECTION_KEYS).forEach(([name, keys]) => {
       out[name] = Object.fromEntries(keys.map(k => [k, appState[k]]));
     });
@@ -386,7 +377,12 @@
     return out;
   }
 
+  const PROJECT_TERMS = { 'pt-pct-0': '20', 'pt-type-0': 'Advance', 'pt-pct-1': '80', 'pt-type-1': 'CAD', 'pt-pct-2': '', 'pt-type-2': 'LC' };
   function applySection(name, data) {
+    if (name === 'form_bd') {
+      const saved = data.values || {};
+      appState.projectTermsRaw = Object.fromEntries(Object.entries(PROJECT_TERMS).map(([id, v]) => [id, saved[id] !== undefined ? String(saved[id]) : v]));
+    }
     if (FORM_PATTERNS[name]) {
       Object.entries(data.values || {}).forEach(([id, value]) => {
         // Saved projects may hold an older status (Contract Issued, Completed): show it as the new one
@@ -434,14 +430,7 @@
         applySection(name, s.data);
         versions[name] = s.version;
       });
-      // The freight booking is saved with the 4-way boxes (form_gate); the gate reads appState.freightRef
-      if (sections.form_gate) { const fr = $id('freight-ref'); appState.freightRef = fr ? fr.value.trim() : ''; }
-      if (sections.form_bd || sections.nca) {
-        propagateBDData();
-        const months = sections.form_bd && sections.form_bd.data.months;
-        renderForecastInputs();
-        if (months) document.querySelectorAll('.fc-month-input').forEach((inp, i) => { if (months[i] !== undefined) inp.value = months[i]; });
-      }
+      if (sections.form_bd || sections.nca) propagateBDData();
       recalculateCommercial();
       validateShellPlanSchedule();
       validateDesignSchedule();
