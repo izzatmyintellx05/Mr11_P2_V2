@@ -371,7 +371,7 @@
     .sf-collapse-btn { width: 24px; height: 24px; margin: -4px 6px -4px -4px; display: inline-grid; place-items: center; flex-shrink: 0; vertical-align: middle; border-radius: var(--radius); border: 1px solid transparent; background: transparent; color: var(--ink-3); }
     .sf-collapse-btn:hover { border-color: var(--joint); background: var(--face); color: var(--ink); }
     .sf-collapse-btn svg { transition: transform 0.2s var(--ease-out); }
-    .sf-collapsed .sf-collapse-btn svg { transform: rotate(-90deg); }
+    .sf-collapsed .sf-collapse-btn svg, .sf-collapse-btn[aria-expanded="false"] svg { transform: rotate(-90deg); }
     .sf-collapsible.sf-collapsed > :not(.sf-collapse-head) { display: none !important; }
     .sf-collapsible.sf-collapsed > .sf-collapse-head { border-bottom-width: 0; padding-bottom: 0; margin-bottom: 0; }
     main div.bg-slate-900 .sf-collapse-btn, main div.bg-slate-800 .sf-collapse-btn { color: var(--steel-mute); }
@@ -978,12 +978,15 @@
 .sf-bd-card { padding: 22px 24px !important; }
 .sf-bd-card input:not([type=checkbox]):not([type=radio]), .sf-bd-card select { min-height: 38px; font-size: 13px; }
 .sf-bd-card .grid { row-gap: 14px; }
-/* Right column: the contract value, which stays in view while you scroll */
+/* Right column: Add lines (BD, while the lines are on screen) and the contract value stay in view
+   while you scroll. Only one of the two is open at a time; if they still do not fit, the column scrolls. */
 @media (min-width: 1024px) {
-  .sf-bd-side > :first-child { position: sticky; top: 96px; }
+  .sf-bd-stack { position: sticky; top: 96px; max-height: calc(100vh - 112px); overflow-y: auto; display: grid; gap: 16px; align-content: start; overscroll-behavior: contain; }
 }
 .sf-bd-title { width: 100%; }
-.sf-bd-title .sf-collapse-btn { order: 2; margin-left: auto; }
+/* The fold arrow sits as close to the title as on every other card (the title's own gap is 10px) */
+.sf-bd-title > .sf-collapse-btn { margin-right: -4px; }
+.sf-bd-title > .sf-i { margin-left: -4px; }
 .sf-bd-card div:has(> .sf-bd-title) { flex: 1; min-width: 0; }
 
 /* Business Development, Stream details: one card, four parts in an aligned grid.
@@ -1022,10 +1025,10 @@
 /* MR11 lines as sub-cards: one stream + formwork + product each, with its own price, terms and forecast */
 .sf-lc-list { display: grid; gap: 12px; }
 .sf-lc { border: 1px solid var(--line, #e2e8f0); border-radius: 12px; background: var(--paper, #fff); padding: 12px 14px 14px; display: grid; gap: 12px; }
-.sf-lc-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.sf-lc-h { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
 .sf-lc-no { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .sf-lc-no .sf-fill-dot { margin: 0; }
-.sf-lc-sum { flex: 1; min-width: 0; font-size: 11.5px; color: var(--ink-3, #64748b); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sf-lc-sum { min-width: 0; font-size: 11.5px; color: var(--ink-3, #64748b); }
 .sf-lc-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .sf-lc-f input, .sf-lc-f select { height: 36px; font-size: 12.5px; min-width: 0; text-overflow: ellipsis; }
 .sf-lc-grid { display: grid; gap: 10px 12px; }
@@ -1566,3 +1569,61 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
 @keyframes pp-pulse { to { opacity: .2; } }
 @media (prefers-reduced-motion: reduce) { .sf-main, .gd-steps { transition: none; } .pp-btn[aria-busy="true"] svg { animation: none; } }
 @media print { .pp { display: none !important; } }
+
+/* ---- BD lines, compact (18 Dec 2026): notes on the label row, pop-ups, Add lines beside the lines ---- */
+.sf-lc-lab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.sf-lc-lab > .sf-line-n { margin-left: auto !important; }
+/* Price, terms and value boxes stay level when a note wraps */
+.sf-lc-money { align-items: end; }
+/* The building-type breakdown in a line's header wraps onto more lines rather than being cut off */
+.sf-lc-h .sf-lc-streams { flex: 1 1 260px; min-width: 0; display: inline; font-size: 11px; padding-left: 10px; border-left: 1px solid var(--joint, #cbd5e1); }
+.sf-lc-h .sf-lc-streams .sf-line-k { margin-right: 4px; }
+.sf-lc-piece { white-space: nowrap; }
+.sf-lc-acts { position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px dashed var(--line, #e2e8f0); }
+.sf-lc-pbs, .sf-lc-edit { display: flex; flex-wrap: wrap; gap: 6px; }
+.sf-lc-pb { height: 30px; padding: 0 12px; border: 1px solid var(--joint, #cbd5e1); border-radius: 8px; background: #fff; font-size: 12px; font-weight: 600; color: var(--ink-2, #475569); cursor: pointer; }
+.sf-lc-pb:hover { border-color: #B9B6AF; }
+.sf-lc-pb[aria-expanded="true"] { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
+.sf-lc-pb.is-set { background: #ECFDF5; border-color: #34D399; color: #065F46; }
+.sf-lc-pb.is-warn { background: #FFFBEB; border-color: #F59E0B; color: #92400E; }
+.sf-lc-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(560px, 100%); display: grid; gap: 10px; padding: 12px 14px 14px; border: 1px solid var(--joint, #cbd5e1); border-radius: 12px; background: #fff; box-shadow: 0 12px 32px -8px rgba(28, 28, 26, 0.28); }
+.sf-lc-pop[hidden] { display: none; }
+.sf-lc-pop-h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--ink); }
+.sf-lc-pop-x { margin-left: auto; width: 26px; height: 26px; border-radius: 6px; font-size: 18px; line-height: 1; color: var(--ink-3, #64748b); }
+.sf-lc-pop-x:hover { background: var(--panel, #f1f5f9); color: var(--ink); }
+.sf-lc-pop .sf-lc-props, .sf-lc-pop .sf-lc-fc { padding-top: 0; border-top: 0; }
+.sf-lc-pop .sf-lc-props-rate { margin-left: 0; }
+.sf-lc-pop .sf-lc-slots { grid-template-columns: minmax(0, 1fr); }
+/* Add lines card */
+.sf-bd-addcard { display: grid; padding: 18px 20px; border: 1px solid var(--joint, #cbd5e1); border-radius: 12px; background: #fff; }
+.sf-bd-addcard[hidden] { display: none; }
+#bd-lines ~ .sf-bd-addcard, .sf-bd-part > .sf-bd-addcard { margin-bottom: 12px; }
+.sf-add-h { display: flex; align-items: center; gap: 8px; }
+.sf-bd-addcard.is-folded .sf-add-h { cursor: pointer; }
+.sf-add-h .sf-collapse-btn[hidden] { display: none; }
+.sf-add-body { display: grid; gap: 10px; padding-top: 12px; }
+/* A part that slides open and shut: its height and fade ease together */
+.sf-fold { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows 0.34s var(--ease-out, cubic-bezier(.2,.8,.2,1)), opacity 0.26s ease; }
+.sf-fold > .sf-fold-in { min-height: 0; overflow: hidden; }
+.sf-fold.is-shut, .sf-bd-stack.is-add-open .sf-cv-detail { grid-template-rows: 0fr; opacity: 0; }
+#bd-contract-card .border-t { transition: border-color 0.3s ease, padding 0.34s var(--ease-out, ease); }
+.sf-appear { animation: sf-appear 0.28s var(--ease-out, ease) both; }
+@keyframes sf-appear { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.sf-add-sum { display: grid; gap: 2px; margin: 0; padding: 8px 10px; border-radius: 8px; background: #FEF3C7; color: #78350F; font-size: 12px; }
+.sf-add-sum.is-done { background: #D1FAE5; color: #065F46; }
+.sf-add-sum > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; }
+.sf-add-sum dt { font-weight: 600; }
+.sf-add-sum dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sf-bd-addcard .sf-lc-add-types { gap: 6px 16px; }
+/* The short contract value (while Add lines is open): only the final price, the total and the button.
+   The rows slide shut (above); the line over the final price fades with them. */
+.sf-bd-stack.is-add-open #bd-contract-card .border-t { border-top-color: transparent; padding-top: 0; }
+.sf-cv-detail { transition: grid-template-rows 0.34s var(--ease-out, ease), opacity 0.26s ease, margin 0.34s var(--ease-out, ease); }
+.sf-bd-stack.is-add-open .sf-cv-detail { margin-bottom: -10px; }
+@media print {
+  .sf-bd-addcard, .sf-lc-acts > .sf-lc-pbs { display: none !important; }
+  /* Every pop-up prints as plain content under its line */
+  .sf-lc-acts { display: block; border-top: 0; }
+  .sf-lc-pop, .sf-lc-pop[hidden] { display: grid !important; position: static; width: auto; box-shadow: none; border: 0; padding: 6px 0 0; }
+  .sf-fold, .sf-fold.is-shut, .sf-bd-stack .sf-cv-detail { grid-template-rows: 1fr !important; opacity: 1 !important; }
+}

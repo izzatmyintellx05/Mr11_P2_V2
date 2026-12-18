@@ -111,17 +111,6 @@
         if (guide.innerHTML !== html) guide.innerHTML = html;
       }
 
-      // The first time a department page opens in this layout, only its first section is open
-      function quietFirstVisit() {
-        const t = appState.activeTab;
-        if (!guided || STEP_INDEX[t] === undefined) return;
-        const key = `gd.quiet.${t}`;
-        try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch { return; }
-        const cards = sections();
-        if (cards.length < 2 || typeof toggleCollapsed !== 'function') return;
-        cards.forEach((c, n) => { if (n > 0 && !c.classList.contains('sf-collapsed')) toggleCollapsed(c, true); });
-      }
-
       // Names on hover for the icon rail
       function labelRail() {
         document.querySelectorAll('.sf-tools .sf-tool').forEach(b => {
@@ -166,7 +155,7 @@
 
       document.body.classList.toggle('sf-guided', guided);
       window.refreshAll = (orig => function () { const out = orig.apply(this, arguments); render(); return out; })(window.refreshAll);
-      window.switchTab = (orig => function () { const out = orig.apply(this, arguments); quietFirstVisit(); render(); return out; })(window.switchTab);
+      window.switchTab = (orig => function () { const out = orig.apply(this, arguments); render(); return out; })(window.switchTab);
       // Opening or closing a section changes the chips
       document.addEventListener('click', e => { if (guided && e.target.closest && e.target.closest('.sf-collapse-btn, .sf-collapse-head')) setTimeout(render, 0); });
       render();

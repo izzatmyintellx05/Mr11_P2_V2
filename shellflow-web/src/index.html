@@ -418,15 +418,20 @@
 
         <!-- Right Column: Live Contract Summary -->
         <div class="space-y-6 sf-bd-side">
-          
+          <!-- Add lines and the contract value stay in view together. While "Stream and commercial details"
+               is on screen, BD's Add lines card sits above the contract value, and only one of the two is
+               open at a time (mr11-lines.js). On narrow screens Add lines moves above the lines instead. -->
+          <div class="sf-bd-stack">
+          <section id="bd-add-card" class="sf-bd-addcard" aria-label="Add lines" hidden></section>
+
           <!-- Live Pricing Box ($149,795.50 Default) -->
-          <div class="bg-slate-900 text-white rounded-xl p-6 shadow-md space-y-4">
+          <div id="bd-contract-card" class="bg-slate-900 text-white rounded-xl p-6 shadow-md space-y-4">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-              <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Contract value</span>
-              
+              <span class="flex items-center"><button type="button" data-bd-fold="contract" class="sf-collapse-btn" aria-expanded="true" aria-controls="bd-contract-detail" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><span class="text-xs font-bold uppercase tracking-wider text-slate-400">Contract value</span></span>
             </div>
 
             <div class="space-y-2.5 text-xs">
+              <div id="bd-contract-detail" class="sf-fold sf-cv-detail"><div class="sf-fold-in space-y-2.5">
               <div class="flex justify-between text-slate-300">
                 <span>Actual m²</span>
                 <span class="font-mono font-bold text-white" id="summary-area">850.00 m²</span>
@@ -451,6 +456,7 @@
                 <span>Freight</span>
                 <span class="font-mono" id="summary-surcharge">+$6.545 / m²</span>
               </div>
+              </div></div>
               <div class="border-t border-slate-800 pt-2.5 flex justify-between items-baseline">
                 <span class="font-bold text-slate-200">Final price per m² (new only)</span>
                 <span class="font-mono text-base font-bold text-sky-400" id="summary-unit-rate">$176.23 / m²</span>
@@ -467,6 +473,7 @@
               <span>Send to Finance</span>
               <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-lucide="arrow-right" aria-hidden="true" class="lucide lucide-arrow-right w-4 h-4"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
             </button>
+          </div>
           </div>
 
 
