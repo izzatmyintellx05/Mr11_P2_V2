@@ -32,7 +32,7 @@
         }));
         // A project that was added but has nothing saved yet is only on the project list
         (window.MR11_PROJECTS || []).forEach(p => {
-          if (!out.some(x => x.id === p.id) && !(window.MR11_LOST || {})[p.id]) out.push({ id: p.id, name: String(p.name || '').trim(), facts: [] });
+          if (!out.some(x => x.id === p.id) && !(window.MR11_LOST || {})[p.id] && !(window.mr11ProjectAway && window.mr11ProjectAway(p.id))) out.push({ id: p.id, name: String(p.name || '').trim(), facts: [] });
         });
         return out.sort((a, b) => (b.id === activeId()) - (a.id === activeId()) || a.name.localeCompare(b.name, undefined, { numeric: true }));
       }

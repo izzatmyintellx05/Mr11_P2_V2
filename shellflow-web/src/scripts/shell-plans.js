@@ -1,8 +1,12 @@
     // =========================================================================
     // SHELL PLANS: the whole project's shell plan, kept per building part, each approved on its own
     // (Saif, 16 Dec 2026)
-    //   - Revisions are letters: A, B, C ... Approving a letter freezes it for good; the server refuses
-    //     any later change to it. A customer change after that starts the next letter
+    //   - Revisions (Aiteswar, 18 Dec 2026). A revision keeps its letter while its status moves on:
+    //     Pending Consultant Drawings, Submitted, Approved are all revision A.
+    //     Not approved: the status goes back to To Be Submitted; submitting again starts the next
+    //     letter (A -> B -> C), and the rejected revision is kept as Not Approved.
+    //     Changes after approval add a second letter (B -> BA -> BB ...); a rejected BA resubmitted is BB.
+    //     Re-approval keeps the letter. An approved or rejected revision is frozen; the server checks it
     //   - "To Be Approved" carries the date the approval is expected
     //   - The project's Shell Plan status and approved date follow these plans once there is one
     // appState.shellPlans: [{ id, stream, type, revs: [{ rev, status, date, remarks, by }] }]
@@ -11,7 +15,12 @@
     //   date is the approved date once approved, the expected approval date before that
     // =========================================================================
     (function () {
-      const OPEN_STATUS = ['Pending Consultant Drawings', 'Submitted', 'To Be Approved'];
+      const STATUS = ['To Be Submitted', 'Pending Consultant Drawings', 'Submitted', 'To Be Approved', 'Approved'];
+      const SENT = ['Submitted', 'To Be Approved'];
+      // The next revision: after approval a second letter (B -> BA, BA -> BB); after a rejection the
+      // next letter (A -> B), or the next second letter for a two-letter revision (BA -> BB)
+      const step = c => (c === 'Z' ? 'Z' : String.fromCharCode(c.charCodeAt(0) + 1));
+      const nextRev = (rev, afterApproval) => (rev.length === 1 ? (afterApproval ? `${rev}A` : step(rev)) : rev.slice(0, -1) + step(rev.slice(-1)));
       const plans = () => (Array.isArray(appState.shellPlans) ? appState.shellPlans : (appState.shellPlans = []));
       const uid = () => `sp-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const isDay = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
@@ -30,7 +39,7 @@
         const now = list.map(p => last(p).status);
         const approved = now.filter(s => s === 'Approved').length;
         const status = approved === list.length ? 'Approved' : approved || list.some(p => p.revs.some(r => r.status === 'Approved')) ? 'Partly Approved'
-          : now.includes('To Be Approved') ? 'To Be Approved' : now.includes('Submitted') ? 'Submitted' : 'Pending Consultant Drawings';
+          : now.includes('To Be Approved') ? 'To Be Approved' : now.includes('Submitted') ? 'Submitted' : now.includes('Pending Consultant Drawings') ? 'Pending Consultant Drawings' : 'To Be Submitted';
         const each = list.map(p => p.revs.filter(r => r.status === 'Approved').map(r => r.date).sort().pop() || '');
         const due = list.map(last).filter(r => r.status === 'To Be Approved' && r.date).map(r => r.date).sort().pop() || '';
         return { status, approvedOn: each.every(Boolean) ? each.sort().pop() : '', due };
@@ -70,15 +79,15 @@
         const dis = edit ? '' : 'disabled';
         const rows = sorted().map(p => {
           const r = last(p), done = r.status === 'Approved';
-          const history = p.revs.map(x => `<span class="dc-rev${x === r ? ' is-now' : ''}${x.status === 'Approved' ? ' is-frozen' : ''}" title="${x.status === 'Approved' ? `Approved ${esc(x.date)}, frozen` : esc(x.status)}">${esc(x.rev)}</span>`).join('');
-          const next = letter(p.revs.length);
+          const history = p.revs.map(x => `<span class="dc-rev${x === r ? ' is-now' : ''}${x.status === 'Approved' ? ' is-frozen' : ''}${x.status === 'Not Approved' ? ' is-rejected' : ''}" title="${x.status === 'Approved' ? `Approved ${esc(x.date)}, frozen` : esc(x.status)}">${esc(x.rev)}</span>`).join('');
+          const next = nextRev(r.rev, true);
           return `<tr class="align-top" data-plan="${esc(p.id)}">
             <td class="font-semibold">${esc(p.type || '—')}</td><td class="whitespace-nowrap">${history}</td>
-            <td>${done ? statusPill('Approved') : `<select data-plan-f="status" aria-label="Status of ${esc(nameOf(p))}" class="${inp} font-semibold" ${dis}>${OPEN_STATUS.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`}</td>
+            <td>${done ? statusPill('Approved') : `<select data-plan-f="status" aria-label="Status of ${esc(nameOf(p))}, revision ${esc(r.rev)}" class="${inp} font-semibold" ${dis}>${STATUS.map(s => `<option ${s === r.status ? 'selected' : ''}>${s}</option>`).join('')}</select>`}</td>
             <td>${done ? `<span class="dc-mono">${esc(r.date)}</span>` : `<input type="date" data-plan-f="date" value="${esc(r.date || '')}" aria-label="Date of approval of ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
             <td>${done ? esc(r.remarks || '') : `<input type="text" maxlength="500" data-plan-f="remarks" value="${esc(r.remarks || '')}" aria-label="Remarks on ${esc(nameOf(p))}" class="${inp}" ${dis}>`}</td>
-            <td class="dc-acts">${!edit ? '' : done ? `<button type="button" data-plan-act="next" class="sf-btn sf-btn-sm" title="A customer change after approval starts revision ${next}">Start rev ${next}</button>`
-              : `<button type="button" data-plan-act="approve" class="sf-btn sf-btn-sm sf-primary">Approve ${esc(r.rev)}</button>${p.revs.some(x => x.status === 'Approved') ? '' : ' <button type="button" data-plan-act="remove" class="sf-link">Remove</button>'}`}</td></tr>`;
+            <td class="dc-acts">${!edit ? '' : done ? `<button type="button" data-plan-act="next" class="sf-btn sf-btn-sm" title="Changes after approval start revision ${next}">Changes made: rev ${next}</button>`
+              : p.revs.some(x => x.status === 'Approved' || x.status === 'Not Approved') ? '' : '<button type="button" data-plan-act="remove" class="sf-link">Remove</button>'}</td></tr>`;
         });
         const types = [...new Set(plans().map(p => p.type).filter(Boolean))];
         box.innerHTML = `${rows.length ? `<div class="overflow-x-auto"><table class="dc-table"><thead><tr>${['Building part', 'Revisions', 'Status', 'Approval date', 'Remarks', ''].map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
@@ -123,7 +132,25 @@
         const r = last(p);
         if (r.status === 'Approved') { notify(`Revision ${r.rev} is approved and frozen.`, 'error'); refreshAll(); return; }
         const f = el.dataset.planF, v = f === 'remarks' ? el.value.trim().slice(0, 500) : el.value;
-        change(p, [...p.revs.slice(0, -1), { ...r, [f]: v, by: me() }], `revision ${r.rev} ${f === 'date' ? `date of approval ${v || 'cleared'}` : f === 'status' ? `set to ${v}` : 'remarks changed'}`);
+        const before = p.revs.slice(0, -1);
+        if (f === 'status' && v === 'Approved') {
+          // Approved keeps the letter, with the date of approval (today unless an earlier date is set)
+          const date = isDay(r.date) && r.date <= DEMO_TODAY ? r.date : DEMO_TODAY;
+          if (!window.confirm(`Approve revision ${r.rev} of ${nameOf(p)}, dated ${date}?\n\nRevision ${r.rev} is then frozen. Changes after approval start revision ${nextRev(r.rev, true)}.`)) { render(); return; }
+          change(p, [...before, { ...r, status: 'Approved', date, by: me() }], `revision ${r.rev} approved ${date}`);
+          notify(`Revision ${r.rev} of ${nameOf(p)} is approved.`, 'success');
+          return;
+        }
+        if (f === 'status' && SENT.includes(v) && r.sent && r.status === 'To Be Submitted') {
+          // Not approved and sent back: submitting again is the next revision; the rejected one is kept
+          const rev = nextRev(r.rev, false);
+          change(p, [...before, { ...r, status: 'Not Approved', by: me() }, { rev, status: v, sent: true, date: '', remarks: '', by: me() }], `revision ${r.rev} not approved; resubmitted as revision ${rev}`);
+          notify(`Resubmitted as revision ${rev}.`, 'success');
+          return;
+        }
+        const next = { ...r, [f]: v, by: me() };
+        if (f === 'status' && SENT.includes(v)) next.sent = true;
+        change(p, [...before, next], `revision ${r.rev} ${f === 'date' ? `date ${v || 'cleared'}` : f === 'status' ? `set to ${v}` : 'remarks changed'}`);
       });
       document.addEventListener('click', e => {
         const b = e.target.closest && e.target.closest('[data-plan-act]');
@@ -131,15 +158,10 @@
         const p = plans().find(x => x.id === b.closest('[data-plan]')?.dataset.plan);
         if (!p) return;
         const r = last(p);
-        if (b.dataset.planAct === 'approve') {
-          if (r.date > DEMO_TODAY && !window.confirm(`The date of approval, ${r.date}, is in the future. Approve today (${DEMO_TODAY}) instead?`)) return;
-          const date = isDay(r.date) && r.date <= DEMO_TODAY ? r.date : DEMO_TODAY;
-          if (!window.confirm(`Approve revision ${r.rev} of ${nameOf(p)}, dated ${date}?\n\nRevision ${r.rev} is then frozen for good. A later customer change gets the next letter.`)) return;
-          change(p, [...p.revs.slice(0, -1), { ...r, status: 'Approved', date, by: me() }], `revision ${r.rev} approved ${date}`);
-          notify(`Revision ${r.rev} of ${nameOf(p)} is approved and frozen.`, 'success');
-        } else if (b.dataset.planAct === 'next') {
-          const rev = letter(p.revs.length);
-          change(p, [...p.revs, { rev, status: 'Pending Consultant Drawings', date: '', remarks: 'Customer change', by: me() }], `revision ${rev} started; ${r.rev} stays as approved`);
+        if (b.dataset.planAct === 'next') {
+          if (r.status !== 'Approved') return;
+          const rev = nextRev(r.rev, true);
+          change(p, [...p.revs, { rev, status: 'To Be Submitted', date: '', remarks: 'Changes after approval', by: me() }], `revision ${rev} started; ${r.rev} stays as approved`);
         } else if (b.dataset.planAct === 'remove') {
           if (!window.confirm(`Remove the shell plan ${nameOf(p)}?`)) return;
           appState.shellPlans = plans().filter(x => x !== p);

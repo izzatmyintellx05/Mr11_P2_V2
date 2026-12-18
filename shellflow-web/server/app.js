@@ -11,7 +11,7 @@ const { createStore } = require('./store');
 const { ALERT_RULES, alertRuleDepts } = require('./alert-rules');
 const { createMailer } = require('./mailer');
 const { handleReport, sendDigest } = require('./alert-mail');
-const { MERGED_LISTS, ATTACH_DEPTS, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
+const { MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
 // Documents a department may attach: PDF, pictures, Office files, CSV and drawings, up to 3 MB each
 const FILE_TYPES = {
   pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -542,6 +542,33 @@ function createApp(options = {}) {
       if (!mayAttach(req.user, f.dept)) return res.status(403).json({ error: 'Only that department can remove its documents.', code: 'ACCESS_DENIED' });
       await store.deleteFile(f.id);
       return res.json({ ok: true });
+    } catch (err) { return next(err); }
+  });
+
+  // ----- Recycle bin: delete a project for good (administrators only, 18 Dec 2026) -----
+  // Only a project already in the recycle bin. Its id joins the purged list in the project list first,
+  // so no page shows or opens it again, then its own sections (name@id; the first project's plain
+  // names) and its documents are removed. This cannot be undone.
+  api.post('/projects/:id/purge', adminOnly, async (req, res, next) => {
+    try {
+      const id = String(req.params.id || '');
+      if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,40}$/.test(id)) return res.status(404).json({ error: 'Not found.' });
+      const outcome = await store.updateSections(current => {
+        const data = (current.projects && current.projects.data) || {};
+        if (!data.deleted || !data.deleted[id]) return { changes: {}, result: { error: 'Only a project in the recycle bin can be deleted for good.' } };
+        const deleted = { ...data.deleted };
+        delete deleted[id];
+        const next = { ...data, projects: (data.projects || []).filter(p => p.id !== id), deleted, purged: [...new Set([...(data.purged || []), id])] };
+        const names = Object.keys(current).filter(n => {
+          const m = /^([A-Za-z_]+)@(.+)$/.exec(n);
+          return m ? m[2] === id && PROJECT_SCOPED.has(m[1]) : id === 'P1' && PROJECT_SCOPED.has(n);
+        });
+        return { changes: { projects: next }, result: { names } };
+      });
+      if (outcome.result.error) return res.status(400).json({ error: outcome.result.error });
+      await store.deleteProjectData(outcome.result.names, id);
+      await store.setOpenAlerts(id, []);
+      return res.json({ ok: true, projects: outcome.sections.projects });
     } catch (err) { return next(err); }
   });
 

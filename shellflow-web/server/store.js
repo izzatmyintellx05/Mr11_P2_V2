@@ -67,6 +67,14 @@ class FileStore {
       return { result, sections: JSON.parse(JSON.stringify(this.data.sections)) };
     });
   }
+  // A project deleted for good: its own sections and its documents
+  deleteProjectData(names, project) {
+    return this.locked(() => {
+      names.forEach(n => { delete this.data.sections[n]; });
+      Object.keys(this.data.files || {}).forEach(id => { if (this.data.files[id].project === project) delete this.data.files[id]; });
+      this.flush();
+    });
+  }
   clearSections() {
     return this.locked(() => {
       this.data.sections = {};
@@ -261,6 +269,21 @@ class PgStore {
     }
   }
   async clearSections() { await this.pool.query('DELETE FROM sf_sections'); }
+  // A project deleted for good: its own sections and its documents
+  async deleteProjectData(names, project) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('DELETE FROM sf_sections WHERE name = ANY($1::text[])', [names]);
+      await client.query('DELETE FROM sf_files WHERE project = $1', [project]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
   async setOpenAlerts(project, alerts) {
     const client = await this.pool.connect();
     try {

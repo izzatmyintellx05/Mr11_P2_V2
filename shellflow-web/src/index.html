@@ -611,6 +611,7 @@
                   <option value="To Be Approved">To Be Approved</option>
                   <option value="Submitted">Submitted</option>
                   <option value="Pending Consultant Drawings">Pending Consultant Drawings</option>
+                  <option value="To Be Submitted">To Be Submitted</option>
                 </select>
               </div>
               <div class="dc-f dc-span-2">
@@ -620,7 +621,7 @@
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Building parts <button type="button" class="sf-i" data-info="Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. The shell plan is for the whole project, not per stream or tower." aria-label="About this: Shell Plan's own building parts, approved one by one. Revisions are letters: approving a letter freezes it, and a customer change after that starts the next letter. The shell plan is for the whole project, not per stream or tower."></button></h4>
+            <h4 class="dc-grp-h">Building parts <button type="button" class="sf-i" data-info="Shell Plan's own building parts, approved one by one, for the whole project. A revision keeps its letter while its status moves on. Not approved: set it back to To Be Submitted; submitting again starts the next letter (A to B). Changes after approval add a letter (B to BA, then BB); re-approval keeps it." aria-label="About this: Shell Plan's own building parts, approved one by one, for the whole project. A revision keeps its letter while its status moves on. Not approved: set it back to To Be Submitted; submitting again starts the next letter (A to B). Changes after approval add a letter (B to BA, then BB); re-approval keeps it."></button></h4>
             <div id="sp-plans"></div>
             <div id="sp-history" class="dc-log"></div>
           </div>
@@ -1453,6 +1454,7 @@
   <script><!--@include scripts/dept-tools.js--></script>
   <script><!--@include scripts/perf.js--></script>
   <script><!--@include scripts/lost-projects.js--></script>
+  <script><!--@include scripts/project-bin.js--></script>
   <script><!--@include scripts/meeting-features.js--></script>
   <script><!--@include scripts/dispatch-logs.js--></script>
   <script><!--@include scripts/short-names.js--></script>
