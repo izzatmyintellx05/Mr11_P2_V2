@@ -52,12 +52,13 @@
         // BD
         put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual m²', 'Each block with its estimated m² from BD, then the actual m² once known.'), 'beforeend', '.sf-bd-card');
         put('step-panel-1', card('mf-bd-types', 'Selling price by product type', 'From the MR11 lines: the selling price of each product type, mainly for MFE New. The same product can carry different prices on different lines (for example a promotion).')
-          + card('mf-bd-breakdown', 'Stream breakdown', 'How this project breaks down: one stream per tower, the lines in each (with Design\'s building types), and the building levels.'), 'beforeend', '.sf-bd-stream');
+          + card('mf-bd-breakdown', 'Stream breakdown', 'How this project breaks down: one stream per tower and the lines in each, with Design\'s building types.'), 'beforeend', '.sf-bd-stream');
         // Finance
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
         put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. Planning ticks each PO once checked.'));
         // Design & Shell Plan: their master table is a sheet (dept-tables.js)
-        put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.'));
+        // (The Building levels card was removed on 18 Dec 2026: Design's building types and the card's Level field cover it;
+        // levels saved before stay on the server)
         // Planning
         put('step-panel-5', card('mf-plan-projects', 'Projects: release to Production, ongoing or past', 'A project shows in Production only after Planning releases it. Move a project between ongoing and past here.')
           + card('mf-plan-own', 'Planning-only projects', 'Projects Planning creates. They show only in the Master Schedule, with no project code, and do not change BD or Design.')
@@ -289,10 +290,7 @@
           const total = items.reduce((a, x) => a + x.m2, 0);
           return `<tr><td><strong>${esc(s)}</strong></td><td>${items.map(x => `Line ${x.i + 1}: ${esc(x.l.formwork || '')}${x.l.product ? ` · ${esc(x.l.product)}` : ''}${x.l.buildingType ? ` · ${esc(x.l.buildingType)}` : ''} — ${fmtNum(x.m2)} m²${x.est ? ' <span class="mf-muted">(BD estimate)</span>' : ''}`).join('<br>')}</td><td class="mf-num">${fmtNum(total)}</td></tr>`;
         });
-        const levels = {};
-        appState.levels.forEach(l => (levels[l.block || '—'] = levels[l.block || '—'] || []).push(l));
-        const lv = Object.entries(levels).map(([blk, ls]) => `<tr><td><strong>${esc(blk)}</strong></td><td>${ls.map(l => `${esc(l.level)}${l.m2 ? ` (${fmtNum(l.m2)} m²)` : ''}`).join(', ')}</td><td class="mf-num">${fmtNum(ls.reduce((a, l) => a + n0(l.m2), 0))}</td></tr>`);
-        return `${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}<p class="text-[11px] font-semibold text-slate-600${window.ncaMismatches && window.ncaMismatches().length ? ' mt-3' : ''}">${esc(appState.projectName)}</p>${tbl(['Stream', 'Lines in the stream', 'm²'], rows)}${lv.length ? `<p class="text-[11px] font-semibold text-slate-600 mt-2">Building levels</p>${tbl(['Building / block', 'Levels', 'm²'], lv)}` : ''}`;
+        return `${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}<p class="text-[11px] font-semibold text-slate-600${window.ncaMismatches && window.ncaMismatches().length ? ' mt-3' : ''}">${esc(appState.projectName)}</p>${tbl(['Stream', 'Lines in the stream', 'm²'], rows)}`;
       }
 
       // Country and PIC are required: the gate already counts them; the fields say so as you type

@@ -644,16 +644,25 @@
             <h4 class="dc-grp-h">Dates</h4>
             <div class="dc-fields dc-cols-4">
               <div class="dc-f"><label for="des-start-date">Start</label><input type="date" id="des-start-date" value="2026-11-04" onchange="validateDesignSchedule()"></div>
-              <div class="dc-f"><label for="des-est-date">Est. completion</label><input type="date" id="des-est-date" value="2026-11-14" onchange="validateDesignSchedule()"></div>
-              <div class="dc-f"><label for="des-act-date">Actual completion</label><input type="date" id="des-act-date" value="2026-11-13" onchange="validateDesignSchedule()"></div>
-              <div class="dc-f"><label for="des-holing-date">Holing completion</label><input type="date" id="des-holing-date" onchange="validateDesignSchedule()"></div>
+              <div class="dc-f">
+                <span class="dc-l"><label for="des-est-date">Est. completion</label><button type="button" class="sf-i" data-info="A date, or TBC while the date is not known yet." aria-label="About this: A date, or TBC while the date is not known yet."></button></span>
+                <div class="dc-pair"><input type="date" id="des-est-date" value="2026-11-14" onchange="validateDesignSchedule()"><select id="des-est-tbc" aria-label="Est. completion: date or TBC" onchange="validateDesignSchedule()"><option value="">Date</option><option value="TBC">TBC</option></select></div>
+              </div>
+              <div class="dc-f">
+                <span class="dc-l"><label for="des-act-date">Actual completion</label><button type="button" class="sf-i" data-info="Actual formwork order completion date." aria-label="About this: Actual formwork order completion date."></button></span>
+                <input type="date" id="des-act-date" value="2026-11-13" onchange="validateDesignSchedule()">
+              </div>
+              <div class="dc-f">
+                <span class="dc-l"><span class="dc-lt">Duration</span><button type="button" class="sf-i" data-info="Worked out: days from the start to the actual completion (or to the estimate until then)." aria-label="About this: Worked out: days from the start to the actual completion (or to the estimate until then)."></button></span>
+                <div id="des-duration" class="dc-ro">-</div>
+              </div>
             </div>
             <p id="des-validation-banner" class="dc-check is-ok"><span id="des-validation-text"></span></p>
           </div>
           <div class="dc-grp">
             <h4 class="dc-grp-h">Release</h4>
             <div class="dc-fields dc-cols-4">
-              <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option></select></div>
+              <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option><option>On Hold</option></select></div>
               <div class="dc-f"><label for="des-level">Level</label><input type="text" id="des-level" value="L1 to L12"></div>
               <div class="dc-f">
                 <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-info="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
@@ -666,11 +675,9 @@
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-info="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
-            <div class="dc-fields dc-cols-3">
-              <div class="dc-f"><label for="des-remarks">For Planning</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
-              <div class="dc-f"><label for="des-acc-remarks">Accessories</label><textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
-              <div class="dc-f"><label for="des-holing-remarks">Holing</label><textarea id="des-holing-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
+            <h4 class="dc-grp-h">Design remarks <button type="button" class="sf-i" data-info="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
+            <div class="dc-fields dc-cols-1">
+              <div class="dc-f"><label for="des-remarks">Design remarks (for Planning)</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
             </div>
           </div>
         </section>
@@ -678,11 +685,31 @@
         <!-- Accessories and holing: one SLA clock per item -->
         <section class="dc-sec" aria-labelledby="dc-h-items">
           <header class="dc-sec-h">
-            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-info="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
+            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-info="Holing and accessories, as in Phase 1: status, start, completion and remarks for each, then the items with their quantities." aria-label="About this: Holing and accessories, as in Phase 1: status, start, completion and remarks for each, then the items with their quantities."></button></h3>
             <div class="dc-sec-meta"><span id="items-sla-pill" class="dc-chip">SLA 48h</span></div>
           </header>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Add an item</h4>
+            <h4 class="dc-grp-h">Holing <button type="button" class="sf-i" data-info="Holing for the whole project. Production reads the completion date and remarks." aria-label="About this: Holing for the whole project. Production reads the completion date and remarks."></button></h4>
+            <div class="dc-fields dc-cols-4">
+              <div class="dc-f"><label for="des-holing-status">Status</label><select id="des-holing-status" onchange="validateItemsSchedule()"><option value="">Not set</option><option>Not Completed</option><option>Completed</option></select></div>
+              <div class="dc-f"><label for="des-holing-start">Start</label><input type="date" id="des-holing-start" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-holing-date">Completion</label><input type="date" id="des-holing-date" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-holing-remarks">Remarks</label><textarea id="des-holing-remarks" rows="1" maxlength="500" onchange="refreshAll()"></textarea></div>
+            </div>
+            <p id="des-holing-check" class="dc-check is-ok"><span></span></p>
+          </div>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Accessories <button type="button" class="sf-i" data-info="Accessories for the whole project. Production reads the remarks." aria-label="About this: Accessories for the whole project. Production reads the remarks."></button></h4>
+            <div class="dc-fields dc-cols-4">
+              <div class="dc-f"><label for="des-acc-status">Status</label><select id="des-acc-status" onchange="validateItemsSchedule()"><option value="">Not set</option><option>To Start</option><option>Ongoing</option><option>Completed</option><option>On Hold</option></select></div>
+              <div class="dc-f"><label for="des-acc-start">Start</label><input type="date" id="des-acc-start" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-acc-date">Completion</label><input type="date" id="des-acc-date" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-acc-remarks">Remarks</label><textarea id="des-acc-remarks" rows="1" maxlength="500" onchange="refreshAll()"></textarea></div>
+            </div>
+            <p id="des-acc-check" class="dc-check is-ok"><span></span></p>
+          </div>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Add an item <button type="button" class="sf-i" data-info="Each holing or accessory item, with its quantity and its own SLA clock." aria-label="About this: Each holing or accessory item, with its quantity and its own SLA clock."></button></h4>
             <div class="dc-fields dc-add">
               <div class="dc-f"><label for="item-row">MR11 row</label><select id="item-row"></select></div>
               <div class="dc-f"><label for="item-kind">Kind</label><select id="item-kind"><option value="HOLING">Holing</option><option value="ACCESSORY">Accessory</option></select></div>
@@ -1346,14 +1373,14 @@
     <!-- ========================================================================= -->
     <!-- PHASE 1: CEO EXECUTIVE HUB -->
     <!-- ========================================================================= -->
-    <section id="step-panel-15" class="step-panel space-y-6 hidden">
+    <section id="step-panel-15" class="step-panel space-y-6 hidden" data-no-save>
       <div id="ceo-content" class="space-y-6"></div>
     </section>
 
     <!-- ========================================================================= -->
     <!-- PHASE 1: ADMIN PERMISSIONS -->
     <!-- ========================================================================= -->
-    <section id="step-panel-16" class="step-panel space-y-6 hidden">
+    <section id="step-panel-16" class="step-panel space-y-6 hidden" data-no-save>
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
         <div class="border-b border-slate-100 pb-3">
           <h2 id="admin-page-title" class="text-base font-bold text-slate-900">Admin Permissions</h2>
@@ -1378,7 +1405,7 @@
     <!-- ========================================================================= -->
     <!-- PHASE 1: DEPARTMENT WORKBOOK VIEWER, PLANNING LEDGER & PRODUCTION REGISTRY -->
     <!-- ========================================================================= -->
-    <section id="step-panel-17" class="step-panel space-y-6 hidden">
+    <section id="step-panel-17" class="step-panel space-y-6 hidden" data-no-save>
       <input type="file" id="wb-file" accept=".xlsx" onchange="handleWorkbookFile(this)" class="hidden" aria-label="Workbook file">
       <div id="wb-content"></div>
     </section>
@@ -1435,6 +1462,7 @@
   <script><!--@include ../server/alert-rules.js--></script>
   <script><!--@include scripts/app.js--></script>
   <script><!--@include scripts/info-tips.js--></script>
+  <script><!--@include scripts/save-buttons.js--></script>
   <script><!--@include scripts/features.js--></script>
   <script><!--@include scripts/mr11-lines.js--></script>
   <script><!--@include scripts/mr11-ledger.js--></script>

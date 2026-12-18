@@ -727,7 +727,43 @@
     }
     function designIsComplete() { return $('des-status').value === 'Completed' && !!$('des-act-date').value && designDatesValid(); }
 
+    // Est. completion is a date or TBC (Phase 1: "should be date or tbc"); TBC empties the date
+    function syncDesignEstimate() {
+      const tbc = $('des-est-tbc') && $('des-est-tbc').value === 'TBC', est = $('des-est-date');
+      if (tbc && est.value) est.value = '';
+      est.readOnly = tbc;
+      est.classList.toggle('dc-tbc', tbc);
+      est.title = tbc ? 'TBC: pick Date to enter one' : '';
+    }
+    // Design duration by day (Phase 1, worked out): start to actual completion, or to the estimate until then
+    function showDesignDuration() {
+      const box = $('des-duration');
+      if (!box) return;
+      const s = $('des-start-date').value, a = $('des-act-date').value, e = $('des-est-date').value;
+      const end = a || e;
+      box.textContent = s && end && end >= s ? `${daysBetween(s, end)} days${a ? '' : ' (est.)'}` : (s && $('des-est-tbc').value === 'TBC' ? 'TBC' : '-');
+    }
+    // Holing and accessories (Phase 1): completion on or after the start, and a Completed status needs its date
+    function checkItemsDates() {
+      [['holing', 'Holing'], ['acc', 'Accessories']].forEach(([k, name]) => {
+        const box = $(`des-${k}-check`);
+        if (!box) return;
+        const st = $(`des-${k}-status`).value, s = $(`des-${k}-start`).value, d = $(`des-${k}-date`).value;
+        let ok = true, html;
+        if (s && d && d < s) { ok = false; html = `<strong>Check:</strong> the ${name.toLowerCase()} completion is before its start.`; }
+        else if (st === 'Completed' && !d) { ok = false; html = `<strong>Check:</strong> ${name} is Completed but has no completion date.`; }
+        else if (d && st && st !== 'Completed') { ok = false; html = `<strong>Check:</strong> ${name} has a completion date but its status is ${esc(st)}.`; }
+        else html = s && d ? `${name} took <strong>${daysBetween(s, d)} days</strong>` : (st ? `${name}: ${esc(st)}` : `No ${name.toLowerCase()} status yet`);
+        box.className = `dc-check ${ok ? 'is-ok' : 'is-bad'}`;
+        box.querySelector('span').innerHTML = html;
+      });
+    }
+    function validateItemsSchedule() { checkItemsDates(); refreshAll(); }
+
     function validateDesignSchedule() {
+      syncDesignEstimate();
+      showDesignDuration();
+      checkItemsDates();
       const s = $('des-start-date').value, e = $('des-est-date').value, a = $('des-act-date').value;
       if (!designDatesValid()) {
         setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>Refused:</strong> completion must be on or after the start date.');

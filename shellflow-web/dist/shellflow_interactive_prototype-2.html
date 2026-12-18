@@ -1510,6 +1510,10 @@
       .dc-inline-add { grid-template-columns: minmax(0, 320px) auto; justify-content: start; }
     }
     .dc-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .dc-pair { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 6px; }
+    .dc-cols-1 { grid-template-columns: minmax(0, 1fr); }
+    .dc-lt { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+    .dc-ro { min-height: 34px; display: flex; align-items: center; padding: 4px 10px; border: 1px dashed var(--joint); border-radius: 6px; background: var(--panel); color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
     .dc-l { display: flex; align-items: center; gap: 5px; }
     #design-card-modal .dc-f label { margin: 0 !important; font-size: 12px !important; font-weight: 600 !important; color: var(--ink-2) !important; letter-spacing: 0 !important; text-transform: none !important; }
     #design-card-modal :is(.dc-f, .dc-table td) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea), #design-card-modal .dc-in {
@@ -2270,16 +2274,25 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
             <h4 class="dc-grp-h">Dates</h4>
             <div class="dc-fields dc-cols-4">
               <div class="dc-f"><label for="des-start-date">Start</label><input type="date" id="des-start-date" value="2026-11-04" onchange="validateDesignSchedule()"></div>
-              <div class="dc-f"><label for="des-est-date">Est. completion</label><input type="date" id="des-est-date" value="2026-11-14" onchange="validateDesignSchedule()"></div>
-              <div class="dc-f"><label for="des-act-date">Actual completion</label><input type="date" id="des-act-date" value="2026-11-13" onchange="validateDesignSchedule()"></div>
-              <div class="dc-f"><label for="des-holing-date">Holing completion</label><input type="date" id="des-holing-date" onchange="validateDesignSchedule()"></div>
+              <div class="dc-f">
+                <span class="dc-l"><label for="des-est-date">Est. completion</label><button type="button" class="sf-i" data-info="A date, or TBC while the date is not known yet." aria-label="About this: A date, or TBC while the date is not known yet."></button></span>
+                <div class="dc-pair"><input type="date" id="des-est-date" value="2026-11-14" onchange="validateDesignSchedule()"><select id="des-est-tbc" aria-label="Est. completion: date or TBC" onchange="validateDesignSchedule()"><option value="">Date</option><option value="TBC">TBC</option></select></div>
+              </div>
+              <div class="dc-f">
+                <span class="dc-l"><label for="des-act-date">Actual completion</label><button type="button" class="sf-i" data-info="Actual formwork order completion date." aria-label="About this: Actual formwork order completion date."></button></span>
+                <input type="date" id="des-act-date" value="2026-11-13" onchange="validateDesignSchedule()">
+              </div>
+              <div class="dc-f">
+                <span class="dc-l"><span class="dc-lt">Duration</span><button type="button" class="sf-i" data-info="Worked out: days from the start to the actual completion (or to the estimate until then)." aria-label="About this: Worked out: days from the start to the actual completion (or to the estimate until then)."></button></span>
+                <div id="des-duration" class="dc-ro">-</div>
+              </div>
             </div>
             <p id="des-validation-banner" class="dc-check is-ok"><span id="des-validation-text"></span></p>
           </div>
           <div class="dc-grp">
             <h4 class="dc-grp-h">Release</h4>
             <div class="dc-fields dc-cols-4">
-              <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option></select></div>
+              <div class="dc-f"><label for="des-status">Status</label><select id="des-status" onchange="validateDesignSchedule()"><option>To Start</option><option>Ongoing</option><option selected>Completed</option><option>On Hold</option></select></div>
               <div class="dc-f"><label for="des-level">Level</label><input type="text" id="des-level" value="L1 to L12"></div>
               <div class="dc-f">
                 <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-info="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
@@ -2292,11 +2305,9 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
             </div>
           </div>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Remarks <button type="button" class="sf-i" data-info="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
-            <div class="dc-fields dc-cols-3">
-              <div class="dc-f"><label for="des-remarks">For Planning</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
-              <div class="dc-f"><label for="des-acc-remarks">Accessories</label><textarea id="des-acc-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
-              <div class="dc-f"><label for="des-holing-remarks">Holing</label><textarea id="des-holing-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
+            <h4 class="dc-grp-h">Design remarks <button type="button" class="sf-i" data-info="Planning reads these on its own sheet." aria-label="About this: Planning reads these on its own sheet."></button></h4>
+            <div class="dc-fields dc-cols-1">
+              <div class="dc-f"><label for="des-remarks">Design remarks (for Planning)</label><textarea id="des-remarks" rows="2" maxlength="500" onchange="refreshAll()"></textarea></div>
             </div>
           </div>
         </section>
@@ -2304,11 +2315,31 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
         <!-- Accessories and holing: one SLA clock per item -->
         <section class="dc-sec" aria-labelledby="dc-h-items">
           <header class="dc-sec-h">
-            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-info="Quantity and status for each item. Each item has its own SLA clock." aria-label="About this: Quantity and status for each item. Each item has its own SLA clock."></button></h3>
+            <h3 id="dc-h-items">Accessories &amp; holing <button type="button" class="sf-i" data-info="Holing and accessories, as in Phase 1: status, start, completion and remarks for each, then the items with their quantities." aria-label="About this: Holing and accessories, as in Phase 1: status, start, completion and remarks for each, then the items with their quantities."></button></h3>
             <div class="dc-sec-meta"><span id="items-sla-pill" class="dc-chip">SLA 48h</span></div>
           </header>
           <div class="dc-grp">
-            <h4 class="dc-grp-h">Add an item</h4>
+            <h4 class="dc-grp-h">Holing <button type="button" class="sf-i" data-info="Holing for the whole project. Production reads the completion date and remarks." aria-label="About this: Holing for the whole project. Production reads the completion date and remarks."></button></h4>
+            <div class="dc-fields dc-cols-4">
+              <div class="dc-f"><label for="des-holing-status">Status</label><select id="des-holing-status" onchange="validateItemsSchedule()"><option value="">Not set</option><option>Not Completed</option><option>Completed</option></select></div>
+              <div class="dc-f"><label for="des-holing-start">Start</label><input type="date" id="des-holing-start" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-holing-date">Completion</label><input type="date" id="des-holing-date" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-holing-remarks">Remarks</label><textarea id="des-holing-remarks" rows="1" maxlength="500" onchange="refreshAll()"></textarea></div>
+            </div>
+            <p id="des-holing-check" class="dc-check is-ok"><span></span></p>
+          </div>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Accessories <button type="button" class="sf-i" data-info="Accessories for the whole project. Production reads the remarks." aria-label="About this: Accessories for the whole project. Production reads the remarks."></button></h4>
+            <div class="dc-fields dc-cols-4">
+              <div class="dc-f"><label for="des-acc-status">Status</label><select id="des-acc-status" onchange="validateItemsSchedule()"><option value="">Not set</option><option>To Start</option><option>Ongoing</option><option>Completed</option><option>On Hold</option></select></div>
+              <div class="dc-f"><label for="des-acc-start">Start</label><input type="date" id="des-acc-start" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-acc-date">Completion</label><input type="date" id="des-acc-date" onchange="validateItemsSchedule()"></div>
+              <div class="dc-f"><label for="des-acc-remarks">Remarks</label><textarea id="des-acc-remarks" rows="1" maxlength="500" onchange="refreshAll()"></textarea></div>
+            </div>
+            <p id="des-acc-check" class="dc-check is-ok"><span></span></p>
+          </div>
+          <div class="dc-grp">
+            <h4 class="dc-grp-h">Add an item <button type="button" class="sf-i" data-info="Each holing or accessory item, with its quantity and its own SLA clock." aria-label="About this: Each holing or accessory item, with its quantity and its own SLA clock."></button></h4>
             <div class="dc-fields dc-add">
               <div class="dc-f"><label for="item-row">MR11 row</label><select id="item-row"></select></div>
               <div class="dc-f"><label for="item-kind">Kind</label><select id="item-kind"><option value="HOLING">Holing</option><option value="ACCESSORY">Accessory</option></select></div>
@@ -2972,14 +3003,14 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
     <!-- ========================================================================= -->
     <!-- PHASE 1: CEO EXECUTIVE HUB -->
     <!-- ========================================================================= -->
-    <section id="step-panel-15" class="step-panel space-y-6 hidden">
+    <section id="step-panel-15" class="step-panel space-y-6 hidden" data-no-save>
       <div id="ceo-content" class="space-y-6"></div>
     </section>
 
     <!-- ========================================================================= -->
     <!-- PHASE 1: ADMIN PERMISSIONS -->
     <!-- ========================================================================= -->
-    <section id="step-panel-16" class="step-panel space-y-6 hidden">
+    <section id="step-panel-16" class="step-panel space-y-6 hidden" data-no-save>
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
         <div class="border-b border-slate-100 pb-3">
           <h2 id="admin-page-title" class="text-base font-bold text-slate-900">Admin Permissions</h2>
@@ -3004,7 +3035,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
     <!-- ========================================================================= -->
     <!-- PHASE 1: DEPARTMENT WORKBOOK VIEWER, PLANNING LEDGER & PRODUCTION REGISTRY -->
     <!-- ========================================================================= -->
-    <section id="step-panel-17" class="step-panel space-y-6 hidden">
+    <section id="step-panel-17" class="step-panel space-y-6 hidden" data-no-save>
       <input type="file" id="wb-file" accept=".xlsx" onchange="handleWorkbookFile(this)" class="hidden" aria-label="Workbook file">
       <div id="wb-content"></div>
     </section>
@@ -3823,7 +3854,43 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     }
     function designIsComplete() { return $('des-status').value === 'Completed' && !!$('des-act-date').value && designDatesValid(); }
 
+    // Est. completion is a date or TBC (Phase 1: "should be date or tbc"); TBC empties the date
+    function syncDesignEstimate() {
+      const tbc = $('des-est-tbc') && $('des-est-tbc').value === 'TBC', est = $('des-est-date');
+      if (tbc && est.value) est.value = '';
+      est.readOnly = tbc;
+      est.classList.toggle('dc-tbc', tbc);
+      est.title = tbc ? 'TBC: pick Date to enter one' : '';
+    }
+    // Design duration by day (Phase 1, worked out): start to actual completion, or to the estimate until then
+    function showDesignDuration() {
+      const box = $('des-duration');
+      if (!box) return;
+      const s = $('des-start-date').value, a = $('des-act-date').value, e = $('des-est-date').value;
+      const end = a || e;
+      box.textContent = s && end && end >= s ? `${daysBetween(s, end)} days${a ? '' : ' (est.)'}` : (s && $('des-est-tbc').value === 'TBC' ? 'TBC' : '-');
+    }
+    // Holing and accessories (Phase 1): completion on or after the start, and a Completed status needs its date
+    function checkItemsDates() {
+      [['holing', 'Holing'], ['acc', 'Accessories']].forEach(([k, name]) => {
+        const box = $(`des-${k}-check`);
+        if (!box) return;
+        const st = $(`des-${k}-status`).value, s = $(`des-${k}-start`).value, d = $(`des-${k}-date`).value;
+        let ok = true, html;
+        if (s && d && d < s) { ok = false; html = `<strong>Check:</strong> the ${name.toLowerCase()} completion is before its start.`; }
+        else if (st === 'Completed' && !d) { ok = false; html = `<strong>Check:</strong> ${name} is Completed but has no completion date.`; }
+        else if (d && st && st !== 'Completed') { ok = false; html = `<strong>Check:</strong> ${name} has a completion date but its status is ${esc(st)}.`; }
+        else html = s && d ? `${name} took <strong>${daysBetween(s, d)} days</strong>` : (st ? `${name}: ${esc(st)}` : `No ${name.toLowerCase()} status yet`);
+        box.className = `dc-check ${ok ? 'is-ok' : 'is-bad'}`;
+        box.querySelector('span').innerHTML = html;
+      });
+    }
+    function validateItemsSchedule() { checkItemsDates(); refreshAll(); }
+
     function validateDesignSchedule() {
+      syncDesignEstimate();
+      showDesignDuration();
+      checkItemsDates();
       const s = $('des-start-date').value, e = $('des-est-date').value, a = $('des-act-date').value;
       if (!designDatesValid()) {
         setDateBanner('des-validation-banner', 'des-validation-text', false, '<strong>Refused:</strong> completion must be on or after the start date.');
@@ -5874,6 +5941,49 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const run = () => { queued = false; tipify(); };
       new MutationObserver(() => { if (!queued) { queued = true; requestAnimationFrame(run); } }).observe(document.body, { childList: true, subtree: true });
       tipify();
+    })();
+</script>
+  <script>    // =========================================================================
+    // SAVE BUTTONS (Aiteswar, 18 Dec 2026): every card with something this person can change has a
+    // Save button in its title row. Changes still save on their own a moment after each edit; Save
+    // saves now and says so (the [data-sf-save] handler in meeting-features.js).
+    // Cards with only search boxes, filters or view settings get none. A card that should never have
+    // one carries data-no-save; a field that is not data (a filter, a month picker) carries data-view.
+    // =========================================================================
+    (function () {
+      const FIELDS = 'input:not([type="hidden"]):not([type="search"]):not([type="file"]):not([type="button"]):not([type="submit"]), select, textarea';
+      // Search, filter, view and menu controls are not data
+      const NOT_DATA = '[data-view], details.sf-menu, details.sf-edit-menu, .sf-menu-pop, [role="search"], .sf-ledger-bar, .sf-chips, .mf-seg, .pp, .sf-dt-tools, .sf-th-filter, .dt-tools, [data-plan-d]';
+      const VIEW_ID = /search|filter|month|zoom|density|picker|project$|-sel$/i;
+      const isData = el => !el.disabled && !el.readOnly && !el.closest(NOT_DATA) && !VIEW_ID.test(el.id || '') && !el.closest('.hidden, [hidden]');
+      const editable = card => [...card.querySelectorAll(FIELDS)].some(isData);
+      const BUTTON = '<button type="button" class="sf-btn sf-btn-sm sf-primary sf-save-auto" data-sf-save title="Save your changes now (they also save on their own a moment after each edit)">Save</button>';
+
+      function place(head) {
+        const card = head.closest('.sf-collapsible, .dc-sec') || head.parentElement;
+        if (!card || card.closest('[data-no-save]')) return;
+        const mine = head.querySelector(':scope .sf-save-auto');
+        // A card that already has its own Save keeps just that one
+        const own = [...card.querySelectorAll('[data-sf-save]')].some(b => b !== mine);
+        const want = !own && editable(card);
+        if (want && !mine) {
+          const slot = head.querySelector(':scope > .dc-sec-meta') || (head.children.length > 1 && /flex/.test(head.lastElementChild.className) ? head.lastElementChild : head);
+          slot.insertAdjacentHTML('beforeend', BUTTON);
+        } else if (!want && mine) mine.remove();
+      }
+      function run() {
+        document.querySelectorAll('main .step-panel .sf-collapse-head, #design-card-modal .dc-sec-h').forEach(place);
+      }
+      window.placeSaveButtons = run;
+
+      let queued = false;
+      const queue = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; run(); }); };
+      new MutationObserver(list => {
+        // Our own buttons going in or out are not a reason to look again
+        if (list.every(m => [...m.addedNodes, ...m.removedNodes].every(n => n.nodeType === 1 && n.classList.contains('sf-save-auto')))) return;
+        queue();
+      }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled', 'readonly', 'hidden'] });
+      queue();
     })();
 </script>
   <script>
@@ -9332,7 +9442,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       // (Aiteswar, 10 Dec 2026). Shell Plan and Design status save to that project's own Design form,
       // the same fields as its card; "Open card" opens the rest of the card as a pop-up (design-card.js).
       const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
-      const DESIGN_STATUS = ['To Start', 'Ongoing', 'Completed'];
+      const DESIGN_STATUS = ['To Start', 'Ongoing', 'Completed', 'On Hold'];
       const shellOptions = () => [...((($('sp-rev-select') || {}).options) || [])].map(o => o.value);
       const designMonths = () => {
         const start = Math.max(0, MONTH_KEYS.indexOf(DEMO_TODAY.slice(0, 7)));
@@ -9359,7 +9469,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
           { f: 'sp-act-date', label: 'Approved on', type: 'date', get: r => formValue(r, 'sp-act-date'), can: designEditable },
           { f: 'sp-ho-date', label: 'Model shared to head office', type: 'date', get: r => formValue(r, 'sp-ho-date'), can: designEditable },
           { f: 'des-status', label: 'Design', type: 'select', options: DESIGN_STATUS, get: r => r.designStatus || '', can: designEditable },
+          { f: 'des-holing-status', label: 'Holing', type: 'select', options: ['Not Completed', 'Completed'], get: r => formValue(r, 'des-holing-status'), can: designEditable },
           { f: 'des-holing-date', label: 'Holing completed', type: 'date', get: r => formValue(r, 'des-holing-date'), can: designEditable },
+          { f: 'des-acc-status', label: 'Accessories', type: 'select', options: ['To Start', 'Ongoing', 'Completed', 'On Hold'], get: r => formValue(r, 'des-acc-status'), can: designEditable },
+          { f: 'des-acc-date', label: 'Accessories completed', type: 'date', get: r => formValue(r, 'des-acc-date'), can: designEditable },
           ...designMonths().map(i => ({ label: `${MONTH_LABELS[i]} m²`, type: 'show', value: r => n0((r.monthsM2 || [])[i]) || '', sum: true })),
           // Every project's button looks the same (Aiteswar, 10 Dec 2026)
           { label: '', type: 'show', html: r => (r.isLive || r._otherProject ? `<button type="button" class="sf-btn sf-btn-sm" data-dc-open="${r.isLive ? 'LIVE' : esc(r.key)}" data-name="${esc(r.customerProject.trim())}">Open card</button>`
@@ -9382,7 +9495,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
           notify(`A completion date is needed before the design can be Completed. Open ${r.customerProject.trim()}'s card to add it.`, 'error');
           return false;
         }
-        logActivity(`Design: ${r.customerProject.trim()} ${{ 'sp-rev-select': 'Shell Plan', 'sp-due-date': 'Shell Plan to be approved on', 'sp-act-date': 'Shell Plan approved on', 'sp-ho-date': 'model shared to head office', 'des-holing-date': 'holing completed', 'des-status': 'Design' }[f] || f} set to ${value || 'blank'}`);
+        logActivity(`Design: ${r.customerProject.trim()} ${{ 'sp-rev-select': 'Shell Plan', 'sp-due-date': 'Shell Plan to be approved on', 'sp-act-date': 'Shell Plan approved on', 'sp-ho-date': 'model shared to head office', 'des-holing-date': 'holing completed', 'des-holing-status': 'Holing', 'des-acc-status': 'Accessories', 'des-acc-date': 'accessories completed', 'des-status': 'Design' }[f] || f} set to ${value || 'blank'}`);
         if (r.isLive) {
           const el = $(f);
           if (!el) return false;
@@ -10474,12 +10587,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         // BD
         put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual m²', 'Each block with its estimated m² from BD, then the actual m² once known.'), 'beforeend', '.sf-bd-card');
         put('step-panel-1', card('mf-bd-types', 'Selling price by product type', 'From the MR11 lines: the selling price of each product type, mainly for MFE New. The same product can carry different prices on different lines (for example a promotion).')
-          + card('mf-bd-breakdown', 'Stream breakdown', 'How this project breaks down: one stream per tower, the lines in each (with Design\'s building types), and the building levels.'), 'beforeend', '.sf-bd-stream');
+          + card('mf-bd-breakdown', 'Stream breakdown', 'How this project breaks down: one stream per tower and the lines in each, with Design\'s building types.'), 'beforeend', '.sf-bd-stream');
         // Finance
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
         put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. Planning ticks each PO once checked.'));
         // Design & Shell Plan: their master table is a sheet (dept-tables.js)
-        put('step-panel-3', card('mf-des-levels', 'Building levels', 'Break each building or block down into levels, with the m² of each.'));
+        // (The Building levels card was removed on 18 Dec 2026: Design's building types and the card's Level field cover it;
+        // levels saved before stay on the server)
         // Planning
         put('step-panel-5', card('mf-plan-projects', 'Projects: release to Production, ongoing or past', 'A project shows in Production only after Planning releases it. Move a project between ongoing and past here.')
           + card('mf-plan-own', 'Planning-only projects', 'Projects Planning creates. They show only in the Master Schedule, with no project code, and do not change BD or Design.')
@@ -10711,10 +10825,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
           const total = items.reduce((a, x) => a + x.m2, 0);
           return `<tr><td><strong>${esc(s)}</strong></td><td>${items.map(x => `Line ${x.i + 1}: ${esc(x.l.formwork || '')}${x.l.product ? ` · ${esc(x.l.product)}` : ''}${x.l.buildingType ? ` · ${esc(x.l.buildingType)}` : ''} — ${fmtNum(x.m2)} m²${x.est ? ' <span class="mf-muted">(BD estimate)</span>' : ''}`).join('<br>')}</td><td class="mf-num">${fmtNum(total)}</td></tr>`;
         });
-        const levels = {};
-        appState.levels.forEach(l => (levels[l.block || '—'] = levels[l.block || '—'] || []).push(l));
-        const lv = Object.entries(levels).map(([blk, ls]) => `<tr><td><strong>${esc(blk)}</strong></td><td>${ls.map(l => `${esc(l.level)}${l.m2 ? ` (${fmtNum(l.m2)} m²)` : ''}`).join(', ')}</td><td class="mf-num">${fmtNum(ls.reduce((a, l) => a + n0(l.m2), 0))}</td></tr>`);
-        return `${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}<p class="text-[11px] font-semibold text-slate-600${window.ncaMismatches && window.ncaMismatches().length ? ' mt-3' : ''}">${esc(appState.projectName)}</p>${tbl(['Stream', 'Lines in the stream', 'm²'], rows)}${lv.length ? `<p class="text-[11px] font-semibold text-slate-600 mt-2">Building levels</p>${tbl(['Building / block', 'Levels', 'm²'], lv)}` : ''}`;
+        return `${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}<p class="text-[11px] font-semibold text-slate-600${window.ncaMismatches && window.ncaMismatches().length ? ' mt-3' : ''}">${esc(appState.projectName)}</p>${tbl(['Stream', 'Lines in the stream', 'm²'], rows)}`;
       }
 
       // Country and PIC are required: the gate already counts them; the fields say so as you type
@@ -11927,8 +12038,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const valueOf = id => ($c(id) || {}).value || '';
       const PARTS = [
         { key: 'shell', label: '1. Shell Plan', el: () => partOf('sp-plans'), note: () => valueOf('sp-rev-select') },
-        { key: 'design', label: '2. Design', el: () => partOf('des-status'), note: () => valueOf('des-status') },
-        { key: 'streams', label: 'Building types (Design)', el: () => partOf('sp-streams') },
+        // Design and its building types are one tab (Aiteswar, 18 Dec 2026)
+        { key: 'design', label: '2. Design & building types', el: () => [partOf('des-status'), partOf('sp-streams')], note: () => valueOf('des-status') },
         { key: 'items', label: '3. Accessories & holing', el: () => partOf('items-table') },
         { key: 'history', label: 'Approval history', el: () => partOf('approval-history') }
       ];
@@ -11936,9 +12047,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       let tab = 'shell';
       try { tab = sessionStorage.getItem(TAB_KEY) || tab; } catch {}
       function showTab() {
-        const parts = PARTS.filter(p => p.el());
+        const els = p => [].concat(p.el()).filter(Boolean);
+        // The building types follow the design release on the page
+        const des = partOf('des-status'), types = partOf('sp-streams');
+        if (des && types && des.nextElementSibling !== types) des.after(types);
+        if (tab === 'streams') tab = 'design';
+        const parts = PARTS.filter(p => els(p).length);
         if (!parts.some(p => p.key === tab)) tab = parts.length ? parts[0].key : tab;
-        parts.forEach(p => p.el().classList.toggle('sf-dc-off', p.key !== tab));
+        parts.forEach(p => els(p).forEach(el => el.classList.toggle('sf-dc-off', p.key !== tab)));
         const html = parts.map(p => {
           const note = p.note ? p.note() : '';
           return `<button type="button" role="tab" id="dc-tab-${p.key}" data-dc-tab="${p.key}" aria-selected="${p.key === tab}" tabindex="${p.key === tab ? 0 : -1}" class="sf-dc-tab">${p.label}${note ? `<span>${esc(note)}</span>` : ''}</button>`;

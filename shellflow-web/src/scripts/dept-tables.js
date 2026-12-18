@@ -163,7 +163,7 @@
       // (Aiteswar, 10 Dec 2026). Shell Plan and Design status save to that project's own Design form,
       // the same fields as its card; "Open card" opens the rest of the card as a pop-up (design-card.js).
       const PRIORITY_ORDER = { High: 0, Medium: 1, Low: 2 };
-      const DESIGN_STATUS = ['To Start', 'Ongoing', 'Completed'];
+      const DESIGN_STATUS = ['To Start', 'Ongoing', 'Completed', 'On Hold'];
       const shellOptions = () => [...((($('sp-rev-select') || {}).options) || [])].map(o => o.value);
       const designMonths = () => {
         const start = Math.max(0, MONTH_KEYS.indexOf(DEMO_TODAY.slice(0, 7)));
@@ -190,7 +190,10 @@
           { f: 'sp-act-date', label: 'Approved on', type: 'date', get: r => formValue(r, 'sp-act-date'), can: designEditable },
           { f: 'sp-ho-date', label: 'Model shared to head office', type: 'date', get: r => formValue(r, 'sp-ho-date'), can: designEditable },
           { f: 'des-status', label: 'Design', type: 'select', options: DESIGN_STATUS, get: r => r.designStatus || '', can: designEditable },
+          { f: 'des-holing-status', label: 'Holing', type: 'select', options: ['Not Completed', 'Completed'], get: r => formValue(r, 'des-holing-status'), can: designEditable },
           { f: 'des-holing-date', label: 'Holing completed', type: 'date', get: r => formValue(r, 'des-holing-date'), can: designEditable },
+          { f: 'des-acc-status', label: 'Accessories', type: 'select', options: ['To Start', 'Ongoing', 'Completed', 'On Hold'], get: r => formValue(r, 'des-acc-status'), can: designEditable },
+          { f: 'des-acc-date', label: 'Accessories completed', type: 'date', get: r => formValue(r, 'des-acc-date'), can: designEditable },
           ...designMonths().map(i => ({ label: `${MONTH_LABELS[i]} m²`, type: 'show', value: r => n0((r.monthsM2 || [])[i]) || '', sum: true })),
           // Every project's button looks the same (Aiteswar, 10 Dec 2026)
           { label: '', type: 'show', html: r => (r.isLive || r._otherProject ? `<button type="button" class="sf-btn sf-btn-sm" data-dc-open="${r.isLive ? 'LIVE' : esc(r.key)}" data-name="${esc(r.customerProject.trim())}">Open card</button>`
@@ -213,7 +216,7 @@
           notify(`A completion date is needed before the design can be Completed. Open ${r.customerProject.trim()}'s card to add it.`, 'error');
           return false;
         }
-        logActivity(`Design: ${r.customerProject.trim()} ${{ 'sp-rev-select': 'Shell Plan', 'sp-due-date': 'Shell Plan to be approved on', 'sp-act-date': 'Shell Plan approved on', 'sp-ho-date': 'model shared to head office', 'des-holing-date': 'holing completed', 'des-status': 'Design' }[f] || f} set to ${value || 'blank'}`);
+        logActivity(`Design: ${r.customerProject.trim()} ${{ 'sp-rev-select': 'Shell Plan', 'sp-due-date': 'Shell Plan to be approved on', 'sp-act-date': 'Shell Plan approved on', 'sp-ho-date': 'model shared to head office', 'des-holing-date': 'holing completed', 'des-holing-status': 'Holing', 'des-acc-status': 'Accessories', 'des-acc-date': 'accessories completed', 'des-status': 'Design' }[f] || f} set to ${value || 'blank'}`);
         if (r.isLive) {
           const el = $(f);
           if (!el) return false;

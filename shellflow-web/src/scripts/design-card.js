@@ -67,8 +67,8 @@
       const valueOf = id => ($c(id) || {}).value || '';
       const PARTS = [
         { key: 'shell', label: '1. Shell Plan', el: () => partOf('sp-plans'), note: () => valueOf('sp-rev-select') },
-        { key: 'design', label: '2. Design', el: () => partOf('des-status'), note: () => valueOf('des-status') },
-        { key: 'streams', label: 'Building types (Design)', el: () => partOf('sp-streams') },
+        // Design and its building types are one tab (Aiteswar, 18 Dec 2026)
+        { key: 'design', label: '2. Design & building types', el: () => [partOf('des-status'), partOf('sp-streams')], note: () => valueOf('des-status') },
         { key: 'items', label: '3. Accessories & holing', el: () => partOf('items-table') },
         { key: 'history', label: 'Approval history', el: () => partOf('approval-history') }
       ];
@@ -76,9 +76,14 @@
       let tab = 'shell';
       try { tab = sessionStorage.getItem(TAB_KEY) || tab; } catch {}
       function showTab() {
-        const parts = PARTS.filter(p => p.el());
+        const els = p => [].concat(p.el()).filter(Boolean);
+        // The building types follow the design release on the page
+        const des = partOf('des-status'), types = partOf('sp-streams');
+        if (des && types && des.nextElementSibling !== types) des.after(types);
+        if (tab === 'streams') tab = 'design';
+        const parts = PARTS.filter(p => els(p).length);
         if (!parts.some(p => p.key === tab)) tab = parts.length ? parts[0].key : tab;
-        parts.forEach(p => p.el().classList.toggle('sf-dc-off', p.key !== tab));
+        parts.forEach(p => els(p).forEach(el => el.classList.toggle('sf-dc-off', p.key !== tab)));
         const html = parts.map(p => {
           const note = p.note ? p.note() : '';
           return `<button type="button" role="tab" id="dc-tab-${p.key}" data-dc-tab="${p.key}" aria-selected="${p.key === tab}" tabindex="${p.key === tab ? 0 : -1}" class="sf-dc-tab">${p.label}${note ? `<span>${esc(note)}</span>` : ''}</button>`;

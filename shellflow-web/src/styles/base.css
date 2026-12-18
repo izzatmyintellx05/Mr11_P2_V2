@@ -1430,6 +1430,10 @@
       .dc-inline-add { grid-template-columns: minmax(0, 320px) auto; justify-content: start; }
     }
     .dc-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .dc-pair { display: grid; grid-template-columns: minmax(0, 1fr) 76px; gap: 6px; }
+    .dc-cols-1 { grid-template-columns: minmax(0, 1fr); }
+    .dc-lt { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+    .dc-ro { min-height: 34px; display: flex; align-items: center; padding: 4px 10px; border: 1px dashed var(--joint); border-radius: 6px; background: var(--panel); color: var(--ink-2); font-size: 13px; font-variant-numeric: tabular-nums; }
     .dc-l { display: flex; align-items: center; gap: 5px; }
     #design-card-modal .dc-f label { margin: 0 !important; font-size: 12px !important; font-weight: 600 !important; color: var(--ink-2) !important; letter-spacing: 0 !important; text-transform: none !important; }
     #design-card-modal :is(.dc-f, .dc-table td) :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea), #design-card-modal .dc-in {
