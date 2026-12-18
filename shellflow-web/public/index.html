@@ -1354,12 +1354,6 @@
     .gd-facts div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 12.5px; color: var(--ink-3); }
     .gd-facts strong { color: var(--ink); font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
     @media (max-width: 900px) { body.sf-guided .gd-guide:not([hidden]) { grid-template-columns: 1fr; } }
-    /* A page with no checks (Site): the project's facts as one bar */
-    body.sf-guided .gd-guide.is-bar:not([hidden]) { display: block; padding-bottom: 18px; }
-    .gd-facts-bar { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px 32px; padding: 12px 18px; }
-    .gd-facts-bar div { flex-direction: column; justify-content: flex-start; gap: 2px; padding: 0; font-size: 11.5px; min-width: 0; }
-    .gd-facts-bar strong { text-align: left; font-size: 13.5px; }
-    .gd-facts-bar div:first-child strong { font-size: 15px; }
     @media (prefers-reduced-motion: reduce) { .gd-bar i, .gd-onpage button, .gd-mr11 { transition: none; } }
     @media (max-width: 640px) { .gd-project-name strong { font-size: 16px; } }
 
@@ -11696,14 +11690,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         const facts = [['Contract value', text('ctx-contract')], ['Area', text('ctx-area')], ['Country / PIC', text('ctx-country-pic')], ['Product', text('ctx-product')]].filter(f => f[1]);
         const cards = sections();
         const chips = cards.length > 1 ? `<div class="gd-onpage"><span>On this page</span>${cards.map((c, n) => `<button type="button" data-gd-open="${n}" class="${c.classList.contains('sf-collapsed') ? '' : 'is-open'}">${esc(c.dataset.sfKey.split('|').slice(1).join('|'))}</button>`).join('')}</div>` : '';
-        // A page with no checks to show (Site) gets the project's facts as one bar, its name first
-        guide.classList.toggle('is-bar', !conds.length);
-        if (!conds.length) {
-          const bar = [['Project', text('ctx-project')], ...facts].filter(f => f[1]);
-          const html = `<aside class="gd-facts gd-facts-bar" aria-label="Project">${bar.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</aside>${chips}`;
-          if (guide.innerHTML !== html) guide.innerHTML = html;
-          return;
-        }
+        // A page with no checks to show (Site) has no summary: its figures would be every project's added up
+        if (!conds.length) { guide.hidden = true; document.body.classList.remove('gd-has-guide'); return; }
         const html = `<div class="gd-main"><p class="gd-lead">${esc(lead)}</p>${conds.length ? `<p class="gd-sub">${esc(name)} · ${conds.length - left} of ${conds.length} checks done</p>` : ''}${list}${chips}</div>
           <aside class="gd-facts"><h4>Project</h4>${facts.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</aside>`;
         if (guide.innerHTML !== html) guide.innerHTML = html;

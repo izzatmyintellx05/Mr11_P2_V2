@@ -104,14 +104,8 @@
         const facts = [['Contract value', text('ctx-contract')], ['Area', text('ctx-area')], ['Country / PIC', text('ctx-country-pic')], ['Product', text('ctx-product')]].filter(f => f[1]);
         const cards = sections();
         const chips = cards.length > 1 ? `<div class="gd-onpage"><span>On this page</span>${cards.map((c, n) => `<button type="button" data-gd-open="${n}" class="${c.classList.contains('sf-collapsed') ? '' : 'is-open'}">${esc(c.dataset.sfKey.split('|').slice(1).join('|'))}</button>`).join('')}</div>` : '';
-        // A page with no checks to show (Site) gets the project's facts as one bar, its name first
-        guide.classList.toggle('is-bar', !conds.length);
-        if (!conds.length) {
-          const bar = [['Project', text('ctx-project')], ...facts].filter(f => f[1]);
-          const html = `<aside class="gd-facts gd-facts-bar" aria-label="Project">${bar.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</aside>${chips}`;
-          if (guide.innerHTML !== html) guide.innerHTML = html;
-          return;
-        }
+        // A page with no checks to show (Site) has no summary: its figures would be every project's added up
+        if (!conds.length) { guide.hidden = true; document.body.classList.remove('gd-has-guide'); return; }
         const html = `<div class="gd-main"><p class="gd-lead">${esc(lead)}</p>${conds.length ? `<p class="gd-sub">${esc(name)} · ${conds.length - left} of ${conds.length} checks done</p>` : ''}${list}${chips}</div>
           <aside class="gd-facts"><h4>Project</h4>${facts.map(([k, v]) => `<div><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('')}</aside>`;
         if (guide.innerHTML !== html) guide.innerHTML = html;
