@@ -55,10 +55,9 @@
       window.mr11Lines = (orig => function () {
         return orig.apply(this, arguments).map(r => {
           if (!r || !r.isLive || !r._line) return r;
-          // A line Shell Plan broke down is one building type
-          if (r._line.buildingType) return { ...r, _bType: r._line.buildingType };
-          const types = [...new Set(window.shellPlansFor(r._line.stream).map(p => p.type).filter(Boolean))].join(', ');
-          return types ? { ...r, _bType: types } : r;
+          // MR11 notes only Design's breakdown (Aiteswar, 18 Dec 2026). Shell Plan's own building parts
+          // are not the same as Design's, so a stream's shell plans count for the stream as a whole
+          return r._line.buildingType ? { ...r, _bType: r._line.buildingType } : r;
         });
       })(window.mr11Lines);
 

@@ -2049,7 +2049,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4 sf-bd-card">
             <div class="border-b border-slate-100 pb-3">
 <div class="flex items-start justify-between gap-3"><div><h3 class="sf-bd-title">NCA versions</h3>
-                <p class="sf-bd-hint">The NCA is the total of the MR11 lines: Shell Plan's actual m² for each line broken down by building type, BD's estimate for the rest. Every change to that total is logged here.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
+                <p class="sf-bd-hint">The NCA is the total of the MR11 lines: Design's actual m² for each line broken down by building type, BD's estimate for the rest. Every change to that total is logged here.</p></div><span id="bd-nca-pill" class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 shrink-0 self-start sm:self-center">NCA v1 Active</span></div>
             </div>
             <div id="nca-history" class="overflow-x-auto"></div>
           </div>
@@ -7265,7 +7265,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       if (typeof orig === 'function') window[name] = r => orig(r) * shareOf(r);
     });
 
-    // ---- Streams and building types: one stream per tower; Shell Plan breaks each BD line down ----
+    // ---- Streams and building types: one stream per tower; Design breaks each BD line down ----
     // BD's line m² is an estimate. Shell Plan gives each line its actual m² per stream, kept in
     // appState.streamPlan.split[lineId] = [{ id, stream, m2 }] (its own saved section, which only
     // Shell Plan and Design write). The first piece of a line keeps the line's id, so what departments
@@ -7279,7 +7279,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     window.streamSplitOf = splitOf;
     // As in Phase 1 (Aiteswar, 18 Dec 2026): each tower / block is one stream. A tower keeps the stream
     // a line of it was saved with (lines from before), and a new tower takes the next free number, in
-    // the order BD's lines name them. Shell Plan then breaks a line down into building types
+    // the order BD's lines name them. Design then breaks a line down into building types
     // (Typical floor, Floor 10-20 ...), each with its own m².
     const towerOf = l => String((l && l.blocks) || '').trim();
     function towerStreams() {
@@ -7834,7 +7834,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Each tower / block is one stream. Its m² is BD's estimate until Shell Plan breaks it down by building type. Blank payment terms use the project's, below.</p>
+          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Each tower / block is one stream. Its m² is BD's estimate until Design breaks it down by building type. Blank payment terms use the project's, below.</p>
           <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">Actual ${m2Text(total)} m² · estimated ${m2Text(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
         ${editable ? (() => { const known = knownTowers(); const picked = addTowers(); const n = Math.max(1, picked.length) * addDraft.products.length; return `<div class="sf-lc-add" aria-label="Add lines">
@@ -8924,8 +8924,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     });
 </script>
   <script>    // =========================================================================
-    // STREAMS AND BUILDING TYPES (Shell Plan), as in Phase 1 (Aiteswar, 18 Dec 2026)
-    // Each tower / block on BD's lines is one stream (mr11-lines.js: lineStream). Shell Plan breaks a
+    // STREAMS AND BUILDING TYPES (Design), as in Phase 1 (Aiteswar, 18 Dec 2026)
+    // Each tower / block on BD's lines is one stream (mr11-lines.js: lineStream). Design breaks a
     // line down by building type (Typical floor, Floor 10-20 ...) with the actual m² of each, kept in
     // appState.streamPlan.split[lineId] = [{ id, type, m2 }]. Those m² are the actual NCA: MR11,
     // Production and Dispatch show one row per building type, and every change to the total is logged
@@ -8943,11 +8943,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const typeOf = pc => String(pc.type ?? pc.stream ?? '').slice(0, 80);
       // Pieces as they are saved now (older pieces carried a stream name, which becomes their type)
       const clean = pieces => pieces.map(pc => ({ id: pc.id, type: typeOf(pc), m2: r2(Number(pc.m2) || 0) }));
-      // Building types to pick from: the ones the project already uses, its shell plans' types and the usual ones
+      // Building types to pick from: the ones Design already uses in the project and the usual ones
+      // (Shell Plan's building parts are its own and are not offered here)
       function knownTypes() {
         const used = Object.values(plan().split).flat().map(typeOf);
-        const plans = (appState.shellPlans || []).map(p => p.type);
-        return [...new Set([...used, ...plans, 'Typical floor', 'Podium', 'Roof'].map(t => String(t || '').trim()).filter(Boolean))];
+        return [...new Set([...used, 'Typical floor', 'Podium', 'Roof'].map(t => String(t || '').trim()).filter(Boolean))];
       }
       // A piece id no line or piece uses yet (the first piece of a line keeps the line's id)
       function newPieceId(lineId) {
@@ -8967,7 +8967,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         applied = false;
         if (!wasApplied && box.contains(focused) && focused.matches('input, select')) return;
         const keep = wasApplied && box.contains(focused) && focused.dataset.sp ? { line: focused.closest('[data-sline]')?.dataset.sline, piece: focused.dataset.piece, sp: focused.dataset.sp } : null;
-        const editable = can('SHELLPLAN', 'DESIGN');
+        const editable = can('DESIGN');
         const dis = editable ? '' : 'disabled';
         const estimate = liveEstimateTotal(), actual = liveLinesTotal();
         const splitCount = appState.mr11Lines.filter(lineIsSplit).length;
@@ -9005,7 +9005,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         };
         box.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
             <div><h3 class="text-base font-bold text-slate-900">Streams and building types</h3>
-              <p class="text-xs text-slate-500">Each tower / block is one stream. Break a line down by building type (Typical floor, Floor 10-20 ...) where it is made in parts: those m² are the actual NCA, and MR11, Production and Dispatch show one row per building type.</p></div>
+              <p class="text-xs text-slate-500">Each tower / block is one stream. Design breaks a line down by building type (Typical floor, Floor 10-20 ...) where it is made in parts: those m² are the actual NCA, and MR11, Production and Dispatch show one row per building type.</p></div>
             <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200">NCA ${fmtNum(actual)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} broken down</span>
           </div>
           ${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}
@@ -9026,14 +9026,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
 
       // Apply a change: log it, log the NCA if its total moved, and work everything out again
       function change(mutate, what) {
-        if (!guard(['SHELLPLAN', 'DESIGN'], 'break MR11 lines down by building type')) { render(); return; }
+        if (!guard(['DESIGN'], 'break MR11 lines down by building type')) { render(); return; }
         mutate(plan());
         // Lines BD has removed take their breakdown with them
         const live = new Set(appState.mr11Lines.map(l => l.id));
         Object.keys(plan().split).forEach(id => { if (!live.has(id)) delete plan().split[id]; });
         applied = true;
-        logActivity(`Shell Plan: ${what}`);
-        logNcaFromLines(`Shell Plan: ${what}`);
+        logActivity(`Design: ${what}`);
+        logNcaFromLines(`Design: ${what}`);
         recalculateCommercial();
         refreshAll();
       }
@@ -11183,7 +11183,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         // BD
         put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual m²', 'Each block with its estimated m² from BD, then the actual m² once known.'), 'beforeend', '.sf-bd-card');
         put('step-panel-1', card('mf-bd-types', 'Selling price by product type', 'From the MR11 lines: the selling price of each product type, mainly for MFE New. The same product can carry different prices on different lines (for example a promotion).')
-          + card('mf-bd-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks this project down: streams, the lines in each, and the building levels.'), 'beforeend', '.sf-bd-stream');
+          + card('mf-bd-breakdown', 'Stream breakdown', 'How this project breaks down: one stream per tower, the lines in each (with Design\'s building types), and the building levels.'), 'beforeend', '.sf-bd-stream');
         // Finance
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
         put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. Planning ticks each PO once checked.'));
@@ -11193,7 +11193,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         put('step-panel-5', card('mf-plan-projects', 'Projects: release to Production, ongoing or past', 'A project shows in Production only after Planning releases it. Move a project between ongoing and past here.')
           + card('mf-plan-own', 'Planning-only projects', 'Projects Planning creates. They show only in the Master Schedule, with no project code, and do not change BD or Design.')
           + card('mf-plan-pos', 'PO checks', 'Finance\'s POs for the open project: tick each once Planning has checked it.')
-          + card('mf-plan-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.'));
+          + card('mf-plan-breakdown', 'Stream breakdown', 'One stream per tower, with Design\'s building types.'));
         // CEO: every month has its own m², new formwork only (a mockup for the CEO's feedback)
         put('step-panel-15', card('mf-ceo-months', 'Monthly m²: new formwork only', 'Every month has its own forecast m², from the MFE New lines of every live project. Other product types (used, modification, re-design, direct) are left out.'), 'afterbegin');
         // Dispatch
@@ -11406,9 +11406,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         b.innerHTML = tbl(['Product type', 'Lines', 'm²', 'Selling price (USD/m²)', 'Average selling price (USD/m²)', 'Average final price, new only (USD/m²)', 'Value'], rows) + '<p class="mf-note">Averages are weighted by m² and leave out lines with no price yet. A range means lines of that product type have different prices.</p>' + (may('BD') ? `<div class="mt-3"><button type="button" data-sf-save class="mf-btn mf-primary">Save</button></div>` : '');
       }
 
-      // How Shell Plan breaks the open project down: streams, the lines in each, and building levels
+      // How the open project breaks down: one stream per tower, the lines in each, and building levels
       function breakdownHtml() {
-        // One stream per tower; a line Shell Plan broke down shows each building type
+        // One stream per tower; a line Design broke down shows each building type
         const byStream = {};
         (window.livePieceLines ? livePieceLines() : []).forEach(pc => {
           const s = [pc.stream, pc.blocks].filter(Boolean).join(' · ') || 'Stream 1';
@@ -12462,10 +12462,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       window.mr11Lines = (orig => function () {
         return orig.apply(this, arguments).map(r => {
           if (!r || !r.isLive || !r._line) return r;
-          // A line Shell Plan broke down is one building type
-          if (r._line.buildingType) return { ...r, _bType: r._line.buildingType };
-          const types = [...new Set(window.shellPlansFor(r._line.stream).map(p => p.type).filter(Boolean))].join(', ');
-          return types ? { ...r, _bType: types } : r;
+          // MR11 notes only Design's breakdown (Aiteswar, 18 Dec 2026). Shell Plan's own building parts
+          // are not the same as Design's, so a stream's shell plans count for the stream as a whole
+          return r._line.buildingType ? { ...r, _bType: r._line.buildingType } : r;
         });
       })(window.mr11Lines);
 
@@ -12656,8 +12655,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const valueOf = id => ($c(id) || {}).value || '';
       const PARTS = [
         { key: 'shell', label: '1. Shell Plan', el: () => partOf('sp-plans'), note: () => valueOf('sp-rev-select') },
-        { key: 'streams', label: 'Streams & building types', el: () => partOf('sp-streams') },
         { key: 'design', label: '2. Design', el: () => partOf('des-status'), note: () => valueOf('des-status') },
+        { key: 'streams', label: 'Building types (Design)', el: () => partOf('sp-streams') },
         { key: 'items', label: '3. Accessories & holing', el: () => partOf('items-table') },
         { key: 'history', label: 'Approval history', el: () => partOf('approval-history') }
       ];

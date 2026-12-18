@@ -1,6 +1,6 @@
     // =========================================================================
-    // STREAMS AND BUILDING TYPES (Shell Plan), as in Phase 1 (Aiteswar, 18 Dec 2026)
-    // Each tower / block on BD's lines is one stream (mr11-lines.js: lineStream). Shell Plan breaks a
+    // STREAMS AND BUILDING TYPES (Design), as in Phase 1 (Aiteswar, 18 Dec 2026)
+    // Each tower / block on BD's lines is one stream (mr11-lines.js: lineStream). Design breaks a
     // line down by building type (Typical floor, Floor 10-20 ...) with the actual m² of each, kept in
     // appState.streamPlan.split[lineId] = [{ id, type, m2 }]. Those m² are the actual NCA: MR11,
     // Production and Dispatch show one row per building type, and every change to the total is logged
@@ -18,11 +18,11 @@
       const typeOf = pc => String(pc.type ?? pc.stream ?? '').slice(0, 80);
       // Pieces as they are saved now (older pieces carried a stream name, which becomes their type)
       const clean = pieces => pieces.map(pc => ({ id: pc.id, type: typeOf(pc), m2: r2(Number(pc.m2) || 0) }));
-      // Building types to pick from: the ones the project already uses, its shell plans' types and the usual ones
+      // Building types to pick from: the ones Design already uses in the project and the usual ones
+      // (Shell Plan's building parts are its own and are not offered here)
       function knownTypes() {
         const used = Object.values(plan().split).flat().map(typeOf);
-        const plans = (appState.shellPlans || []).map(p => p.type);
-        return [...new Set([...used, ...plans, 'Typical floor', 'Podium', 'Roof'].map(t => String(t || '').trim()).filter(Boolean))];
+        return [...new Set([...used, 'Typical floor', 'Podium', 'Roof'].map(t => String(t || '').trim()).filter(Boolean))];
       }
       // A piece id no line or piece uses yet (the first piece of a line keeps the line's id)
       function newPieceId(lineId) {
@@ -42,7 +42,7 @@
         applied = false;
         if (!wasApplied && box.contains(focused) && focused.matches('input, select')) return;
         const keep = wasApplied && box.contains(focused) && focused.dataset.sp ? { line: focused.closest('[data-sline]')?.dataset.sline, piece: focused.dataset.piece, sp: focused.dataset.sp } : null;
-        const editable = can('SHELLPLAN', 'DESIGN');
+        const editable = can('DESIGN');
         const dis = editable ? '' : 'disabled';
         const estimate = liveEstimateTotal(), actual = liveLinesTotal();
         const splitCount = appState.mr11Lines.filter(lineIsSplit).length;
@@ -80,7 +80,7 @@
         };
         box.innerHTML = `<div class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
             <div><h3 class="text-base font-bold text-slate-900">Streams and building types</h3>
-              <p class="text-xs text-slate-500">Each tower / block is one stream. Break a line down by building type (Typical floor, Floor 10-20 ...) where it is made in parts: those m² are the actual NCA, and MR11, Production and Dispatch show one row per building type.</p></div>
+              <p class="text-xs text-slate-500">Each tower / block is one stream. Design breaks a line down by building type (Typical floor, Floor 10-20 ...) where it is made in parts: those m² are the actual NCA, and MR11, Production and Dispatch show one row per building type.</p></div>
             <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-50 text-slate-700 border border-slate-200">NCA ${fmtNum(actual)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} broken down</span>
           </div>
           ${window.ncaMismatchHtml ? window.ncaMismatchHtml() : ''}
@@ -101,14 +101,14 @@
 
       // Apply a change: log it, log the NCA if its total moved, and work everything out again
       function change(mutate, what) {
-        if (!guard(['SHELLPLAN', 'DESIGN'], 'break MR11 lines down by building type')) { render(); return; }
+        if (!guard(['DESIGN'], 'break MR11 lines down by building type')) { render(); return; }
         mutate(plan());
         // Lines BD has removed take their breakdown with them
         const live = new Set(appState.mr11Lines.map(l => l.id));
         Object.keys(plan().split).forEach(id => { if (!live.has(id)) delete plan().split[id]; });
         applied = true;
-        logActivity(`Shell Plan: ${what}`);
-        logNcaFromLines(`Shell Plan: ${what}`);
+        logActivity(`Design: ${what}`);
+        logNcaFromLines(`Design: ${what}`);
         recalculateCommercial();
         refreshAll();
       }

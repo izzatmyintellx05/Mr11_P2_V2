@@ -9,12 +9,13 @@ const SECTION_WRITERS = {
   form_gate: ['PLANNING', 'PRODUCTION', 'DISPATCH'],
   finance: ['FINANCE'],
   bankLines: ANYONE,
-  // The NCA is the total of the MR11 lines: BD's estimates and Shell Plan's stream split both change
+  // The NCA is the total of the MR11 lines: BD's estimates and Design's building-type breakdown both change
   // it, and each change is logged as a revision by whoever made it
   nca: ['BD', 'SHELLPLAN', 'DESIGN'],
   lines: ['BD'],
-  // Shell Plan's split of each MR11 line into streams: the actual NCA m²
-  streams: ['SHELLPLAN', 'DESIGN'],
+  // Design's breakdown of each MR11 line by building type: the actual NCA m² (18 Dec 2026: Design
+  // breaks the streams down, not Shell Plan)
+  streams: ['DESIGN'],
   // The list of projects (BD adds them) and each project's MR11 summary (kept by whoever works on it)
   projects: ['BD'],
   summary: ANYONE,

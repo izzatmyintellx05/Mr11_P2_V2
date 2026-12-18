@@ -662,13 +662,15 @@ test('Lost projects: BD and administrators may mark and revive them, and bad rec
   assert.strictEqual(state.data.sections.projects.data.projects.length, 2);
 });
 
-test('Streams: only Shell Plan, Design and administrators split MR11 lines, and bad splits are refused', async () => {
-  const sp = await signedInUser('shellplan.streams@example.com', ['SHELLPLAN']);
+test('Streams: only Design and administrators break MR11 lines down, and bad breakdowns are refused', async () => {
+  const sp = await signedInUser('design.streams@example.com', ['DESIGN']);
+  const shell = await signedInUser('shellplan.streams@example.com', ['SHELLPLAN']);
   const bd = await signedInUser('bd.streams@example.com', ['BD']);
   const versions = (await sp.call('GET', '/api/state/versions')).data.versions || {};
   const base = versions.streams || 0;
   const good = { streamPlan: { names: ['Stream 1', 'Stream 2'], split: { L1: [{ id: 'L1', stream: 'Stream 1', m2: 300 }, { id: 'L1-2', stream: 'Stream 2', m2: 200 }] } } };
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { streams: { baseVersion: base, data: good } } })).data.denied, ['streams']);
+  assert.deepStrictEqual((await shell.call('PUT', '/api/state', { changes: { streams: { baseVersion: base, data: good } } })).data.denied, ['streams']);
   assert.deepStrictEqual((await sp.call('PUT', '/api/state', { changes: { streams: { baseVersion: base, data: good } } })).data.saved, ['streams']);
   const piece = good.streamPlan.split.L1[1];
   for (const wrong of [{ m2: -1 }, { m2: '200' }, { stream: '' }, { id: 'L1' }, { id: 'bad id!' }]) {

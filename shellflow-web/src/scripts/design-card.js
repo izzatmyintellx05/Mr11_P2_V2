@@ -62,8 +62,8 @@
       const valueOf = id => ($c(id) || {}).value || '';
       const PARTS = [
         { key: 'shell', label: '1. Shell Plan', el: () => partOf('sp-plans'), note: () => valueOf('sp-rev-select') },
-        { key: 'streams', label: 'Streams & building types', el: () => partOf('sp-streams') },
         { key: 'design', label: '2. Design', el: () => partOf('des-status'), note: () => valueOf('des-status') },
+        { key: 'streams', label: 'Building types (Design)', el: () => partOf('sp-streams') },
         { key: 'items', label: '3. Accessories & holing', el: () => partOf('items-table') },
         { key: 'history', label: 'Approval history', el: () => partOf('approval-history') }
       ];

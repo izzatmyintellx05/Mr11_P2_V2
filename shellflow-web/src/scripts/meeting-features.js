@@ -52,7 +52,7 @@
         // BD
         put('step-panel-1', card('mf-bd-blocks', 'Towers / blocks: estimated and actual m²', 'Each block with its estimated m² from BD, then the actual m² once known.'), 'beforeend', '.sf-bd-card');
         put('step-panel-1', card('mf-bd-types', 'Selling price by product type', 'From the MR11 lines: the selling price of each product type, mainly for MFE New. The same product can carry different prices on different lines (for example a promotion).')
-          + card('mf-bd-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks this project down: streams, the lines in each, and the building levels.'), 'beforeend', '.sf-bd-stream');
+          + card('mf-bd-breakdown', 'Stream breakdown', 'How this project breaks down: one stream per tower, the lines in each (with Design\'s building types), and the building levels.'), 'beforeend', '.sf-bd-stream');
         // Finance
         // PO attachments are the only documents asked for so far (5 Dec 2026 update): each PO carries its own file
         put('step-panel-2', card('mf-fin-pos', 'Purchase orders', 'Several POs per project, each with its PO document attached. A PO can come only after delivery. Planning ticks each PO once checked.'));
@@ -62,7 +62,7 @@
         put('step-panel-5', card('mf-plan-projects', 'Projects: release to Production, ongoing or past', 'A project shows in Production only after Planning releases it. Move a project between ongoing and past here.')
           + card('mf-plan-own', 'Planning-only projects', 'Projects Planning creates. They show only in the Master Schedule, with no project code, and do not change BD or Design.')
           + card('mf-plan-pos', 'PO checks', 'Finance\'s POs for the open project: tick each once Planning has checked it.')
-          + card('mf-plan-breakdown', 'Shell plan breakdown', 'How Shell Plan breaks the open project down.'));
+          + card('mf-plan-breakdown', 'Stream breakdown', 'One stream per tower, with Design\'s building types.'));
         // CEO: every month has its own m², new formwork only (a mockup for the CEO's feedback)
         put('step-panel-15', card('mf-ceo-months', 'Monthly m²: new formwork only', 'Every month has its own forecast m², from the MFE New lines of every live project. Other product types (used, modification, re-design, direct) are left out.'), 'afterbegin');
         // Dispatch
@@ -275,9 +275,9 @@
         b.innerHTML = tbl(['Product type', 'Lines', 'm²', 'Selling price (USD/m²)', 'Average selling price (USD/m²)', 'Average final price, new only (USD/m²)', 'Value'], rows) + '<p class="mf-note">Averages are weighted by m² and leave out lines with no price yet. A range means lines of that product type have different prices.</p>' + (may('BD') ? `<div class="mt-3"><button type="button" data-sf-save class="mf-btn mf-primary">Save</button></div>` : '');
       }
 
-      // How Shell Plan breaks the open project down: streams, the lines in each, and building levels
+      // How the open project breaks down: one stream per tower, the lines in each, and building levels
       function breakdownHtml() {
-        // One stream per tower; a line Shell Plan broke down shows each building type
+        // One stream per tower; a line Design broke down shows each building type
         const byStream = {};
         (window.livePieceLines ? livePieceLines() : []).forEach(pc => {
           const s = [pc.stream, pc.blocks].filter(Boolean).join(' · ') || 'Stream 1';

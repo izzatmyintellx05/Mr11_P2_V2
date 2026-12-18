@@ -48,7 +48,7 @@
       if (typeof orig === 'function') window[name] = r => orig(r) * shareOf(r);
     });
 
-    // ---- Streams and building types: one stream per tower; Shell Plan breaks each BD line down ----
+    // ---- Streams and building types: one stream per tower; Design breaks each BD line down ----
     // BD's line m² is an estimate. Shell Plan gives each line its actual m² per stream, kept in
     // appState.streamPlan.split[lineId] = [{ id, stream, m2 }] (its own saved section, which only
     // Shell Plan and Design write). The first piece of a line keeps the line's id, so what departments
@@ -62,7 +62,7 @@
     window.streamSplitOf = splitOf;
     // As in Phase 1 (Aiteswar, 18 Dec 2026): each tower / block is one stream. A tower keeps the stream
     // a line of it was saved with (lines from before), and a new tower takes the next free number, in
-    // the order BD's lines name them. Shell Plan then breaks a line down into building types
+    // the order BD's lines name them. Design then breaks a line down into building types
     // (Typical floor, Floor 10-20 ...), each with its own m².
     const towerOf = l => String((l && l.blocks) || '').trim();
     function towerStreams() {
@@ -617,7 +617,7 @@
       const field = (label, html, cls = '') => `<label class="sf-lc-f ${cls}"><span class="sf-line-k">${label}</span>${html}</label>`;
       const inp = 'w-full px-2 py-1.5 border border-slate-300 rounded-lg';
       box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Each tower / block is one stream. Its m² is BD's estimate until Shell Plan breaks it down by building type. Blank payment terms use the project's, below.</p>
+          <p class="text-xs text-slate-500">A line is a building or block, a formwork type and a product type, with its own selling price in USD. Each tower / block is one stream. Its m² is BD's estimate until Design breaks it down by building type. Blank payment terms use the project's, below.</p>
           <span class="px-2 py-0.5 rounded text-[11px] font-bold ${splitCount === appState.mr11Lines.length ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">Actual ${m2Text(total)} m² · estimated ${m2Text(estimate)} m² · ${splitCount} of ${plural(appState.mr11Lines.length, 'line')} split by Shell Plan</span>
         </div>
         ${editable ? (() => { const known = knownTowers(); const picked = addTowers(); const n = Math.max(1, picked.length) * addDraft.products.length; return `<div class="sf-lc-add" aria-label="Add lines">
