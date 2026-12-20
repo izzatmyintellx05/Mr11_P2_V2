@@ -405,7 +405,10 @@
       const m2 = lines.reduce((a, l) => a + lineActual(l), 0);
       const types = liveProductTypes();
       if (!types.length) return null;
-      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * f(lineAddOns(l)), 0) / m2 : f(lineAddOns(lines[0])));
+      // A line still waiting for its selling price counts as 0 in every figure, as it does in the
+      // value of its own line, so the contract value is what the priced lines add up to
+      const priced = l => !lineSelling(l).missing;
+      const weigh = f => (m2 > 0 ? lines.reduce((a, l) => a + (priced(l) ? lineActual(l) * f(lineAddOns(l)) : 0), 0) / m2 : f(lineAddOns(lines[0])));
       // A product type's figures: its lines weighted by m², as each tower has its own contract LME
       const each = types.map(type => {
         const own = lines.filter(l => (l.product || appState.productType) === type);
@@ -417,7 +420,7 @@
       });
       const withLme = lines.map(lineAddOns).filter(t => t.lmeMode);
       const modes = [...new Set(withLme.map(t => t.lmeMode))], bases = [...new Set(withLme.map(t => t.lmeBase))];
-      const props = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineProps(l).rate, 0) / m2 : lineProps(lines[0]).rate;
+      const props = m2 > 0 ? lines.reduce((a, l) => a + (priced(l) ? lineActual(l) * lineProps(l).rate : 0), 0) / m2 : lineProps(lines[0]).rate;
       const base = m2 > 0 ? lines.reduce((a, l) => a + lineActual(l) * lineSelling(l).price, 0) / m2 : lineSelling(lines[0]).price;
       return {
         base, props, lmeAdj: weigh(t => t.lmeAdj), aluminium: weigh(t => t.aluminium), freight: weigh(t => t.freight),
@@ -441,7 +444,10 @@
       // add-ons. Other projects' lines keep their project's add-ons.
       const type = p.isLive ? lineAddOns(l) : null;
       const props = p.isLive ? lineProps(l) : null;
-      const final = type ? base + props.rate + type.total : listFinal + (base - listBase);
+      // A live line still waiting for its selling price has no final price and adds nothing to the
+      // value, rather than a value made of its props and add-ons alone (they could even be negative)
+      const unpriced = p.isLive && lineSelling(l).missing;
+      const final = unpriced ? 0 : type ? base + props.rate + type.total : listFinal + (base - listBase);
       return {
         base, final, terms, advancePct: advanceOf(terms),
         // Always written the same way ("20% Advance / 80% CAD"), so the Payment Term filter groups them

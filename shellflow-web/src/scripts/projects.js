@@ -48,6 +48,8 @@
         const delta = lmeAdjAt(cash, base) - adj;
         if (Math.abs(delta) < 1e-9) return l;
         const final = Number(l.finalPrice) || 0, value = Number(l._value) || 0;
+        // A line with no final price (still waiting for its selling price) stays at 0
+        if (!(final > 0)) return l;
         return { ...l, lmeAdj: adj + delta, finalPrice: final + delta, _value: final > 0 ? value * (final + delta) / final : value };
       }
       function repriceProject(r) {
