@@ -134,25 +134,33 @@
     if (mine.form_bd) Object.entries(EMPTY).forEach(([name, empty]) => { if (!mine[name]) Object.assign(appState, copyOf(empty)); });
     const revs = appState.shellRevisions || [];
     if (revs.length === 1 && revs[0].date === '2026-11-01' && revs[0].remarks === 'Client frozen shell') appState.shellRevisions = [];
-    clearSampleDesign(!mine.form_design);
+    clearSampleDesign(!mine.form_design, mine.form_design && (mine.form_design.data || {}).values);
     recalculateCommercial();
     validateShellPlanSchedule();
     validateDesignSchedule();
   }
   // Shell Plan and Design start blank too. The page's fields hold the first project's sample figures, and
   // projects added before 16 Dec 2026 saved that copy. Each of the two parts is cleared only where its
-  // dates are still exactly the sample's, and only the fields nobody has changed since
+  // dates are still exactly the sample's, and only the fields nobody has changed since. Otherwise a
+  // field the project has never saved (a part filled in only partly, or a field added later) starts
+  // blank as well, instead of showing the sample's value next to the project's own
   const DESIGN_START = {
     sp: { dates: ['sp-start-date', 'sp-sub-date', 'sp-est-date', 'sp-act-date'], clean: { 'sp-rev-select': 'Pending Consultant Drawings', 'sp-remarks': '' } },
     des: { dates: ['des-start-date', 'des-est-date', 'des-act-date'], clean: { 'des-status': 'To Start', 'des-level': '', 'des-final-m2': '', 'des-dcf-multiplier': 'Standard' } }
   };
-  function clearSampleDesign(all) {
+  function clearSampleDesign(all, saved) {
     const sample = id => (pristine && pristine.fields[id] ? pristine.fields[id].value : '');
     Object.values(DESIGN_START).forEach(part => {
       const copied = part.dates.every(id => $id(id) && $id(id).value === sample(id));
-      if (!all && !copied) return;
-      part.dates.forEach(id => { $id(id).value = ''; });
-      Object.entries(part.clean).forEach(([id, v]) => { const el = $id(id); if (el && (all || el.value === sample(id))) el.value = v; });
+      if (all || copied) {
+        part.dates.forEach(id => { $id(id).value = ''; });
+        Object.entries(part.clean).forEach(([id, v]) => { const el = $id(id); if (el && (all || el.value === sample(id))) el.value = v; });
+        return;
+      }
+      if (!saved) return;
+      const unsaved = id => !Object.prototype.hasOwnProperty.call(saved, id);
+      part.dates.forEach(id => { if (unsaved(id) && $id(id)) $id(id).value = ''; });
+      Object.entries(part.clean).forEach(([id, v]) => { const el = $id(id); if (el && unsaved(id)) el.value = v; });
     });
   }
   // What a project other than the first has in a part nobody has saved yet: nothing, not the sample
