@@ -1894,7 +1894,7 @@
     // 'manufactured' or 'processed'. Used by the CEO hub's monthly figures (22 Dec 2026)
     function sheetMonth(r, what, key) {
       if (typeof window.sfLineMonth !== 'function' || typeof mr11Lines !== 'function') return 0;
-      return mr11Lines([r]).reduce((a, l) => a + window.sfLineMonth(l, what, key), 0);
+      return ceoLinesOf(r).reduce((a, l) => a + window.sfLineMonth(l, what, key), 0);
     }
     // Dispatched in a month: what Dispatch keyed in for it; a month figure saved with the project counts only where the sheet has none
     function dispatchedInMonth(r, key) {
@@ -1961,12 +1961,40 @@
     // ACTUAL months are dispatched m². A month still to come has no actual; the current month's is so far (partial)
     const isMfeNew = l => /^MFE New$/i.test(String(l.product || '').trim());
     const lineDispatched = (l, key) => (typeof window.sfLineMonth === 'function' ? window.sfLineMonth(l, 'dispatched', key) : 0);
+    // The CEO hub's months (22 Dec 2026), worked out from today: the 3 months before this one (actual), this month and
+    // the 4 after it (forecast). The rest of the site keeps its fixed six months (MONTH_KEYS)
+    const CEO_BACK = 3, CEO_AHEAD = 4;
+    const CEO_MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    function ceoMonths() {
+      const [y, m] = DEMO_TODAY.slice(0, 7).split('-').map(Number);
+      const keys = [], labels = [];
+      for (let k = -CEO_BACK; k <= CEO_AHEAD; k++) {
+        const d = new Date(y, m - 1 + k, 1);
+        keys.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`);
+        labels.push(`${CEO_MON[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`);
+      }
+      return { keys, labels, now: keys[CEO_BACK] };
+    }
+    // A line's forecast m² for any month: from its own forecast by month where it has one (_forecast); a summary saved
+    // without one only carries the fixed six months
+    function lineForecastIn(l, key) {
+      if (Array.isArray(l && l._forecast)) return l._forecast.reduce((a, f) => a + (f && f.month === key ? Number(f.value) || 0 : 0), 0);
+      const i = MONTH_KEYS.indexOf(key);
+      return i >= 0 ? Number(((l && l.monthsM2) || [])[i]) || 0 : 0;
+    }
+    // A project's lines, worked out once per drawing of the CEO page
+    let ceoLineCache = new WeakMap();
+    function ceoLinesOf(r) {
+      if (!ceoLineCache.has(r)) ceoLineCache.set(r, typeof mr11Lines === 'function' ? mr11Lines([r]) : [r]);
+      return ceoLineCache.get(r);
+    }
+    function rowForecastIn(r, key) { return ceoLinesOf(r).reduce((a, l) => a + lineForecastIn(l, key), 0); }
     function ceoSeries(rows) {
       const lines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(isMfeNew);
-      const now = DEMO_TODAY.slice(0, 7);
-      return MONTH_KEYS.map((key, i) => ({
-        label: MONTH_LABELS[i], key, partial: key === now,
-        forecast: lines.reduce((a, l) => a + (Number((l.monthsM2 || [])[i]) || 0), 0),
+      const { keys, labels, now } = ceoMonths();
+      return keys.map((key, i) => ({
+        label: labels[i], key, partial: key === now,
+        forecast: lines.reduce((a, l) => a + lineForecastIn(l, key), 0),
         actual: key <= now ? lines.reduce((a, l) => a + lineDispatched(l, key), 0) : null
       }));
     }
@@ -1976,21 +2004,20 @@
     // waler/acc. and freight (Excel's "USD per M2 w acc"). Lines with no price yet are left out and counted
     const corePrice = l => (Number(l.basePrice) || 0) + (Number(l.lmeAdj) || 0) + (Number(l.aluminium) || 0);
     function ceoAsp(rows) {
-      const now = DEMO_TODAY.slice(0, 7);
+      const { keys, labels, now } = ceoMonths();
       const all = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(isMfeNew);
       const lines = all.filter(l => Number(l.basePrice) > 0);
-      const m2In = (l, i) => (MONTH_KEYS[i] < now ? lineDispatched(l, MONTH_KEYS[i]) : Number((l.monthsM2 || [])[i]) || 0);
-      const add = (list, idxs) => {
+      const m2In = (l, key) => (key < now ? lineDispatched(l, key) : lineForecastIn(l, key));
+      const add = (list, months) => {
         const s = { m2: 0, usd: 0, acc: 0 };
-        list.forEach(l => idxs.forEach(i => { const q = m2In(l, i); if (q > 0) { s.m2 += q; s.usd += q * corePrice(l); s.acc += q * (Number(l.finalPrice) || 0); } }));
+        list.forEach(l => months.forEach(key => { const q = m2In(l, key); if (q > 0) { s.m2 += q; s.usd += q * corePrice(l); s.acc += q * (Number(l.finalPrice) || 0); } }));
         return s;
       };
-      const every = MONTH_KEYS.map((_, i) => i);
       const contractM2 = lines.reduce((a, l) => a + (Number(l.ncaQty) || 0), 0);
       return {
-        months: MONTH_KEYS.map((key, i) => ({ key, label: MONTH_LABELS[i], basis: key < now ? 'Actual' : 'Forecast', ...add(lines, [i]) })),
-        period: add(lines, every),
-        byCountry: idxs => [...new Set(lines.map(countryOf))].map(c => ({ label: c, ...add(lines.filter(l => countryOf(l) === c), idxs) })).filter(x => x.m2 > 0).sort((a, b) => b.m2 - a.m2),
+        months: keys.map((key, i) => ({ key, label: labels[i], basis: key < now ? 'Actual' : 'Forecast', ...add(lines, [key]) })),
+        period: add(lines, keys),
+        byCountry: months => [...new Set(lines.map(countryOf))].map(c => ({ label: c, ...add(lines.filter(l => countryOf(l) === c), months) })).filter(x => x.m2 > 0).sort((a, b) => b.m2 - a.m2),
         contract: {
           core: contractM2 ? lines.reduce((a, l) => a + (Number(l.ncaQty) || 0) * corePrice(l), 0) / contractM2 : 0,
           acc: contractM2 ? lines.reduce((a, l) => a + (Number(l.ncaQty) || 0) * (Number(l.finalPrice) || 0), 0) / contractM2 : 0
@@ -2114,16 +2141,17 @@
     // The groups for the chosen view: each has a label and the rows (and month) it covers
     function ceoGroups(rows) {
       const view = appState.ceoView;
-      if (view === 'month') return MONTH_KEYS.map((key, i) => ({ label: MONTH_LABELS[i], rows, month: key, mi: i }));
+      if (view === 'month') { const cm = ceoMonths(); return cm.keys.map((key, i) => ({ label: cm.labels[i], rows, month: key, mi: i })); }
       const by = view === 'country' ? countryOf : projectOf;
       const map = new Map();
       rows.forEach(r => { const k = by(r); if (!map.has(k)) map.set(k, []); map.get(k).push(r); });
       return [...map.entries()].map(([label, list]) => ({ label, rows: list }));
     }
-    // New formwork (MFE New lines) forecast m² for some rows, one month or all months
-    function newFormworkM2(rows, mi) {
-      const lines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(l => /^MFE New$/i.test(String(l.product || '').trim()));
-      return lines.reduce((a, l) => a + (mi === undefined || mi < 0 ? (l.monthsM2 || []).slice(0, MONTH_KEYS.length).reduce((x, y) => x + (Number(y) || 0), 0) : Number((l.monthsM2 || [])[mi]) || 0), 0);
+    // New formwork (MFE New lines) forecast m² for some rows, one month ('YYYY-MM') or every month the CEO hub shows
+    function newFormworkM2(rows, key) {
+      const lines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : rows).filter(isMfeNew);
+      const months = key ? [key] : ceoMonths().keys;
+      return lines.reduce((a, l) => a + months.reduce((x, k) => x + lineForecastIn(l, k), 0), 0);
     }
     // Horizontal bars, one row per group, one thin bar per series (grouped): for measures that do not add up
     function ceoGroupedH(groups, names, colours) {
@@ -2189,17 +2217,20 @@
         root.innerHTML = '<div class="p-6 rounded-xl bg-white border border-slate-200 text-sm text-slate-600">The CEO Executive Hub opens for the CEO and administrators. Switch "Viewing as" to try it.</div>';
         return;
       }
+      ceoLineCache = new WeakMap();
       const rows = ceoRows();
       const series = ceoSeries(rows);
-      const month = appState.ceoMonth;
-      const monthIdx = MONTH_KEYS.indexOf(month);
+      // The months shown follow today (ceoMonths); a month picked earlier that has dropped out is let go
+      const { keys: KEYS, labels: LABELS } = ceoMonths();
+      const month = KEYS.includes(appState.ceoMonth) ? appState.ceoMonth : '';
+      const monthIdx = KEYS.indexOf(month);
       let stages;
       let stageNote = 'Totals for the rows that match the filters.';
       if (month) {
         const sum = f => rows.reduce((a, r) => a + monthStage(r, month)[f], 0);
-        stages = { 'Forecast (BD)': rows.reduce((a, r) => a + (r.monthsM2[monthIdx] || 0), 0), Design: sum('design'), Processed: sum('processed'), Manufactured: sum('produced'), 'Dispatched (actual)': sum('dispatched') };
-        const redesign = rows.filter(r => /Re-Design Only/.test(r.product)).reduce((a, r) => a + (r.monthsM2[monthIdx] || 0), 0);
-        stageNote = `Pipeline for ${MONTH_LABELS[monthIdx]}. Re-Design Only rows, shown apart: ${fmtNum(redesign, 0)} m². Sailed is shown for all months together only, as there is no sailing date per month yet.`;
+        stages = { 'Forecast (BD)': rows.reduce((a, r) => a + rowForecastIn(r, month), 0), Design: sum('design'), Processed: sum('processed'), Manufactured: sum('produced'), 'Dispatched (actual)': sum('dispatched') };
+        const redesign = rows.filter(r => /Re-Design Only/.test(r.product)).reduce((a, r) => a + rowForecastIn(r, month), 0);
+        stageNote = `Pipeline for ${LABELS[monthIdx]}. Re-Design Only rows, shown apart: ${fmtNum(redesign, 0)} m². Sailed is shown for all months together only, as there is no sailing date per month yet.`;
       } else {
         stages = stageTotals(rows);
       }
@@ -2218,12 +2249,11 @@
       const stagesOf = g => {
         const key = g.month || month;
         if (key) {
-          const i = MONTH_KEYS.indexOf(key);
           const sum = f => g.rows.reduce((a, r) => a + monthStage(r, key)[f], 0);
-          return [g.rows.reduce((a, r) => a + (r.monthsM2[i] || 0), 0), sum('design'), sum('processed'), sum('produced'), sum('dispatched'), null];
+          return [g.rows.reduce((a, r) => a + rowForecastIn(r, key), 0), sum('design'), sum('processed'), sum('produced'), sum('dispatched'), null];
         }
         const t = stageTotals(g.rows);
-        return [g.rows.reduce((a, r) => a + r.monthsM2.slice(0, MONTH_KEYS.length).reduce((x, y) => x + (y || 0), 0), 0), t.Design, t.Processed, t.Manufactured, t.Dispatched, t.Sailed];
+        return [g.rows.reduce((a, r) => a + KEYS.reduce((x, k) => x + rowForecastIn(r, k), 0), 0), t.Design, t.Processed, t.Manufactured, t.Dispatched, t.Sailed];
       };
       const stageGroups = groups.map(g => ({ label: g.label, values: stagesOf(g) }));
       const stageColours = STAGES.map((_, i) => CEO_CAT[i]);
@@ -2231,12 +2261,12 @@
       let stack;
       if (view === 'month') {
         const countries = [...new Set(rows.map(countryOf))].sort((a, b) => rows.filter(r => countryOf(r) === b).reduce((x, r) => x + r.ncaQty, 0) - rows.filter(r => countryOf(r) === a).reduce((x, r) => x + r.ncaQty, 0));
-        stack = foldSeries(countries, groups.map(g => ({ label: g.label, values: countries.map(c => rows.filter(r => countryOf(r) === c).reduce((a, r) => a + (r.monthsM2[g.mi] || 0), 0)) })));
+        stack = foldSeries(countries, groups.map(g => ({ label: g.label, values: countries.map(c => rows.filter(r => countryOf(r) === c).reduce((a, r) => a + rowForecastIn(r, g.month), 0)) })));
       } else {
-        stack = { names: MONTH_LABELS, colours: MONTH_LABELS.map((_, i) => CEO_CAT[i] || CEO_OTHER), groups: groups.map(g => ({ label: g.label, values: MONTH_KEYS.map((_, i) => g.rows.reduce((a, r) => a + (r.monthsM2[i] || 0), 0)) })) };
+        stack = { names: LABELS, colours: LABELS.map((_, i) => CEO_CAT[i] || CEO_OTHER), groups: groups.map(g => ({ label: g.label, values: KEYS.map(k => g.rows.reduce((a, r) => a + rowForecastIn(r, k), 0)) })) };
       }
       // New formwork forecast for each project or country (the month view keeps the actual-vs-forecast line)
-      const nfItems = groups.map(g => ({ label: g.label, value: newFormworkM2(g.rows, monthIdx) })).sort((a, b) => b.value - a.value);
+      const nfItems = groups.map(g => ({ label: g.label, value: newFormworkM2(g.rows, month) })).sort((a, b) => b.value - a.value);
       const byGroup = groups.map(g => {
         const v = stagesOf(g);
         return [esc(g.label), g.rows.length, ...v.map(x => (x === null ? '—' : `<span class="font-mono">${fmtNum(x, 0)}</span>`))];
@@ -2256,7 +2286,7 @@
             <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden" role="group" aria-label="View the charts by">${Object.entries(CEO_VIEWS).map(([k, n]) => `<button type="button" onclick="setCeoView('${k}')" aria-pressed="${view === k}" class="px-3 py-1.5 font-semibold ${view === k ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'}">By ${n.toLowerCase()}</button>`).join('')}</div>
             <select onchange="setCeoCountry(this.value)" aria-label="Country" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All countries</option>${countries.map(c => `<option value="${esc(c)}" ${appState.ceoCountry === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
             <select onchange="setCeoProject(this.value)" aria-label="Project" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold max-w-[220px]"><option value="">All projects</option>${projectsList.map(r => `<option value="${esc(r.key)}" ${appState.ceoProject === r.key ? 'selected' : ''}>${esc(projectOf(r))}</option>`).join('')}</select>
-            <select onchange="setCeoMonth(this.value)" aria-label="Month" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All months</option>${MONTH_KEYS.map((k, i) => `<option value="${k}" ${month === k ? 'selected' : ''}>${MONTH_LABELS[i]}</option>`).join('')}</select>
+            <select onchange="setCeoMonth(this.value)" aria-label="Month" class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg font-semibold"><option value="">All months</option>${KEYS.map((k, i) => `<option value="${k}" ${month === k ? 'selected' : ''}>${LABELS[i]}</option>`).join('')}</select>
             <button onclick="appState.ceoCountry = ''; appState.ceoProject = ''; appState.ceoMonth = ''; renderCeo()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">Clear</button>
             <button onclick="syncMr11()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Refresh Data</button>
           </div>
@@ -2273,7 +2303,7 @@
                 diff === null ? '—' : `<span class="font-mono ${diff < 0 ? 'text-amber-700' : ''}">${diff > 0 ? '+' : ''}${fmtNum(diff, 0)}</span>`, diff === null || !x.forecast ? '—' : `<span class="font-mono">${diff > 0 ? '+' : ''}${fmtNum(diff / x.forecast * 100, 1)}%</span>`];
             }))}</div>`
             : `<h3 class="text-sm font-bold text-slate-900">Forecast m² by ${view} <span class="text-[11px] font-semibold text-slate-500">(new formwork only)</span></h3>
-            <p class="text-[11px] text-slate-500">${esc(month ? `Forecast for ${MONTH_LABELS[monthIdx]}.` : `Forecast from ${MONTH_LABELS[0]} to ${MONTH_LABELS[MONTH_LABELS.length - 1]}.`)} Largest first.</p>
+            <p class="text-[11px] text-slate-500">${esc(month ? `Forecast for ${LABELS[monthIdx]}.` : `Forecast from ${LABELS[0]} to ${LABELS[LABELS.length - 1]}.`)} Largest first.</p>
             ${nfItems.length ? ceoBars(nfItems, 'm2') : '<p class="text-xs text-slate-500">No rows match the filters.</p>'}
             ${ceoDataTable([view === 'country' ? 'Country' : 'Project', 'New formwork m²'], nfItems.map(x => [esc(x.label), fmtNum(x.value, 0)]))}`}
           </div>
@@ -2288,15 +2318,15 @@
           ${asp.months.some(m => m.m2 > 0) ? `<div class="max-w-2xl">${ceoBars(asp.months.filter(m => m.m2 > 0).map(m => ({ label: `${m.label} (${m.basis.toLowerCase()})`, value: m.usd / m.m2 })), 'USD')}</div>` : '<p class="text-xs text-slate-500">No priced MFE New m² in these months.</p>'}
           <div class="overflow-x-auto">${table(['Month', 'Basis', 'm²', 'Value (USD)', 'USD/m²', 'USD/m² with acc.', 'MYR/m²'], [
             ...asp.months.map(m => [esc(m.label), m.basis, `<span class="font-mono">${fmtNum(m.m2, 0)}</span>`, `<span class="font-mono">${formatUSD(m.usd)}</span>`, `<strong class="font-mono">${usdOr(perM2(m))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(m))}</span>`, `<span class="font-mono">${myrOr(perM2(m))}</span>`]),
-            [`<strong>${esc(MONTH_LABELS[0])} to ${esc(MONTH_LABELS[MONTH_LABELS.length - 1])}</strong>`, '', `<strong class="font-mono">${fmtNum(asp.period.m2, 0)}</strong>`, `<strong class="font-mono">${formatUSD(asp.period.usd)}</strong>`, `<strong class="font-mono">${usdOr(perM2(asp.period))}</strong>`, `<strong class="font-mono">${usdOr(perM2Acc(asp.period))}</strong>`, `<strong class="font-mono">${myrOr(perM2(asp.period))}</strong>`]
+            [`<strong>${esc(LABELS[0])} to ${esc(LABELS[LABELS.length - 1])}</strong>`, '', `<strong class="font-mono">${fmtNum(asp.period.m2, 0)}</strong>`, `<strong class="font-mono">${formatUSD(asp.period.usd)}</strong>`, `<strong class="font-mono">${usdOr(perM2(asp.period))}</strong>`, `<strong class="font-mono">${usdOr(perM2Acc(asp.period))}</strong>`, `<strong class="font-mono">${myrOr(perM2(asp.period))}</strong>`]
           ])}</div>
-          <h4 class="text-xs font-bold text-slate-700 pt-2">By country, ${esc(month ? MONTH_LABELS[monthIdx] : `${MONTH_LABELS[0]} to ${MONTH_LABELS[MONTH_LABELS.length - 1]}`)}</h4>
-          ${(list => (list.length ? `<div class="overflow-x-auto">${table(['Country', 'm²', 'USD/m²', 'USD/m² with acc.', 'MYR/m²'], list.map(c => [esc(c.label), `<span class="font-mono">${fmtNum(c.m2, 0)}</span>`, `<strong class="font-mono">${usdOr(perM2(c))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(c))}</span>`, `<span class="font-mono">${myrOr(perM2(c))}</span>`]))}</div>` : '<p class="text-xs text-slate-500">No priced MFE New m² for this choice.</p>'))(asp.byCountry(month ? [monthIdx] : MONTH_KEYS.map((_, i) => i)))}
+          <h4 class="text-xs font-bold text-slate-700 pt-2">By country, ${esc(month ? LABELS[monthIdx] : `${LABELS[0]} to ${LABELS[LABELS.length - 1]}`)}</h4>
+          ${(list => (list.length ? `<div class="overflow-x-auto">${table(['Country', 'm²', 'USD/m²', 'USD/m² with acc.', 'MYR/m²'], list.map(c => [esc(c.label), `<span class="font-mono">${fmtNum(c.m2, 0)}</span>`, `<strong class="font-mono">${usdOr(perM2(c))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(c))}</span>`, `<span class="font-mono">${myrOr(perM2(c))}</span>`]))}</div>` : '<p class="text-xs text-slate-500">No priced MFE New m² for this choice.</p>'))(asp.byCountry(month ? [month] : KEYS))}
         </div>
         <div class="grid grid-cols-1 gap-6">
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             <h3 class="text-sm font-bold text-slate-900">Production Pipeline (m²) by ${view}</h3>
-            <p class="text-[11px] text-slate-500">${esc(view === 'month' ? 'How far each month has moved through each stage.' : month ? `How far ${MONTH_LABELS[monthIdx]} has moved through each stage, for each ${view}.` : `How far the work has moved through each stage, for each ${view}.`)}</p>
+            <p class="text-[11px] text-slate-500">${esc(view === 'month' ? 'How far each month has moved through each stage.' : month ? `How far ${LABELS[monthIdx]} has moved through each stage, for each ${view}.` : `How far the work has moved through each stage, for each ${view}.`)}</p>
             ${ceoLegend(STAGES, stageColours)}
             ${stageGroups.length ? ceoGroupedH(stageGroups, STAGES, stageColours) : '<p class="text-xs text-slate-500">No rows match the filters.</p>'}
             ${ceoDataTable([({ month: 'Month', project: 'Project', country: 'Country' })[view], ...STAGES], stageGroups.map(g => [esc(g.label), ...g.values.map(v => (v === null ? '—' : fmtNum(v, 0)))]))}
