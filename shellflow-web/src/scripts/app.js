@@ -145,6 +145,8 @@
       wbZoom: 100,
       workbooks: {},
       ceoMonth: '',
+      // The average-selling-price section's own status choice: null = every status, otherwise the statuses switched on
+      aspStatuses: (() => { try { const raw = localStorage.getItem('ceo.aspStatuses'); if (raw === null) return ['Confirmed']; const v = JSON.parse(raw); return v === null || Array.isArray(v) ? v : ['Confirmed']; } catch { return ['Confirmed']; } })(),
       users: [
         { name: 'Main Administrator', email: 'admin@mfeformwork.com', roles: ['ADMIN'] },
         { name: 'CEO Demo User', email: 'ceo@mfeformwork.com', roles: ['CEO'] },
@@ -2223,6 +2225,15 @@
     function ceoPickMonth(key) { appState.ceoMonth = appState.ceoMonth === key ? '' : key; renderCeo(); }
     function setCeoRegion(value) { appState.ceoRegion = value; renderCeo(); }
     function setCeoMonth(value) { appState.ceoMonth = value; renderCeo(); }
+    // 'ALL' switches every status on; a status button switches that one on or off
+    function toggleAspStatus(value) {
+      const on = appState.aspStatuses;
+      if (value === 'ALL') appState.aspStatuses = null;
+      else if (on === null) appState.aspStatuses = [value];
+      else appState.aspStatuses = on.includes(value) ? on.filter(s => s !== value) : [...on, value];
+      try { localStorage.setItem('ceo.aspStatuses', JSON.stringify(appState.aspStatuses)); } catch {}
+      renderCeo();
+    }
     function renderCeo() {
       const root = $('ceo-content');
       if (!can('CEO')) {
@@ -2247,6 +2258,11 @@
         stages = stageTotals(rows);
       }
       const asp = ceoAsp(rows);
+      // The price section has its own status filter, separate from the rest of the dashboard
+      const aspOn = appState.aspStatuses;
+      const aspRows = aspOn === null ? rows : rows.filter(r => aspOn.includes(String(r.status || '').trim()));
+      const aspSec = ceoAsp(aspRows);
+      const aspPicker = `<div class="flex flex-wrap items-center gap-2 text-[11px]"><span class="font-semibold text-slate-600">Count projects that are:</span><div class="sf-seg" role="group" aria-label="Project statuses counted in this section">${['ALL', ...PROJECT_STATUSES].map(s => { const pressed = s === 'ALL' ? aspOn === null : aspOn !== null && aspOn.includes(s); return `<button type="button" onclick="toggleAspStatus('${s}')" aria-pressed="${pressed}" class="${pressed ? 'bg-slate-900 text-white' : ''}">${s === 'ALL' ? 'All' : esc(s)}</button>`; }).join('')}</div><span class="text-slate-500">This choice applies to this section only.</span></div>`;
       const perM2 = s => (s.m2 > 0 ? s.usd / s.m2 : null), perM2Acc = s => (s.m2 > 0 ? s.acc / s.m2 : null);
       const usdOr = v => (v === null ? '—' : formatUSD(v)), myrOr = v => (v === null ? '—' : `MYR ${fmtNum(v * USD_RATES.MYR)}`);
       // Forecast accuracy counts the months that have ended (not the current one, still under way)
@@ -2326,14 +2342,15 @@
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
           <h3 class="text-sm font-bold text-slate-900">Average selling price per month <span class="text-[11px] font-semibold text-slate-500">(MFE New, USD per m²)</span></h3>
-          <p class="text-[11px] text-slate-500">Worked out as in the Excel MR11: each month's price weighted by that month's m². Ended months use the m² dispatched (Actual); this month and later use BD's forecast. USD/m² = selling price + LME adjustment + aluminium. With acc. = the final selling price, which adds props, WPB, waler &amp; accessories and freight.${asp.unpriced ? ` ${asp.unpriced} MFE New line${asp.unpriced === 1 ? '' : 's'} with no price yet ${asp.unpriced === 1 ? 'is' : 'are'} left out.` : ''}</p>
-          ${asp.months.some(m => m.m2 > 0) ? `<div class="max-w-2xl">${ceoBars(asp.months.filter(m => m.m2 > 0).map(m => ({ label: `${m.label} (${m.basis.toLowerCase()})`, value: m.usd / m.m2 })), 'USD')}</div>` : '<p class="text-xs text-slate-500">No priced MFE New m² in these months.</p>'}
+          ${aspPicker}
+          <p class="text-[11px] text-slate-500">Worked out as in the Excel MR11: each month's price weighted by that month's m². Ended months use the m² dispatched (Actual); this month and later use BD's forecast. USD/m² = selling price + LME adjustment + aluminium. With acc. = the final selling price, which adds props, WPB, waler &amp; accessories and freight.${aspSec.unpriced ? ` ${aspSec.unpriced} MFE New line${aspSec.unpriced === 1 ? '' : 's'} with no price yet ${aspSec.unpriced === 1 ? 'is' : 'are'} left out.` : ''}</p>
+          ${aspSec.months.some(m => m.m2 > 0) ? `<div class="max-w-2xl">${ceoBars(aspSec.months.filter(m => m.m2 > 0).map(m => ({ label: `${m.label} (${m.basis.toLowerCase()})`, value: m.usd / m.m2 })), 'USD')}</div>` : `<p class="text-xs text-slate-500">${aspOn !== null && !aspOn.length ? 'No status is switched on. Pick at least one above.' : 'No priced MFE New m² in these months.'}</p>`}
           <div class="overflow-x-auto">${table(['Month', 'Basis', 'm²', 'Value (USD)', 'USD/m²', 'USD/m² with acc.', 'MYR/m²'], [
-            ...asp.months.map(m => [esc(m.label), m.basis, `<span class="font-mono">${fmtNum(m.m2, 0)}</span>`, `<span class="font-mono">${formatUSD(m.usd)}</span>`, `<strong class="font-mono">${usdOr(perM2(m))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(m))}</span>`, `<span class="font-mono">${myrOr(perM2(m))}</span>`]),
-            [`<strong>${esc(LABELS[0])} to ${esc(LABELS[LABELS.length - 1])}</strong>`, '', `<strong class="font-mono">${fmtNum(asp.period.m2, 0)}</strong>`, `<strong class="font-mono">${formatUSD(asp.period.usd)}</strong>`, `<strong class="font-mono">${usdOr(perM2(asp.period))}</strong>`, `<strong class="font-mono">${usdOr(perM2Acc(asp.period))}</strong>`, `<strong class="font-mono">${myrOr(perM2(asp.period))}</strong>`]
+            ...aspSec.months.map(m => [esc(m.label), m.basis, `<span class="font-mono">${fmtNum(m.m2, 0)}</span>`, `<span class="font-mono">${formatUSD(m.usd)}</span>`, `<strong class="font-mono">${usdOr(perM2(m))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(m))}</span>`, `<span class="font-mono">${myrOr(perM2(m))}</span>`]),
+            [`<strong>${esc(LABELS[0])} to ${esc(LABELS[LABELS.length - 1])}</strong>`, '', `<strong class="font-mono">${fmtNum(aspSec.period.m2, 0)}</strong>`, `<strong class="font-mono">${formatUSD(aspSec.period.usd)}</strong>`, `<strong class="font-mono">${usdOr(perM2(aspSec.period))}</strong>`, `<strong class="font-mono">${usdOr(perM2Acc(aspSec.period))}</strong>`, `<strong class="font-mono">${myrOr(perM2(aspSec.period))}</strong>`]
           ])}</div>
           <h4 class="text-xs font-bold text-slate-700 pt-2">By country, ${esc(month ? LABELS[monthIdx] : `${LABELS[0]} to ${LABELS[LABELS.length - 1]}`)}</h4>
-          ${(list => (list.length ? `<div class="overflow-x-auto">${table(['Country', 'm²', 'USD/m²', 'USD/m² with acc.', 'MYR/m²'], list.map(c => [esc(c.label), `<span class="font-mono">${fmtNum(c.m2, 0)}</span>`, `<strong class="font-mono">${usdOr(perM2(c))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(c))}</span>`, `<span class="font-mono">${myrOr(perM2(c))}</span>`]))}</div>` : '<p class="text-xs text-slate-500">No priced MFE New m² for this choice.</p>'))(asp.byCountry(month ? [month] : KEYS))}
+          ${(list => (list.length ? `<div class="overflow-x-auto">${table(['Country', 'm²', 'USD/m²', 'USD/m² with acc.', 'MYR/m²'], list.map(c => [esc(c.label), `<span class="font-mono">${fmtNum(c.m2, 0)}</span>`, `<strong class="font-mono">${usdOr(perM2(c))}</strong>`, `<span class="font-mono">${usdOr(perM2Acc(c))}</span>`, `<span class="font-mono">${myrOr(perM2(c))}</span>`]))}</div>` : '<p class="text-xs text-slate-500">No priced MFE New m² for this choice.</p>'))(aspSec.byCountry(month ? [month] : KEYS))}
         </div>
         <div class="grid grid-cols-1 gap-6">
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
