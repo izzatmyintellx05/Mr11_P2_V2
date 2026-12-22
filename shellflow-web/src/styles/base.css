@@ -88,6 +88,13 @@
     button { transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease; }
 
     .mr11-table th, .mr11-table td { white-space: nowrap; padding: 6px 10px; font-size: 11px; border: 1px solid var(--joint); }
+    /* Sticky header, first column and Total row keep their own lines (22 Dec 2026): with collapsed borders Chrome
+       draws the lines as part of the table, so they scrolled away from the sticky cells and left 1px gaps the rows
+       showed through (most visible in full screen). Separate borders, right and bottom only: the frame round the
+       table draws the outer edge */
+    table.mr11-table { border-collapse: separate; border-spacing: 0; }
+    .mr11-table th, .mr11-table td { border-width: 0 1px 1px 0; }
+    .mr11-table thead tr.sf-mr11-groups th { box-sizing: border-box; }
     .mr11-table .hl-col { box-shadow: inset 2px 0 0 var(--ochre), inset -2px 0 0 var(--ochre); }
     #mr11-card:fullscreen { overflow: auto; background: var(--panel); padding: 20px; }
 
@@ -98,6 +105,11 @@
     .sf-ledger-tools { padding: 10px 0; border-top: 1px solid var(--joint-soft); border-bottom: 1px solid var(--joint-soft); }
     #mr11-table-wrap { max-height: calc(100vh - 230px); min-height: 360px; overflow: auto; background: var(--face); }
     #mr11-card:fullscreen #mr11-table-wrap { max-height: calc(100vh - 190px); }
+    /* In full screen the table takes the height left under the card's header, with no gap below it */
+    #mr11-card:fullscreen { display: flex; flex-direction: column; }
+    #mr11-card:fullscreen > .sf-ledger-body { flex: 1 1 auto; min-height: 0; align-items: stretch; }
+    #mr11-card:fullscreen .sf-ledger-main { display: flex; flex-direction: column; min-height: 0; }
+    #mr11-card:fullscreen #mr11-table-wrap { flex: 1 1 auto; max-height: none; min-height: 0; }
     .mr11-table thead th { position: sticky; z-index: 3; background: #F7F6F3; color: var(--ink-2); font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; }
     .mr11-table thead tr.sf-mr11-groups th { top: 0; height: 30px; padding-top: 0; padding-bottom: 0; line-height: 29px; text-align: center; }
     .mr11-table thead tr.sf-mr11-cols th { top: 30px; }
