@@ -387,7 +387,7 @@
         const monthRow = `<tr><th>${head}</th>${LABELS.map((l, i) => `<th class="mf-num${split(i)}${kind(i)}">${l}</th>`).join('')}<th class="mf-num">Total m²</th></tr>`;
         const trs = list.map(r => `<tr><td><strong>${esc(r.name)}</strong></td>${r.months.map((v, i) => `<td class="mf-num${split(i)}${kind(i)}">${cells(v)}</td>`).join('')}<td class="mf-num"><strong>${fmtNum(sumOf(r), 0)}</strong></td></tr>`);
         const foot = `<tfoot><tr><td>New formwork, all ${view === 'country' ? 'countries' : 'projects'}</td>${totals.map((v, i) => `<td class="mf-num${split(i)}${kind(i)}">${fmtNum(v, 0)}</td>`).join('')}<td class="mf-num">${fmtNum(grand, 0)}</td></tr></tfoot>`;
-        const monthTable = `<div class="overflow-x-auto"><table class="mf-table mf-ceo-mtbl"><thead>${groupRow}${monthRow}</thead><tbody>${trs.length ? trs.join('') : `<tr><td colspan="${KEYS.length + 2}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div>`;
+        const monthTable = `<div class="mf-ceo-mwrap"><div class="overflow-x-auto"><table class="mf-table mf-ceo-mtbl"><thead>${groupRow}${monthRow}</thead><tbody>${trs.length ? trs.join('') : `<tr><td colspan="${KEYS.length + 2}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div></div>`;
         const best = barItems.reduce((m, x) => (x.v > m.v ? x : m), { label: '—', v: 0 });
         const bestName = view === 'month' ? 'Busiest month' : view === 'country' ? 'Largest country' : 'Largest project';
         const filtered = appState.ceoCountry || appState.ceoProject;

@@ -1244,8 +1244,12 @@
     .mf-file { display: flex; align-items: center; gap: 4px; }
     /* CEO "Monthly m²: new formwork only" table (22 Dec 2026): striped rows lit under the pointer, headings aligned
        with their numbers, and a line where the actual months end and the forecast starts */
+    /* One green frame round the whole table; the Actual/Forecast line and the line under their headings run to it */
+    .mf-ceo-mwrap { border: 2px solid #2F6B5E; border-radius: var(--radius, 8px); overflow: hidden; background: #FFFFFF; }
     .mf-ceo-mtbl th.mf-num { text-align: right; }
-    .mf-ceo-mtbl tr.mf-grp th { text-align: center; font-size: 10px; letter-spacing: .05em; text-transform: uppercase; padding: 6px 8px 4px; border-bottom: 2px solid #2F6B5E; }
+    .mf-ceo-mtbl tr.mf-grp th { text-align: center; vertical-align: middle; font-size: 10px; line-height: 1; letter-spacing: .05em; text-transform: uppercase; padding: 8px; border-bottom: 2px solid #2F6B5E; }
+    .mf-ceo-mtbl tbody tr:last-child td { border-bottom: 0; }
+    .mf-ceo-mtbl tfoot td { border-top: 2px solid #2F6B5E; border-bottom: 0; }
     .mf-ceo-mtbl .mf-grp-act { color: #2F6B5E; }
     .mf-ceo-mtbl .mf-grp-fc { color: var(--ink-3); }
     .mf-ceo-mtbl tbody td { border-bottom: 1px solid var(--joint); }
@@ -1255,7 +1259,7 @@
     .mf-ceo-mtbl tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 #2F6B5E; }
     .mf-ceo-mtbl .mf-act { color: #2F6B5E; }
     .mf-ceo-mtbl .mf-split { border-left: 2px solid #2F6B5E; }
-    .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0 10px; border-bottom: 2px solid #2F6B5E; margin-bottom: 6px; }
+    .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0 10px; }
     .mf-ceo-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
     .mf-ceo-bar strong { font-family: var(--font-mono, ui-monospace, monospace); color: var(--ink-1, #1C1C1A); }
     .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
@@ -11432,7 +11436,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         const monthRow = `<tr><th>${head}</th>${LABELS.map((l, i) => `<th class="mf-num${split(i)}${kind(i)}">${l}</th>`).join('')}<th class="mf-num">Total m²</th></tr>`;
         const trs = list.map(r => `<tr><td><strong>${esc(r.name)}</strong></td>${r.months.map((v, i) => `<td class="mf-num${split(i)}${kind(i)}">${cells(v)}</td>`).join('')}<td class="mf-num"><strong>${fmtNum(sumOf(r), 0)}</strong></td></tr>`);
         const foot = `<tfoot><tr><td>New formwork, all ${view === 'country' ? 'countries' : 'projects'}</td>${totals.map((v, i) => `<td class="mf-num${split(i)}${kind(i)}">${fmtNum(v, 0)}</td>`).join('')}<td class="mf-num">${fmtNum(grand, 0)}</td></tr></tfoot>`;
-        const monthTable = `<div class="overflow-x-auto"><table class="mf-table mf-ceo-mtbl"><thead>${groupRow}${monthRow}</thead><tbody>${trs.length ? trs.join('') : `<tr><td colspan="${KEYS.length + 2}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div>`;
+        const monthTable = `<div class="mf-ceo-mwrap"><div class="overflow-x-auto"><table class="mf-table mf-ceo-mtbl"><thead>${groupRow}${monthRow}</thead><tbody>${trs.length ? trs.join('') : `<tr><td colspan="${KEYS.length + 2}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div></div>`;
         const best = barItems.reduce((m, x) => (x.v > m.v ? x : m), { label: '—', v: 0 });
         const bestName = view === 'month' ? 'Busiest month' : view === 'country' ? 'Largest country' : 'Largest project';
         const filtered = appState.ceoCountry || appState.ceoProject;
