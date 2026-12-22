@@ -4507,8 +4507,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       ];
 
       (typeof mr11Lines === 'function' ? mr11Lines(allRows) : allRows).forEach((r, idx) => {
-        const monthsUSD = r.monthsM2.map(m => Number((m * r.finalPrice).toFixed(2)));
-        const totalUSD = Number((r.totalForecastM2 * r.finalPrice).toFixed(2));
+        const months = MONTH_KEYS.map((_, i) => mr11MonthM2(r, i));
+        const total = mr11TotalM2(r);
+        const monthsUSD = months.map(m => Number((m * r.finalPrice).toFixed(2)));
+        const totalUSD = Number((total * r.finalPrice).toFixed(2));
         mr11Data.push([
           idx + 1,
           r.customerProject,
@@ -4533,12 +4535,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
           Number(r.lmeAdj.toFixed(3)),
           Number(r.freightAdj.toFixed(3)),
           Number(r.finalPrice.toFixed(2)),
-          ...r.monthsM2,
-          r.totalForecastM2,
+          ...months,
+          total,
           r.formworkSystem,
           ...monthsUSD,
           totalUSD,
-          Number((r.totalForecastM2 - r.ncaQty).toFixed(2)),
+          Number((total - r.ncaQty).toFixed(2)),
           r.producedM2,
           r.shippedM2,
           r.pendingM2,
@@ -4868,6 +4870,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       yard: { label: 'PLANNING, PRODUCTION, DISPATCH & SITE RECEIVING (STEPS 4–7)', short: 'Planning, Production, Dispatch & Site', cls: 'bg-purple-900', depts: ['PLANNING', 'PRODUCTION', 'DISPATCH'] }
     };
     const monthKind = i => (MONTH_KEYS[i] < DEMO_TODAY.slice(0, 7) ? 'ACTUAL' : "F'CAST");
+    // An MR11 line's m² for one of the month columns. ACTUAL (ended) months show what Dispatch keyed in for that month on
+    // its sheet (dept-tables.js sfLineMonth), not BD's forecast: real figures come from the department that records them
+    // (user, 22 Dec 2026). This month and later show BD's forecast. The totals add up what the months show, as in the Excel
+    function mr11MonthM2(r, i) {
+      if (monthKind(i) !== 'ACTUAL') return Number((r.monthsM2 || [])[i]) || 0;
+      return typeof window.sfLineMonth === 'function' ? window.sfLineMonth(r, 'dispatched', MONTH_KEYS[i]) : 0;
+    }
+    function mr11TotalM2(r) { return MONTH_KEYS.reduce((a, _, i) => a + mr11MonthM2(r, i), 0); }
+    // Ended months keep BD's forecast to hand, shown on hover
+    const mr11MonthTitle = (r, i) => (monthKind(i) === 'ACTUAL' ? ` title="Dispatched in ${MONTH_LABELS[i]}. BD's forecast was ${fmtNum(Number((r.monthsM2 || [])[i]) || 0)} m²."` : '');
     // Dark green: completed and the date has passed. Yellow: completed, date ahead. Red: not completed.
     function completionDateClass(value) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'font-bold text-rose-600';
@@ -4887,7 +4899,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const td = (inner, cls = '') => `<td class="${cls}">${inner}</td>`;
       const col = (group, head, cell) => ({ group, head, cell });
       const physical = (r, value) => (/Re-Design Only/.test(r.product) ? '-' : value);
-      const monthCols = (group, suffix, value) => MONTH_LABELS.map((label, i) => col(group, `${label} (${suffix})<span class="block text-[9px] font-normal">${monthKind(i)}</span>`, r => td(value(r, i), 'text-right')));
+      const monthCols = (group, suffix, value) => MONTH_LABELS.map((label, i) => col(group, `${label} (${suffix})<span class="block text-[9px] font-normal">${monthKind(i)}</span>`, r => `<td class="text-right"${mr11MonthTitle(r, i)}>${value(r, i)}</td>`));
       return [
         col('project', 'Row', (r, n) => {
           const count = (appState.comments[r.key] || []).length;
@@ -4925,12 +4937,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         col('pricing', 'LME Adjusted ($/m²)', r => td(`$${r.lmeAdj.toFixed(3)}`, 'text-right')),
         col('pricing', 'Freight Adjusted ($/m²)', r => td(`$${r.freightAdj.toFixed(3)}`, 'text-right')),
         col('pricing', 'Final Selling Price ($/m²)', r => td(/^MFE New$/i.test(String(r.product || '').trim()) ? formatUSD(r.finalPrice) : '—', 'text-right font-bold')),
-        ...monthCols('months', 'm²', (r, i) => r.monthsM2[i].toFixed(1)),
-        col('months', 'Total m²', r => td(r.totalForecastM2.toFixed(2), 'text-right font-bold')),
+        ...monthCols('months', 'm²', (r, i) => mr11MonthM2(r, i).toFixed(1)),
+        col('months', 'Total m²', r => td(mr11TotalM2(r).toFixed(2), 'text-right font-bold')),
         col('system', 'Comments / Formwork System', r => td(esc(r.formworkSystem), 'font-bold')),
-        ...monthCols('revenue', 'USD', (r, i) => formatUSD(r.monthsM2[i] * r.finalPrice)),
-        col('revenue', 'Total USD', r => td(formatUSD(r.totalForecastM2 * r.finalPrice), 'text-right font-extrabold')),
-        col('yard', 'Check', r => { const d = r.totalForecastM2 - r.ncaQty; return td(Math.abs(d) < 0.05 ? 'OK (0.0)' : d.toFixed(1), 'text-center font-bold'); }),
+        ...monthCols('revenue', 'USD', (r, i) => formatUSD(mr11MonthM2(r, i) * r.finalPrice)),
+        col('revenue', 'Total USD', r => td(formatUSD(mr11TotalM2(r) * r.finalPrice), 'text-right font-extrabold')),
+        col('yard', 'Check', r => { const d = mr11TotalM2(r) - r.ncaQty; return td(Math.abs(d) < 0.05 ? 'OK (0.0)' : d.toFixed(1), 'text-center font-bold'); }),
         col('yard', 'Total Processed (m²)', r => td(fmtNum(processedOf(r)), 'text-right font-bold')),
         col('yard', 'Processed Date', r => td(esc(r.processedDate) || '—')),
         col('yard', 'Actual Manufactured (m²)', r => td(physical(r, r.producedM2.toFixed(2)), 'text-right font-bold')),
