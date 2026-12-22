@@ -54,13 +54,13 @@
 
       const FORMS = [
         {
-          id: 'production', icon: 'factory', title: "Today's production", hint: 'm² produced on a line', roles: ['PRODUCTION'],
+          id: 'production', icon: 'factory', title: "Today's production", hint: 'm² manufactured on a line', roles: ['PRODUCTION'],
           render() {
             const ls = prodLines();
             if (!ls.length) return '<p class="ma-empty">No released lines to record production on yet.</p>';
             return field('Line', select('line', ls.map((r, i) => [i, lineLabel(r)])))
               + field('Date', input('date', 'date', `value="${DEMO_TODAY}" max="${DEMO_TODAY}"`))
-              + field('Produced (m²)', input('m2', 'number', 'inputmode="decimal" step="0.01" min="0" required'), 'Replaces what that day already has for this line.')
+              + field('Manufactured (m²)', input('m2', 'number', 'inputmode="decimal" step="0.01" min="0" required'), 'Replaces what that day already has for this line.')
               + '<p class="ma-note" data-ma-day></p>';
           },
           save(f) {

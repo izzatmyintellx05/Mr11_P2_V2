@@ -79,7 +79,7 @@
           { f: 'track', label: 'Output Tracking', type: 'select', options: ['Normal', 'Spec', 'Refurbished'], def: r => (other ? ownOf(r, other, 'track') : '') || '' },
           { label: 'Product type', type: 'show', text: true, value: r => r._line.product || r.product || '' },
           { label: 'Formwork Type', type: 'show', text: true, value: r => r._line.formwork || r.formworkSystem || '' },
-          { label: 'Total Area m2', type: 'show', value: r => r.ncaQty, sum: true },
+          { label: 'Total Area (m²)', key: 'Total Area m2', type: 'show', value: r => r.ncaQty, sum: true },
           typeof remarks === 'object' ? remarks : { f: key === 'lineProduction' ? 'prodRemarks' : 'dispRemarks', label: 'Remarks', type: 'text' }
         ];
       }
@@ -87,46 +87,46 @@
         const days = daysOf(view.month);
         const back = monthsBack(view.month, 5);
         return [...identity('lineProduction', undefined, true),
-          { label: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
-          { f: 'producedM2', label: 'Cumulative Produced (Project)', type: 'number', def: r => r.producedM2, sum: true },
-          { label: 'Current Produced (Month)', type: 'show', value: r => monthSum(r, 'lineProduction', view.month), sum: true },
+          { label: 'Grand Total (m²)', key: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
+          { f: 'producedM2', label: 'Cumulative Manufactured (Project, m²)', type: 'number', def: r => r.producedM2, sum: true },
+          { label: 'Current Manufactured (Month, m²)', key: 'Current Produced (Month)', type: 'show', value: r => monthSum(r, 'lineProduction', view.month), sum: true },
           ...days.map(d => ({ f: d.f, label: d.label, type: 'number', day: true, sum: true })),
-          ...back.map(b => ({ f: `np${b.ym}`, label: `(${b.mon}) Not Produced`, type: 'number', sum: true })),
-          { label: 'Total not Produced', type: 'show', value: r => back.reduce((a, b) => a + n0(ownOf(r, 'lineProduction', `np${b.ym}`)), 0), sum: true },
-          { f: 'npReason', label: 'Reason (Not Produced)', type: 'text' }
+          ...back.map(b => ({ f: `np${b.ym}`, label: `(${b.mon}) Not Manufactured (m²)`, type: 'number', sum: true })),
+          { label: 'Total Not Manufactured (m²)', key: 'Total not Produced', type: 'show', value: r => back.reduce((a, b) => a + n0(ownOf(r, 'lineProduction', `np${b.ym}`)), 0), sum: true },
+          { f: 'npReason', label: 'Reason (Not Manufactured)', type: 'text' }
         ];
       }
       const modeCol = { f: 'shipMode', label: 'Local / Overseas', type: 'select', options: ['Local', 'Overseas'], def: r => modeOf(r) };
       function localCols() {
         return [...identity('lineDispatch'),
-          { label: 'Produced Total M2', type: 'show', value: r => r.producedM2, sum: true },
-          { f: 'shippedM2', label: 'Cumulative Dispatched (Project)', type: 'number', def: r => r.shippedM2, sum: true },
-          { label: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - monthSum(r, 'lineDispatch', view.month)), sum: true },
-          { label: 'Current Dispatched (Month)', type: 'show', value: r => monthSum(r, 'lineDispatch', view.month), sum: true },
+          { label: 'Manufactured Total (m²)', key: 'Produced Total M2', type: 'show', value: r => r.producedM2, sum: true },
+          { f: 'shippedM2', label: 'Cumulative Dispatched (Project, m²)', type: 'number', def: r => r.shippedM2, sum: true },
+          { label: 'Dispatched Previous Months (m²)', key: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - monthSum(r, 'lineDispatch', view.month)), sum: true },
+          { label: 'Current Dispatched (Month, m²)', key: 'Current Dispatched (Month)', type: 'show', value: r => monthSum(r, 'lineDispatch', view.month), sum: true },
           ...daysOf(view.month).map(d => ({ f: d.f, label: d.label, type: 'number', day: true, sum: true })),
           modeCol];
       }
       function overseasCols() {
         const dm = `dm${view.month.replace('-', '')}`;
         return [...identity('lineDispatch'),
-          { label: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
-          { f: 'shippedM2', label: 'Cumulative Dispatched (Project)', type: 'number', def: r => r.shippedM2, sum: true },
-          { label: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - n0(ownOf(r, 'lineDispatch', dm))), sum: true },
-          { f: dm, label: 'Current Dispatched (Month)', type: 'number', sum: true },
+          { label: 'Grand Total (m²)', key: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
+          { f: 'shippedM2', label: 'Cumulative Dispatched (Project, m²)', type: 'number', def: r => r.shippedM2, sum: true },
+          { label: 'Dispatched Previous Months (m²)', key: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - n0(ownOf(r, 'lineDispatch', dm))), sum: true },
+          { f: dm, label: 'Current Dispatched (Month, m²)', type: 'number', sum: true },
           { f: 'scpValue', label: 'SCP Value MYR', type: 'number', sum: true },
           { f: 'pod', label: 'POD', type: 'text' },
           { f: 'portPct', label: 'Delivery to Port (%)', type: 'number' },
           { f: 'etaPol', label: 'ETA POL', type: 'date' },
           ...['', ' 2', ' 3', ' 4', ' 5', ' 6', ' 7'].map((s, i) => ({ f: `etd${i + 1}`, label: `Rev${s} ETD`, type: 'date' })),
           { f: 'atd', label: 'ATD', type: 'date', def: r => (/^\d{4}-/.test(r.atd || '') ? r.atd : '') },
-          { f: 'sailedM2', label: 'Formwork Quantity Sailed (m2)', type: 'number', def: r => sailedOf(r), sum: true },
+          { f: 'sailedM2', label: 'Formwork Quantity Sailed (m²)', type: 'number', def: r => sailedOf(r), sum: true },
           { f: 'scpSailed', label: 'SCP Value Sailed MYR', type: 'number', sum: true },
           { f: 'incoterms', label: 'Incoterms', type: 'text', def: r => r.incoterms || '' },
           { f: 'ctr40', label: '40ft/ctr', type: 'number', sum: true },
           { f: 'ctr20', label: '20ft/ctr', type: 'number', sum: true },
           { f: 'vessel', label: 'Feeder Vessel / Mother Vessel', type: 'text' },
           { f: 'totalCost', label: 'Total Cost', type: 'number', sum: true },
-          { label: 'Per M2', type: 'show', value: r => { const s = n0(ownOf(r, 'lineDispatch', 'sailedM2') ?? sailedOf(r)); const c = n0(ownOf(r, 'lineDispatch', 'totalCost')); return s > 0 && c > 0 ? c / s : ''; } },
+          { label: 'Cost per m²', key: 'Per M2', type: 'show', value: r => { const s = n0(ownOf(r, 'lineDispatch', 'sailedM2') ?? sailedOf(r)); const c = n0(ownOf(r, 'lineDispatch', 'totalCost')); return s > 0 && c > 0 ? c / s : ''; } },
           modeCol];
       }
       // planning.xlsx: processed m² by month, pack / stock split, order status and not-processed months
@@ -141,9 +141,9 @@
         return [
           { label: 'Project No.', type: 'show', text: true, value: r => (window.mr11LineNo ? mr11LineNo(r) : r.projectNo) || '' },
           ...identity('lineProduction', fromDesign('Remarks (from Design)', 'des-remarks', 'planRemarks'), true, true),
-          { f: 'designQty', label: 'Design Quantity Ordered', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
-          { f: 'processedM2', label: 'Cumulative Processed (Project)', type: 'number', def: r => processedOf(r), sum: true },
-          { f: pm, label: 'Current Processed (Month)', type: 'number', sum: true },
+          { f: 'designQty', label: 'Design Quantity Ordered (m²)', type: 'number', def: r => r.designFinal || r.ncaQty, sum: true },
+          { f: 'processedM2', label: 'Cumulative Processed (Project, m²)', type: 'number', def: r => processedOf(r), sum: true },
+          { f: pm, label: 'Current Processed (Month, m²)', type: 'number', sum: true },
           { f: 'pack', label: 'Pack', group: 'Dispatch', type: 'number', sum: true },
           { f: 'notPack', label: 'Not Pack', group: 'Dispatch', type: 'number', sum: true },
           ...OUTSTANDING.map(([f, label]) => ({ f, label, group: 'Outstanding (Integer)', type: 'number', int: true, sum: true })),
@@ -154,8 +154,8 @@
           fromDesign('Accessories (from Design)', 'des-acc-remarks', 'accRemarks'),
           fromDesign('Holing (from Design)', 'des-holing-remarks', 'holeRemarks'),
           fromDesign('Holing completed (from Design)', 'des-holing-date'),
-          ...back.map(b => ({ f: `nproc${b.ym}`, label: `(${b.mon}) Not Processed (cumulative)`, type: 'number', sum: true })),
-          { label: 'Total Not Processed', type: 'show', value: r => back.reduce((a, b) => a + n0(ownOf(r, 'lineProduction', `nproc${b.ym}`)), 0), sum: true },
+          ...back.map(b => ({ f: `nproc${b.ym}`, label: `(${b.mon}) Not Processed (cumulative, m²)`, type: 'number', sum: true })),
+          { label: 'Total Not Processed (m²)', key: 'Total Not Processed', type: 'show', value: r => back.reduce((a, b) => a + n0(ownOf(r, 'lineProduction', `nproc${b.ym}`)), 0), sum: true },
           { f: 'nprocReason', label: 'Reason (Not Processed)', type: 'text' }
         ];
       }
@@ -285,7 +285,8 @@
         let cols = t.cols();
         if (tools) ({ rows, cols } = tools.shape(t, rows, cols, (c, r) => (c.get ? c.get(r) : valueOf(t, c, r)), before));
         const sorted = !!(tools && tools.sorted(t.id));
-        const label = c => (tools ? tools.head(t.id, c) : esc(c.label));
+        // Each heading carries its definition as a "!" tip (column-info.js)
+        const label = c => { const h = tools ? tools.head(t.id, c) : esc(c.label); return window.colInfo ? withColTip(h, colInfo(t.id, c)) : h; };
         const projects = new Set(rows.map(r => (r.isLive ? 'LIVE' : r.key)));
         const sum = (c, list) => list.reduce((a, r) => a + n0(valueOf(t, c, r)), 0);
         const thCls = c => [c.stick ? 'sf-dt-stick' : '', c.type === 'number' || (c.type === 'show' && !c.text) ? 'text-right' : '', c.day ? 'sf-dt-dayh' : ''].join(' ');

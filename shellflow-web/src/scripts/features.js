@@ -10,7 +10,7 @@
       2: { step: 2, name: 'Finance', purpose: 'Payment lines, payments and invoices', icon: 'landmark' },
       3: { step: 3, name: 'Shellplan & Design', purpose: 'Shell plan, design release and accessories', icon: 'drafting-compass' },
       5: { step: 4, name: 'Planning', purpose: 'Panel register, series entry and processed m²', icon: 'calendar-range' },
-      4: { step: 5, name: 'Production', purpose: 'Daily produced m², not-produced reasons and yard readiness', icon: 'factory' },
+      4: { step: 5, name: 'Production', purpose: 'Daily manufactured m², not-manufactured reasons and yard readiness', icon: 'factory' },
       7: { step: 6, name: 'Dispatch', purpose: 'Local and overseas dispatch, packaging and containers', icon: 'truck' },
       8: { step: 7, name: 'Site Receiving', purpose: 'Site Status: when each item is needed on site', icon: 'hard-hat' },
       9: { step: 8, name: 'Master Schedule', purpose: 'The MR11 master operations ledger: every contract, live from steps 1 to 7', icon: 'sheet' },
@@ -102,7 +102,7 @@
         ];
         case 4: return [
           check('Production series released', () => appState.planningSeries.some(s => s.status === 'Released'), 'No production series released yet'),
-          check('Panels produced', () => panelM2AtOrPast('PRODUCED') > 0, 'No panels produced yet'),
+          check('Panels manufactured', () => panelM2AtOrPast('PRODUCED') > 0, 'No panels manufactured yet'),
           check('Yard evidence attached', () => appState.yardEvidence.length > 0, 'No yard evidence attached')
         ];
         case 7: return [
@@ -295,7 +295,7 @@
         '<span class="sf-key"><span class="sf-ms" data-kind="ship"></span>Dispatch</span>'
       ].join('');
       const cell = v => (isDate(v) ? fmtDate(v) : v ? `<span style="color:#8A560E;font-weight:600">${esc(v)}</span>` : '<span style="color:var(--ink-3)">Not yet</span>');
-      $('tl-table').innerHTML = `<thead><tr><th>Project</th><th>Advance</th><th>Shell plan</th><th>Design</th><th>Produced</th><th>Dispatch</th><th class="text-right">Forecast m²</th><th>Needs attention</th></tr></thead><tbody>${list.map(({ r, flags }) => `<tr>
+      $('tl-table').innerHTML = `<thead><tr><th>Project</th><th>Advance</th><th>Shell plan</th><th>Design</th><th>Manufactured</th><th>Dispatch</th><th class="text-right">Forecast m²</th><th>Needs attention</th></tr></thead><tbody>${list.map(({ r, flags }) => `<tr>
         <td><strong>${esc(r.customerProject.trim())}</strong><div style="color:var(--ink-3)">${esc(lineNoOf(r))}</div></td>
         <td>${cell(r.paymentDate)}</td><td>${cell(r.shellDate)}</td><td>${cell(r.designDate)}</td><td>${cell(r.producedDate)}</td><td>${cell(r.dispatchDate || r.etd)}</td>
         <td class="text-right">${fmtNum(r.monthsM2.reduce((a, b) => a + b, 0), 0)}</td><td>${flags.map(f => esc(f[1])).join(', ') || '<span style="color:var(--ink-3)">Nothing</span>'}</td></tr>`).join('')}</tbody>`;
@@ -436,7 +436,7 @@
       const stages = stageTotals(rows);
       return printShell('CEO summary', `Every MR11 project · ${fmtDate(DEMO_TODAY)}`,
         `<dl class="sf-print-kpis">${[['Projects', rows.length], ['NCA m²', fmtNum(rows.reduce((a, r) => a + r.ncaQty, 0), 0)], ['Shipped m²', fmtNum(stages.Dispatched, 0)]].map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-        <h2>By region</h2>${printTable(['Region', 'Projects', 'NCA m²', 'Produced m²', 'Shipped m²'], byRegion, [1, 2, 3, 4])}
+        <h2>By region</h2>${printTable(['Region', 'Projects', 'NCA m²', 'Manufactured m²', 'Shipped m²'], byRegion, [1, 2, 3, 4])}
         <h2>Where the m² are</h2>${printTable(Object.keys(stages), [Object.values(stages).map(v => Math.round(v))], Object.keys(stages).map((_, i) => i))}
         <h2>Projects</h2>${printTable(['Project', 'Country', 'Status', 'NCA m²', 'Shipped m²', 'Advance'], rows.map(r => [r.customerProject.trim(), r.country, r.status, r.ncaQty, r.shippedM2, r.advStatus]), [3, 4])}
         <h2>High risks open</h2>${alerts.length ? printTable(['For', 'What'], alerts.map(a => [a.dept, a.message])) : '<p>No high alerts are open.</p>'}`);

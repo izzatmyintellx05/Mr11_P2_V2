@@ -31,9 +31,9 @@
       const save = (id, k) => savePref(`dt.${id}.${k}`, st(id)[k]);
 
       // ---- Columns: every day of the month hides and shows together ----
-      const hideKey = c => (c.day ? 'day' : c.f || c.label);
+      const hideKey = c => (c.day ? 'day' : c.f || c.key || c.label);
       const hideLabel = c => (c.day ? 'Days of the month' : c.group ? `${c.group}: ${c.label}` : c.label);
-      const sortKey = c => c.f || c.label;
+      const sortKey = c => c.f || c.key || c.label;
       const shortLabel = l => String(l).replace(/\s*\(.*\)\s*$/, '').trim() || l;
 
       // ---- Filters: country, formwork and product, plus the table's dropdown columns ----

@@ -5,11 +5,11 @@
     // the workbooks and the readiness view read each line's own figures.
     // =========================================================================
     const LINE_TRACKS = [
-      { key: 'lineProduction', page: 4, roles: ['PLANNING', 'PRODUCTION'], title: 'Production by MR11 line', hint: 'Processed and produced m² for each line.',
+      { key: 'lineProduction', page: 4, roles: ['PLANNING', 'PRODUCTION'], title: 'Production by MR11 line', hint: 'Processed and manufactured m² for each line.',
         cols: [
           { f: 'processedM2', label: 'Processed m²', type: 'number', def: r => processedOf(r) },
-          { f: 'producedM2', label: 'Produced m²', type: 'number', def: r => r.producedM2 },
-          { f: 'producedDate', label: 'Produced on', type: 'date', def: r => r.producedDate }
+          { f: 'producedM2', label: 'Manufactured m²', type: 'number', def: r => r.producedM2 },
+          { f: 'producedDate', label: 'Manufactured on', type: 'date', def: r => r.producedDate }
         ] },
       { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch by MR11 line', hint: 'Shipped m² and the dispatch date for each line.',
         cols: [

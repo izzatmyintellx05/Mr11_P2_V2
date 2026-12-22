@@ -243,6 +243,10 @@
     .sf-th-btn .sf-sort { color: #A6A39C; flex-shrink: 0; }
     .sf-th-btn:hover .sf-sort, .sf-th-btn.is-sorted .sf-sort { color: var(--verd); }
     .sf-th-btn.is-sorted { color: var(--ink); }
+    /* A heading's definition tip sits right after its sort button (column-info.js, 21 Dec 2026) */
+    .sf-th-wrap { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+    .sf-th-wrap > .sf-th-btn { width: auto; min-width: 0; }
+    .sf-th-wrap > .sf-i { width: 14px; height: 14px; font-size: 9px; }
     .mr11-table.is-frozen tbody td:nth-child(2), .mr11-table.is-frozen thead tr.sf-mr11-cols th:nth-child(2), .mr11-table.is-frozen tfoot td:nth-child(2) { position: sticky; left: var(--mr11-col1, 80px); z-index: 2; box-shadow: 1px 0 0 var(--joint), 6px 0 8px -6px rgba(28, 28, 26, 0.25); }
     .mr11-table.is-frozen tbody td:nth-child(2) { background-color: inherit; }
     .mr11-table.is-frozen thead tr.sf-mr11-cols th:nth-child(2) { z-index: 4; }
@@ -851,6 +855,7 @@
       body.sf-print-ledger .mr11-table thead th, body.sf-print-ledger .mr11-table tfoot td, body.sf-print-ledger .mr11-table tbody td { position: static !important; }
       body.sf-print-ledger .mr11-table thead { display: table-header-group; }
       body.sf-print-ledger .sf-th-btn .sf-sort, body.sf-print-ledger .sf-collapse-btn { display: none !important; }
+      body.sf-print-ledger .sf-th-wrap > .sf-i { display: none !important; }
       .mr11-table, .mr11-table tr, .mr11-table td { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     }
     @page ledger { size: A4 landscape; margin: 10mm; }
