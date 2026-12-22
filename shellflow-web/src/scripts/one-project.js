@@ -1,13 +1,11 @@
     // =========================================================================
     // One project. Every page follows the one project BD keeps on the BD page. The four
-    // sample contracts (Gamuda, Ayala, Marina View, Hyderabad), the sample history in the CEO
-    // hub and the sample records tied to them (items, bank advice, updates,
+    // sample contracts (Gamuda, Ayala, Marina View, Hyderabad) and the sample records tied to them (items, bank advice, updates,
     // comments) are set aside, unless an administrator switches "Show the sample projects"
     // on in Rules for a demonstration.
     // =========================================================================
     (function () {
       const stash = referenceMR11Projects.slice();
-      const ceoStash = JSON.parse(JSON.stringify(CEO_HISTORY));
       const KEYS = new Set(stash.map(r => r.key));
       const NAMES = stash.map(r => r.customerProject.trim().toUpperCase());
       const WORDS = /\b(GAMUDA|AYALA|MARINA VIEW|HYDERABAD)\b/i;
@@ -28,9 +26,6 @@
           referenceMR11Projects.length = 0;
           if (on) referenceMR11Projects.push(...stash);
           referenceMR11Projects.push(...kept);
-          Object.keys(CEO_HISTORY).forEach(g => ['actual', 'forecast'].forEach(k => {
-            CEO_HISTORY[g][k] = on ? ceoStash[g][k].slice() : ceoStash[g][k].map(() => 0);
-          }));
           lastOn = on;
         }
         if (on) return;
