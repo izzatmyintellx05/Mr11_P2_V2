@@ -1285,7 +1285,7 @@
           'Final Selling Price ($/m²)', 'Nov 26 (m²)', 'Dec 26 (m²)', 'Jan 27 (m²)', 'Feb 27 (m²)', 'Mar 27 (m²)', 'Apr 27 (m²)',
           'Total 2026 m²', 'Comments / Formwork System',
           'Nov 26 (USD)', 'Dec 26 (USD)', 'Jan 27 (USD)', 'Feb 27 (USD)', 'Mar 27 (USD)', 'Apr 27 (USD)',
-          'Total 2026 USD', 'Check 2026', 'Actual Produced (m²)', 'Actual Del. Qty (Shipped m²)', 'Pending Delivery (m²)', 'Production Readiness Gate'
+          'Total 2026 USD', 'Check 2026', 'Actual Manufactured (m²)', 'Actual Del. Qty (Shipped m²)', 'Pending Delivery (m²)', 'Production Readiness Gate'
         ]
       ];
 
@@ -1380,7 +1380,7 @@
         ['Step 1', 'Business Development', 'Total Contract Value', formatUSD(appState.totalContractValue), `${appState.ncaArea} m² × ${formatUSD(appState.finalUnitRate)}/m²`],
         ['Step 2', 'Finance', 'Payment Terms', liveRow.paymentTerm, appState.advanceCleared ? 'ADVANCE CLEARED' : 'AWAITING ADVANCE'],
         ['Step 3', 'Shellplan & Design', 'Shell Plan & Design Completion', `Shell: ${liveRow.shellDate} | Design: ${liveRow.designDate}`, `Dates checked; ${designWeight()}x DCF Weight`],
-        ['Step 5', 'Production', 'Produced Area Logged', `${liveRow.producedM2.toFixed(2)} m²`, 'Panel Register & Evidence'],
+        ['Step 5', 'Production', 'Manufactured Area Logged', `${liveRow.producedM2.toFixed(2)} m²`, 'Panel Register & Evidence'],
         ['Step 6', 'Dispatch', 'Shipped Area', `${liveRow.shippedM2.toFixed(2)} m²`, 'Dispatch sheet'],
         ['Step 6', 'Dispatch', `Lorries (${appState.rules.lorryCapacityM2} m²/lorry)`, `${Math.ceil(forecastNext8Weeks() / appState.rules.lorryCapacityM2)} needed, next 8 weeks`, 'Monthly forecast']
       ];
@@ -1409,7 +1409,7 @@
       allMr11Rows().forEach(r => {
         if (r.producedM2 > r.shippedM2 && r.producedM2 > 0) {
           const from = r.isLive ? '2026-11-13' : '2026-11-02';
-          add(`auto-sail-${r.key}`, `Produced stock waiting to sail: ${r.customerProject.trim()}`, addDays(from, rules.productionToSailingDays), 'DISPATCH');
+          add(`auto-sail-${r.key}`, `Manufactured stock waiting to sail: ${r.customerProject.trim()}`, addDays(from, rules.productionToSailingDays), 'DISPATCH');
         }
       });
       appState.items.filter(i => !itemDone(i)).forEach(i => {
@@ -1455,7 +1455,7 @@
       });
       rows.forEach(r => {
         const label = r.customerProject.trim();
-        if (!/CLEARED/.test(r.advStatus) && stockWaiting(r) > 0) add('PAYMENT_HOLD', 'MEDIUM', r.key, null, `${label}: ${fmtNum(stockWaiting(r))} m² produced, waiting on the advance`, 2);
+        if (!/CLEARED/.test(r.advStatus) && stockWaiting(r) > 0) add('PAYMENT_HOLD', 'MEDIUM', r.key, null, `${label}: ${fmtNum(stockWaiting(r))} m² manufactured, waiting on the advance`, 2);
         if (r.paymentOverdue) add('PAYMENT_OVERDUE', 'HIGH', r.key, null, `${label}: the advance is overdue`, 2);
         // Design final differing from the NCA is normal, so it raises no alert
       });
@@ -1703,7 +1703,7 @@
         col('pricing', 'LME Rate ($/MT)', r => td(Number(r.lme) > 0 ? `$${fmtNum(r.lme, 0)}` : '—', 'text-right')),
         col('pricing', 'Incoterms', r => mr11EditCell(r, 'incoterms', esc(r.incoterms), 'text-center')),
         col('pricing', 'Selling Price ($/m²)', r => td(formatUSD(r.basePrice), 'text-right')),
-        col('pricing', 'Props/WPB/Waler/Acc', r => td(formatUSD(r.propsAcc), 'text-right')),
+        col('pricing', 'Props/WPB/Waler/Acc ($/m²)', r => td(formatUSD(r.propsAcc), 'text-right')),
         col('pricing', 'Aluminium Weight ($/m²)', r => td(`$${(r.aluminium || 0).toFixed(3)}`, 'text-right')),
         col('pricing', 'LME Adjusted ($/m²)', r => td(`$${r.lmeAdj.toFixed(3)}`, 'text-right')),
         col('pricing', 'Freight Adjusted ($/m²)', r => td(`$${r.freightAdj.toFixed(3)}`, 'text-right')),
@@ -1716,8 +1716,8 @@
         col('yard', 'Check', r => { const d = r.totalForecastM2 - r.ncaQty; return td(Math.abs(d) < 0.05 ? 'OK (0.0)' : d.toFixed(1), 'text-center font-bold'); }),
         col('yard', 'Total Processed (m²)', r => td(fmtNum(processedOf(r)), 'text-right font-bold')),
         col('yard', 'Processed Date', r => td(esc(r.processedDate) || '—')),
-        col('yard', 'Actual Produced (m²)', r => td(physical(r, r.producedM2.toFixed(2)), 'text-right font-bold')),
-        col('yard', 'Produced Date', r => td(physical(r, esc(r.producedDate) || '—'))),
+        col('yard', 'Actual Manufactured (m²)', r => td(physical(r, r.producedM2.toFixed(2)), 'text-right font-bold')),
+        col('yard', 'Manufactured Date', r => td(physical(r, esc(r.producedDate) || '—'))),
         col('yard', 'Actual Del. Qty (Shipped m²)', r => td(physical(r, r.shippedM2.toFixed(2)), 'text-right font-bold')),
         col('yard', 'Dispatch Date', r => td(physical(r, esc(r.dispatchDate) || '—'))),
         col('yard', 'ETD/ATD', r => td(physical(r, esc(r.etd ? `ETD ${r.etd}` : r.dispatchDate ? `Delivered: ${r.dispatchDate}` : '') || '—'))),
@@ -1883,7 +1883,7 @@
     // =========================================================================
     function renderSeriesHistory() {
       const seriesNames = [...new Set(appState.panels.map(p => p.series).filter(Boolean))].sort();
-      $('production-series').innerHTML = `<h4 class="text-xs font-bold text-slate-700 uppercase mb-2">Production Series</h4>` + table(['Series', 'Panels', 'Total m²', 'Produced m²', 'Still to Produce m²'], seriesNames.map(s => {
+      $('production-series').innerHTML = `<h4 class="text-xs font-bold text-slate-700 uppercase mb-2">Production Series</h4>` + table(['Series', 'Panels', 'Total m²', 'Manufactured m²', 'Still to Manufacture m²'], seriesNames.map(s => {
         const list = appState.panels.filter(p => p.series === s);
         const total = list.reduce((a, p) => a + p.m2, 0);
         const produced = list.filter(p => PANEL_STAGES.indexOf(p.stage) >= PANEL_STAGES.indexOf('PRODUCED')).reduce((a, p) => a + p.m2, 0);
@@ -1938,7 +1938,7 @@
       return allMr11Rows().filter(r => (!appState.ceoCountry || countryOf(r) === appState.ceoCountry) && (!appState.ceoProject || r.key === appState.ceoProject));
     }
     function stageTotals(rows) {
-      return { Design: rows.reduce((a, r) => a + (r.designFinal || 0), 0), Processed: rows.reduce((a, r) => a + processedOf(r), 0), Produced: rows.reduce((a, r) => a + r.producedM2, 0), Dispatched: rows.reduce((a, r) => a + r.shippedM2, 0), Sailed: rows.reduce((a, r) => a + sailedOf(r), 0) };
+      return { Design: rows.reduce((a, r) => a + (r.designFinal || 0), 0), Processed: rows.reduce((a, r) => a + processedOf(r), 0), Manufactured: rows.reduce((a, r) => a + r.producedM2, 0), Dispatched: rows.reduce((a, r) => a + r.shippedM2, 0), Sailed: rows.reduce((a, r) => a + sailedOf(r), 0) };
     }
     function monthStage(r, key) {
       if (!r.isLive) return { design: r.monthStages?.[key]?.design || 0, processed: r.monthStages?.[key]?.processed || 0, produced: r.monthStages?.[key]?.produced || 0, dispatched: dispatchedInMonth(r, key) };
@@ -2154,7 +2154,7 @@
       let stageNote = 'Totals for the rows that match the filters.';
       if (month) {
         const sum = f => rows.reduce((a, r) => a + monthStage(r, month)[f], 0);
-        stages = { 'BD Forecast': rows.reduce((a, r) => a + (r.monthsM2[monthIdx] || 0), 0), Design: sum('design'), Processed: sum('processed'), Produced: sum('produced'), Dispatched: sum('dispatched') };
+        stages = { 'BD Forecast': rows.reduce((a, r) => a + (r.monthsM2[monthIdx] || 0), 0), Design: sum('design'), Processed: sum('processed'), Manufactured: sum('produced'), Dispatched: sum('dispatched') };
         const redesign = rows.filter(r => /Re-Design Only/.test(r.product)).reduce((a, r) => a + (r.monthsM2[monthIdx] || 0), 0);
         stageNote = `Pipeline for ${MONTH_LABELS[monthIdx]}. Re-Design Only rows, shown apart: ${fmtNum(redesign, 0)} m².`;
       } else {
@@ -2169,7 +2169,7 @@
       const view = appState.ceoView, viewName = CEO_VIEWS[view];
       const groups = ceoGroups(rows);
       // Each group's stages: a month uses that month's figures; a project or country its totals (or the picked month's)
-      const STAGES = ['Forecast', 'Design', 'Processed', 'Produced', 'Dispatched'];
+      const STAGES = ['Forecast', 'Design', 'Processed', 'Manufactured', 'Dispatched'];
       const stagesOf = g => {
         const key = g.month || month;
         if (key) {
@@ -2178,7 +2178,7 @@
           return [g.rows.reduce((a, r) => a + (r.monthsM2[i] || 0), 0), sum('design'), sum('processed'), sum('produced'), sum('dispatched')];
         }
         const t = stageTotals(g.rows);
-        return [g.rows.reduce((a, r) => a + r.monthsM2.slice(0, MONTH_KEYS.length).reduce((x, y) => x + (y || 0), 0), 0), t.Design, t.Processed, t.Produced, t.Dispatched];
+        return [g.rows.reduce((a, r) => a + r.monthsM2.slice(0, MONTH_KEYS.length).reduce((x, y) => x + (y || 0), 0), 0), t.Design, t.Processed, t.Manufactured, t.Dispatched];
       };
       const stageGroups = groups.map(g => ({ label: g.label, values: stagesOf(g) }));
       const stageColours = STAGES.map((_, i) => CEO_CAT[i]);
@@ -2245,7 +2245,7 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             <h3 class="text-sm font-bold text-slate-900">Total m² by ${view}</h3>
-            <p class="text-[11px] text-slate-500">Forecast, design, processed, produced and dispatched for each ${view}.</p>
+            <p class="text-[11px] text-slate-500">Forecast, design, processed, manufactured and dispatched for each ${view}.</p>
             <div class="overflow-x-auto">${table([({ month: 'Month', project: 'Project', country: 'Country' })[view], 'Rows', ...STAGES], byGroup)}</div>
           </div>
           <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
@@ -2262,7 +2262,7 @@
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
           <h3 class="text-sm font-bold text-slate-900">MR11 Raw Data</h3>
-          <div class="overflow-x-auto">${table(['MR11 Row', 'Country', 'Status', 'NCA m²', 'Final Price', 'Produced m²', 'Shipped m²', 'Advance'], rows.map(r => [esc(r.customerProject.trim()), esc(countryOf(r)), esc(r.status), `<span class="font-mono">${fmtNum(r.ncaQty)}</span>`, `<span class="font-mono">${formatUSD(r.finalPrice)}</span>`, `<span class="font-mono">${fmtNum(r.producedM2)}</span>`, `<span class="font-mono">${fmtNum(r.shippedM2)}</span>`, esc(r.advStatus)]))}</div>
+          <div class="overflow-x-auto">${table(['MR11 Row', 'Country', 'Status', 'NCA m²', 'Final Price', 'Manufactured m²', 'Shipped m²', 'Advance'], rows.map(r => [esc(r.customerProject.trim()), esc(countryOf(r)), esc(r.status), `<span class="font-mono">${fmtNum(r.ncaQty)}</span>`, `<span class="font-mono">${formatUSD(r.finalPrice)}</span>`, `<span class="font-mono">${fmtNum(r.producedM2)}</span>`, `<span class="font-mono">${fmtNum(r.shippedM2)}</span>`, esc(r.advStatus)]))}</div>
         </div>`;
     }
 
@@ -2371,9 +2371,9 @@
         FINANCE: [['Customer & Project Name', r => r.customerProject.trim()], ['Project No', lineNoOf], ['Stream', rowStreamNo], ['Payment Term', r => r.paymentTerm], ['Payment Status', r => r.advStatus], ['Actual Received', r => formatUSD(r.actualReceived)], ['Payment Date', r => r.paymentDate || '']],
         DESIGN: [['Project No', lineNoOf], ['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['Shell Plan Status - Pending Consultant Drawings', r => r.shellStatus], ['Shell Plan Approved Date', r => r.shellDate], ['Formwork Design Status', r => r.designStatus], ['Actual Formwork Order Completion Date', r => r.designDate], ['Total Quantity Ordered m2', r => r.designFinal ?? '']],
         PLANNING: [['Contract No.', lineNoOf], ['Project Shortname', r => r.shortName], ['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['Cumulative Processed (Project)', r => processedOf(r)], ['Processed Date', r => r.processedDate || '']],
-        PRODUCTION: [['Contract No.', lineNoOf], ['Project Shortname', r => r.shortName], ['Stream', rowStreamNo], ['Cumulative Produced (Project)', r => r.producedM2], ['Latest Day With Output', r => r.producedDate || '']],
+        PRODUCTION: [['Contract No.', lineNoOf], ['Project Shortname', r => r.shortName], ['Stream', rowStreamNo], ['Cumulative Manufactured (Project, m²)', r => r.producedM2], ['Latest Day With Output', r => r.producedDate || '']],
         DISPATCH: part === 'OVERSEAS'
-          ? [['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['ETD', r => r.etd || ''], ['ATD', r => r.atd || ''], ['Formwork Quantity Sailed (m2)', r => sailedOf(r)]]
+          ? [['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['ETD', r => r.etd || ''], ['ATD', r => r.atd || ''], ['Formwork Quantity Sailed (m²)', r => sailedOf(r)]]
           : [['Project Name', r => r.customerProject.trim()], ['Stream', rowStreamNo], ['Delivered', r => r.dispatchDate || ''], ['Cumulative Dispatched (Project)', r => r.shippedM2]]
       };
       const list = dept === 'DISPATCH' ? rows.filter(r => (regionOf(r) === 'MALAYSIA') === (part !== 'OVERSEAS')) : rows;
@@ -2515,7 +2515,7 @@
       });
       referenceMR11Projects.filter(r => !r.deleted && r.producedM2 > 0).forEach(r => rows.push({ contract: r.projectNo, short: r.shortName, project: r.customerProject.trim(), stream: r.stream, hex: PRODUCT_FONT[r.product], series: 'S1', produced: r.producedM2, updated: r.producedDate }));
       return `<div class="space-y-2"><div><h3 class="text-[11px] font-bold tracking-wider uppercase text-slate-500">Production Series Registry</h3><p class="text-xs text-slate-500">Monthly files reset, but earlier months are kept here.</p></div>
-        <div class="overflow-x-auto">${table(['Contract No.', 'Shortcode', 'Customer &amp; Project Name', 'Stream', 'Signature Color', 'Series', 'Produced (m²)', 'Updated'], rows.map(x => [esc(x.contract), esc(x.short), `<span style="color:${x.hex}">${esc(x.project)}</span>`, `Stream ${esc(x.stream)}`, `<span class="w-3 h-3 rounded-full inline-block" style="background:${x.hex}"></span>`, esc(x.series), `<span class="font-mono font-bold">${fmtNum(x.produced)}</span>`, esc(x.updated)]), 'No production series recorded yet.')}</div></div>`;
+        <div class="overflow-x-auto">${table(['Contract No.', 'Shortcode', 'Customer &amp; Project Name', 'Stream', 'Signature Color', 'Series', 'Manufactured (m²)', 'Updated'], rows.map(x => [esc(x.contract), esc(x.short), `<span style="color:${x.hex}">${esc(x.project)}</span>`, `Stream ${esc(x.stream)}`, `<span class="w-3 h-3 rounded-full inline-block" style="background:${x.hex}"></span>`, esc(x.series), `<span class="font-mono font-bold">${fmtNum(x.produced)}</span>`, esc(x.updated)]), 'No production series recorded yet.')}</div></div>`;
     }
 
     // Shell Plan approval history, newest first, with a project picker

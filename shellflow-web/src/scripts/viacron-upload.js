@@ -234,7 +234,7 @@
             ${outP.length || outL.length ? `<details class="mt-3" data-vc-out ${state.outOpen ? 'open' : ''}><summary class="cursor-pointer font-semibold">${[outP.length ? `${outP.length} Viacron project${outP.length === 1 ? '' : 's'}` : '', outL.length ? `${outL.length} stream${outL.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' and ')} left out by earlier choices</summary>
               ${outP.length ? projRows(outP) : ''}${outL.length ? lineRows(outL) : ''}</details>` : ''}
           </div>` : '';
-        const preview = changes.length ? `<table class="sf-vc-table"><thead><tr><th>Project</th><th>Line</th>${SOURCES.map(([, l]) => `<th class="text-right">${l}</th>`).join('')}<th class="text-right">Produced m² that day</th></tr></thead><tbody>
+        const preview = changes.length ? `<table class="sf-vc-table"><thead><tr><th>Project</th><th>Line</th>${SOURCES.map(([, l]) => `<th class="text-right">${l}</th>`).join('')}<th class="text-right">Manufactured m² that day</th></tr></thead><tbody>
           ${changes.sort((a, b) => a.p.name.localeCompare(b.p.name)).map(c => `<tr>
             <td><span class="font-semibold">${esc(c.p.name)}</span>${sheet().shown(c.line) ? '' : '<span class="sf-vc-note">Not released to Production yet</span>'}</td>
             <td>${esc(lineLabel(c.line))}</td>
@@ -250,13 +250,13 @@
           <div class="flex flex-wrap items-end gap-4">
             <div><span class="block text-slate-500">File</span><span class="font-mono font-semibold">${esc(state.file.name)}</span></div>
             <div><span class="block text-slate-500">In the file</span><span class="font-semibold">${fmtNum(state.file.pieces, 0)} pieces · ${fmtNum(state.file.total)} m² · ${Object.keys(state.file.groups).length} short names</span></div>
-            <label class="block"><span class="block text-slate-500">Produced on</span><input type="date" data-vc-date value="${esc(state.date)}" max="${todayIso()}" class="sf-vc-sel"></label>
+            <label class="block"><span class="block text-slate-500">Manufactured on</span><input type="date" data-vc-date value="${esc(state.date)}" max="${todayIso()}" class="sf-vc-sel"></label>
           </div>
           ${future ? '<p class="sf-vc-err" role="alert">The date cannot be in the future.</p>' : ''}
           ${warn}
           ${known}
           <div><p class="font-bold text-slate-900 mb-1">What will be saved (the ${esc(state.date)} column of the Production sheet)</p>
-            <p class="text-slate-500 mb-2">Where a day already has a figure it is replaced (old → new). Cumulative Produced moves by the difference.</p>
+            <p class="text-slate-500 mb-2">Where a day already has a figure it is replaced (old → new). Cumulative Manufactured moves by the difference.</p>
             <div class="sf-vc-scroll">${preview}</div></div>
           <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
             ${pl.open ? `<span class="text-amber-700 font-semibold mr-auto">${pl.open} choice${pl.open === 1 ? '' : 's'} left to make</span>` : ''}

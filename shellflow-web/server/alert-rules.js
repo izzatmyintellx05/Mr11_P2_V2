@@ -11,7 +11,7 @@ const ALERT_RULES = {
   DESIGN_OVER_CAPACITY: { name: 'Design over capacity in a month', depts: ['DESIGN', 'SHELLPLAN'] },
   REMINDER_OVERDUE: { name: 'A reminder is overdue', depts: '*' },
   REMINDER_SOON: { name: 'A reminder is due soon', depts: '*' },
-  PAYMENT_HOLD: { name: 'Produced stock waiting on the advance', depts: ['FINANCE'] },
+  PAYMENT_HOLD: { name: 'Manufactured stock waiting on the advance', depts: ['FINANCE'] },
   PAYMENT_OVERDUE: { name: 'The advance is overdue', depts: ['FINANCE'], high: true },
   DISPATCH_BEFORE_SHELLPLAN: { name: 'Dispatched with no shell-plan approval date', depts: ['SHELLPLAN'], high: true },
   ACCESSORY_SLA: { name: 'An accessory is past its SLA', depts: ['PRODUCTION', 'DISPATCH'], high: true },

@@ -35,7 +35,7 @@
       ['shipped', 'Dispatched', r => r.shippedM2 > 0]
     ];
     // Columns whose figures add up in the totals row (rates, prices and dates do not)
-    const SUMMABLE = /^(NCA Qty|Actual Received|Total Quantity|Total m²|Total USD|Total Processed|Actual Produced|Actual Del|Sailed|Pending Delivery)|\((m²|USD)\)$/;
+    const SUMMABLE = /^(NCA Qty|Actual Received|Total Quantity|Total m²|Total USD|Total Processed|Actual Manufactured|Actual Del|Sailed|Pending Delivery)|\((m²|USD)\)$/;
     const textBox = document.createElement('div');
     const htmlText = html => { textBox.innerHTML = html; return (textBox.textContent || '').replace(/\s+/g, ' ').trim(); };
     const colKey = c => htmlText(c.head.replace(/<span[^>]*>(ACTUAL|F'CAST)<\/span>/g, ''));
@@ -132,7 +132,7 @@
       const sortIcon = key => (LEDGER.sort && LEDGER.sort.key === key ? (LEDGER.sort.dir === 'asc' ? LEDGER_ICONS.up : LEDGER_ICONS.down) : LEDGER_ICONS.both);
       const ariaSort = key => (LEDGER.sort && LEDGER.sort.key === key ? (LEDGER.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
       $('mr11-head').innerHTML = `<tr class="sf-mr11-groups">${groupRow.map(g => `<th colspan="${g.span}" class="${lit(g.group) ? 'hl-col' : ''}">${esc(MR11_GROUPS[g.group].label)}</th>`).join('')}</tr>
-        <tr class="sf-mr11-cols">${cols.map(c => { const key = colKey(c); return `<th class="${lit(c.group) ? 'hl-col' : ''}" aria-sort="${ariaSort(key)}"><button type="button" class="sf-th-btn${LEDGER.sort && LEDGER.sort.key === key ? ' is-sorted' : ''}" data-mr11="sort" data-key="${esc(key)}" title="Sort by ${esc(key)}"><span>${c.head}</span><span class="sf-sort">${sortIcon(key)}</span></button></th>`; }).join('')}</tr>`;
+        <tr class="sf-mr11-cols">${cols.map(c => { const key = colKey(c); return `<th class="${lit(c.group) ? 'hl-col' : ''}" aria-sort="${ariaSort(key)}">${(h => (window.mr11ColInfo ? withColTip(h, mr11ColInfo(key)) : h))(`<button type="button" class="sf-th-btn${LEDGER.sort && LEDGER.sort.key === key ? ' is-sorted' : ''}" data-mr11="sort" data-key="${esc(key)}" title="Sort by ${esc(key)}"><span>${c.head}</span><span class="sf-sort">${sortIcon(key)}</span></button>`)}</th>`; }).join('')}</tr>`;
       $('mr11-master-tbody').innerHTML = rows.map((r, rowIndex) => {
         const fill = FORMWORK_FILL[r.formworkSystem];
         const rowBg = r.isLive ? `${fill ? '' : 'bg-sky-50'} font-semibold` : `${fill ? '' : 'bg-white'}`;

@@ -1,0 +1,151 @@
+    // =========================================================================
+    // COLUMN DEFINITIONS (stakeholder meeting, 21 Dec 2026): every table heading gets a "!" tip saying
+    // what goes in that column. One list for the department tables (dept-tables.js) and the MR11
+    // table (mr11-ledger.js), so the wording can be checked and corrected in one place.
+    // These are first drafts written from what each column holds or works out. MFE to confirm.
+    // A column with no entry simply shows no tip.
+    // =========================================================================
+    (function () {
+      // [tables, match, text]: tables is a list of table ids ('*' = every department table), match is
+      // the column's key (its field, its fixed key, or its label) or a pattern for numbered columns
+      const DEPT = [
+        // ---- Columns shared by Planning, Production and Dispatch ----
+        ['*', 'Project Shortname', "The project's short name. Planning sets it; BD can change it."],
+        ['*', 'Project Name', "The project's name, from BD."],
+        ['*', 'Stream', "The MR11 line's stream, with its building type where Design has set one."],
+        ['*', 'Building Name', 'The towers or blocks this MR11 line covers, from BD.'],
+        ['*', 'bType', "Building type of this line. Starts from Design's breakdown where there is one; it can be typed over here."],
+        ['*', 'track', "How this line's output is tracked: Normal, Spec or Refurbished."],
+        ['*', 'Product type', 'Product type of the MR11 line, e.g. MFE New, MFE Used, Direct, Modification or Re-Design Only.'],
+        ['*', 'Formwork Type', 'Formwork type of the MR11 line, from BD.'],
+        ['*', 'Total Area m2', "The line's NCA area, in m²."],
+        ['*', 'Grand Total M2', "The line's NCA area, in m² (the same as Total Area)."],
+        ['*', 'prodRemarks', 'Free notes on this line.'],
+        ['*', 'dispRemarks', 'Free notes on this line.'],
+
+        // ---- Production ----
+        [['lineProduction'], 'producedM2', 'Total m² manufactured on this line so far, over all months. Day figures and Viacron uploads add to it.'],
+        [['lineProduction'], 'Current Produced (Month)', 'm² manufactured on this line in the month shown: the sum of its day columns.'],
+        [['lineProduction'], '#day', 'm² manufactured on this line on this day.'],
+        [['lineProduction'], /^np\d{6}$/, 'm² of that month that were not manufactured.'],
+        [['lineProduction'], 'Total not Produced', 'The Not Manufactured months shown, added up.'],
+        [['lineProduction'], 'npReason', 'Why m² were not manufactured.'],
+
+        // ---- Dispatch ----
+        [['lineDispatch'], 'Produced Total M2', 'Total m² manufactured on this line so far, from the Production sheet.'],
+        [['lineDispatch'], 'shippedM2', 'Total m² dispatched on this line so far, over all months.'],
+        [['lineDispatch'], 'Dispatched Previous Months', 'Cumulative dispatched minus the month shown.'],
+        [['lineDispatch'], 'Current Dispatched (Month)', 'm² dispatched on this line in the month shown: the sum of its day columns.'],
+        [['lineDispatch'], /^dm\d{6}$/, 'm² dispatched on this line in the month shown.'],
+        [['lineDispatch'], '#day', 'm² dispatched on this line on this day.'],
+        [['lineDispatch'], 'shipMode', 'Whether this line ships locally or overseas. It decides which Dispatch view the line is in.'],
+        [['lineDispatch'], 'pod', 'Port of discharge: the port the goods are shipped to.'],
+        [['lineDispatch'], 'portPct', 'How much of the line has been delivered to the port, in %.'],
+        [['lineDispatch'], 'etaPol', 'Estimated arrival at the port of loading.'],
+        [['lineDispatch'], /^etd[1-7]$/, 'Estimated time of departure. Each revision gets the next column.'],
+        [['lineDispatch'], 'atd', 'Actual time of departure.'],
+        [['lineDispatch'], 'sailedM2', "m² of this line that have sailed (left the port)."],
+        [['lineDispatch'], 'incoterms', 'Delivery terms from BD, e.g. FOB or CIF.'],
+        [['lineDispatch'], 'ctr40', 'Number of 40 ft containers.'],
+        [['lineDispatch'], 'ctr20', 'Number of 20 ft containers.'],
+        [['lineDispatch'], 'vessel', 'Names of the feeder vessel and the mother vessel.'],
+        [['lineDispatch'], 'totalCost', 'Total cost of shipping this line.'],
+        [['lineDispatch'], 'Per M2', 'Total Cost divided by the m² sailed.'],
+
+        // ---- Planning ----
+        [['planning'], 'Project No.', "The MR11 line's project number: the project code plus its stream."],
+        [['planning'], 'Remarks (from Design)', "Design's remarks for the project. Read-only here."],
+        [['planning'], 'designQty', "m² ordered in the final design. Starts at Design's final quantity, or the NCA if there is none."],
+        [['planning'], 'processedM2', 'Total m² processed on this line so far.'],
+        [['planning'], /^pm\d{6}$/, 'm² processed on this line in the month shown.'],
+        [['planning'], 'closingDate', 'Estimated closing date, so Production can see it.'],
+        [['planning'], 'orderStatus', "Where the order stands: Haven't Start, Pending, On Hold or Completed."],
+        [['planning'], 'PIC (from BD)', "BD's person in charge of the project."],
+        [['planning'], 'Accessories (from Design)', "Design's accessories remarks. Read-only here."],
+        [['planning'], 'Holing (from Design)', "Design's holing remarks. Read-only here."],
+        [['planning'], 'Holing completed (from Design)', 'Date Design marked holing as completed.'],
+        [['planning'], /^nproc\d{6}$/, 'm² of that month not yet processed, cumulative.'],
+        [['planning'], 'Total Not Processed', 'The Not Processed months shown, added up.'],
+        [['planning'], 'nprocReason', 'Why m² were not processed.'],
+
+        // ---- Design & Shell Plan master table ----
+        [['design'], 'Priority (BD)', 'The priority BD set for the project.'],
+        [['design'], 'Project', 'Project name, with its short name.'],
+        [['design'], 'Formwork', 'Formwork system of the project.'],
+        [['design'], 'NCA m²', "The project's NCA area, in m²."],
+        [['design'], 'sp-rev-select', 'Shell Plan status.'],
+        [['design'], 'sp-due-date', 'Date the shell plan is expected to be approved.'],
+        [['design'], 'sp-act-date', 'Date the shell plan was approved.'],
+        [['design'], 'sp-ho-date', 'Date the model was shared with head office.'],
+        [['design'], 'des-status', 'Formwork design status.'],
+        [['design'], 'des-holing-status', 'Whether holing is completed.'],
+        [['design'], 'des-holing-date', 'Date holing was completed.'],
+        [['design'], 'des-acc-status', 'Where the accessories stand: To Start, Ongoing, Completed or On Hold.'],
+        [['design'], 'des-acc-date', 'Date the accessories were completed.'],
+        [['design'], /^[A-Z][a-z]{2} \d{2} m²$/, "m² in this month's forecast, over all the project's lines."]
+      ];
+
+      // The MR11 table: matched on the heading's text
+      const MR11 = [
+        ['Customer & Project Name', 'Customer and project name, from BD.'],
+        ['Stream / Building / Block', 'The stream and the towers or blocks this MR11 line covers.'],
+        ['Project No', "The MR11 line's project number: the project code plus its stream."],
+        ['Short Name', "The project's short name, set by Planning."],
+        ['Stream', 'Stream number of the MR11 line.'],
+        ['Countries', 'Country of the project.'],
+        ['State', 'State or town of the project.'],
+        ['PIC', "BD's person in charge of the project."],
+        ['Status', 'BD status: Quoted, Identified, Confirmed or On Hold.'],
+        ['Products', 'Product type of the MR11 line.'],
+        ['PO', 'Purchase order status.'],
+        ['NCA Qty (m²)', "The line's NCA area, in m²."],
+        ['Latest NCA Revision', 'Date of the latest NCA revision.'],
+        ['Payment Term', 'Payment terms of the line, e.g. 20% Advance, 80% CAD.'],
+        ['Payment Status', 'Whether the advance has been received (CLEARED) or is still pending.'],
+        ['Actual Received', 'Amount received so far, in USD.'],
+        ['Payment Date', 'Date the payment was received.'],
+        ['Shell Plan Status', 'Shell Plan status.'],
+        ['Shell Plan Completion Date', 'Date the shell plan was approved, or is expected to be.'],
+        ['Design Completion Date', 'Date the formwork design was completed, or is expected to be.'],
+        ['Formwork Design Status', 'Formwork design status.'],
+        ['Total Quantity Ordered m²', 'Final design quantity ordered, in m².'],
+        ['LME Type', 'How the LME is set for this line.'],
+        ['LME Rate ($/MT)', 'Contract LME rate, in USD per metric tonne.'],
+        ['Incoterms', 'Delivery terms, e.g. FOB or CIF.'],
+        ['Selling Price ($/m²)', "The line's selling price, in USD per m²."],
+        ['Props/WPB/Waler/Acc ($/m²)', 'Rate for the props, WPB, waler and accessories MFE supplies, in USD per m².'],
+        ['Aluminium Weight ($/m²)', 'Aluminium weight adjustment, in USD per m².'],
+        ['LME Adjusted ($/m²)', 'Price adjustment for the gap between the LME cash price and the contract LME, in USD per m².'],
+        ['Freight Adjusted ($/m²)', 'Freight adjustment, in USD per m².'],
+        ['Final Selling Price ($/m²)', 'Selling price plus props and the LME, aluminium and freight adjustments. Shown for MFE New only.'],
+        [/^[A-Z][a-z]{2} \d{2} \(m²\)/, "m² for this month, from the line's monthly forecast."],
+        ['Total m²', 'The monthly m² added up.'],
+        ['Comments / Formwork System', 'Formwork system of the line, and comments.'],
+        [/^[A-Z][a-z]{2} \d{2} \(USD\)/, "This month's m² times the final selling price, in USD."],
+        ['Total USD', 'Total m² times the final selling price, in USD.'],
+        ['Check', 'Total monthly m² minus the NCA. OK means they match.'],
+        ['Total Processed (m²)', 'Total m² processed so far.'],
+        ['Processed Date', 'Latest date m² were processed.'],
+        ['Actual Manufactured (m²)', 'Total m² manufactured so far.'],
+        ['Manufactured Date', 'Latest date m² were manufactured.'],
+        ['Actual Del. Qty (Shipped m²)', 'Total m² dispatched so far.'],
+        ['Dispatch Date', 'Latest dispatch date.'],
+        ['ETD/ATD', 'Estimated or actual time of departure.'],
+        ['Sailed (m²)', 'm² that have sailed (left the port).'],
+        ['Pending Delivery (m²)', 'NCA m² minus the m² dispatched.']
+      ];
+
+      const hit = (match, key) => (match instanceof RegExp ? match.test(key) : match === key);
+      // A department table column: its field, fixed key or label (day columns share one entry)
+      window.colInfo = (tableId, c) => {
+        if (!c) return '';
+        const keys = c.day ? ['#day'] : [c.f, c.key, c.label].filter(Boolean);
+        const row = DEPT.find(([tables, match]) => (tables === '*' || tables.includes(tableId)) && keys.some(k => hit(match, k)));
+        return row ? row[2] : '';
+      };
+      window.mr11ColInfo = head => { const row = MR11.find(([match]) => hit(match, head)); return row ? row[1] : ''; };
+      // The "!" for a heading, or nothing
+      window.colTip = text => (text && window.tip ? window.tip(text, 'What goes here') : '');
+      // A heading and its tip kept together, so the tip stays beside the words when a narrow heading wraps
+      window.withColTip = (headHtml, text) => (text && window.tip ? `<span class="sf-th-wrap">${headHtml}${colTip(text)}</span>` : headHtml);
+    })();
