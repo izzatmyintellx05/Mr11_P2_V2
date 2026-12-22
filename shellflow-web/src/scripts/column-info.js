@@ -118,12 +118,13 @@
         ['LME Adjusted ($/m²)', 'Price adjustment for the gap between the LME cash price and the contract LME, in USD per m².'],
         ['Freight Adjusted ($/m²)', 'Freight adjustment, in USD per m².'],
         ['Final Selling Price ($/m²)', 'Selling price plus props and the LME, aluminium and freight adjustments. Shown for MFE New only.'],
-        [/^[A-Z][a-z]{2} \d{2} \(m²\)/, "m² for this month, from the line's monthly forecast."],
-        ['Total m²', 'The monthly m² added up.'],
+        // Month columns tell ACTUAL (ended) months from F'CAST ones: see mr11ColInfo
+        [/^[A-Z][a-z]{2} \d{2} \(m²\)/, { ACTUAL: "m² dispatched on this line in this month, from the Dispatch sheet: a month that has ended shows what was really sent, not the forecast. Hover a figure to see BD's forecast for it.", FCAST: "m² for this month, from the line's monthly forecast (BD). Once the month ends it shows the m² dispatched, from the Dispatch sheet." }],
+        ['Total m²', "The monthly m² added up: m² dispatched for the months that have ended, BD's forecast for the rest."],
         ['Comments / Formwork System', 'Formwork system of the line, and comments.'],
-        [/^[A-Z][a-z]{2} \d{2} \(USD\)/, "This month's m² times the final selling price, in USD."],
+        [/^[A-Z][a-z]{2} \d{2} \(USD\)/, { ACTUAL: "m² dispatched in this month (from the Dispatch sheet) times the final selling price, in USD.", FCAST: "This month's forecast m² times the final selling price, in USD. Once the month ends it uses the m² dispatched." }],
         ['Total USD', 'Total m² times the final selling price, in USD.'],
-        ['Check', 'Total monthly m² minus the NCA. OK means they match.'],
+        ['Check', 'Total monthly m² minus the NCA. OK means they match. A minus figure after a month ends means less was dispatched than forecast: move the rest into later months.'],
         ['Total Processed (m²)', 'Total m² processed so far.'],
         ['Processed Date', 'Latest date m² were processed.'],
         ['Actual Manufactured (m²)', 'Total m² manufactured so far.'],
@@ -143,7 +144,12 @@
         const row = DEPT.find(([tables, match]) => (tables === '*' || tables.includes(tableId)) && keys.some(k => hit(match, k)));
         return row ? row[2] : '';
       };
-      window.mr11ColInfo = head => { const row = MR11.find(([match]) => hit(match, head)); return row ? row[1] : ''; };
+      // kind: 'ACTUAL' or "F'CAST", from a month column's tag; a month entry holds one text for each
+      window.mr11ColInfo = (head, kind) => {
+        const row = MR11.find(([match]) => hit(match, head));
+        if (!row) return '';
+        return typeof row[1] === 'object' ? row[1][kind === 'ACTUAL' ? 'ACTUAL' : 'FCAST'] : row[1];
+      };
       // The "!" for a heading, or nothing
       window.colTip = text => (text && window.tip ? window.tip(text, 'What goes here') : '');
       // A heading and its tip kept together, so the tip stays beside the words when a narrow heading wraps
