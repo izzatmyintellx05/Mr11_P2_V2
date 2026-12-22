@@ -356,30 +356,44 @@
         const rows = typeof ceoRows === 'function' ? ceoRows() : allMr11Rows();
         const groupOf = view === 'country' && typeof countryOf === 'function' ? countryOf : l => String(l.customerProject || l.key || '').trim();
         const lines = (typeof mr11Lines === 'function' ? mr11Lines(rows) : []).filter(l => /^MFE New$/i.test(String(l.product || '').trim()));
+        // The CEO hub's months (app.js ceoMonths: 3 back, this month, 4 ahead). Months that have ended show the m²
+        // dispatched (actual, from the Dispatch sheet); this month and later show BD's forecast, as in the Excel MR11
+        const { keys: KEYS, labels: LABELS, now } = ceoMonths();
+        const ended = KEYS.map(k => k < now);
+        const nEnded = ended.filter(Boolean).length;
+        const monthM2 = (l, i) => (ended[i] ? (typeof window.sfLineMonth === 'function' ? window.sfLineMonth(l, 'dispatched', KEYS[i]) : 0) : lineForecastIn(l, KEYS[i]));
         const byGroup = {};
         lines.forEach(l => {
           const k = groupOf(l);
-          const r = byGroup[k] || (byGroup[k] = { name: k, months: MONTH_KEYS.map(() => 0) });
-          MONTH_KEYS.forEach((_, i) => { r.months[i] += Number((l.monthsM2 || [])[i]) || 0; });
+          const r = byGroup[k] || (byGroup[k] = { name: k, months: KEYS.map(() => 0) });
+          KEYS.forEach((_, i) => { r.months[i] += monthM2(l, i); });
         });
         const sumOf = r => r.months.reduce((x, y) => x + y, 0);
         const list = Object.values(byGroup).filter(r => sumOf(r) > 0).sort((a, b) => sumOf(b) - sumOf(a));
-        const totals = MONTH_KEYS.map((_, i) => Math.round(list.reduce((a, r) => a + r.months[i], 0)));
+        // Not rounded here, so the grand total matches the rows' totals (fmtNum rounds what is shown)
+        const totals = KEYS.map((_, i) => list.reduce((a, r) => a + r.months[i], 0));
         const grand = totals.reduce((a, v) => a + v, 0);
         // The bars: one per month, or one per project / country
-        const barItems = view === 'month' ? totals.map((v, i) => ({ label: MONTH_LABELS[i], v })) : list.slice(0, 12).map(r => ({ label: r.name, v: Math.round(sumOf(r)) }));
+        const barItems = view === 'month' ? totals.map((v, i) => ({ label: LABELS[i], v })) : list.slice(0, 12).map(r => ({ label: r.name, v: Math.round(sumOf(r)) }));
         const peak = Math.max(1, ...barItems.map(x => x.v));
         const bars = `<div class="mf-ceo-bars">${barItems.map(x => `<div class="mf-ceo-bar" title="${esc(`${x.label}: ${fmtNum(x.v, 0)} m²`)}"><strong>${fmtNum(x.v, 0)}</strong><div class="mf-ceo-col"><span style="height:${Math.round(x.v / peak * 100)}%"></span></div><em>${esc(x.label.length > 16 ? `${x.label.slice(0, 15)}…` : x.label)}</em></div>`).join('')}</div>`;
         const cells = v => (v ? fmtNum(v, 0) : '<span class="mf-muted">—</span>');
         const head = view === 'country' ? 'Country' : 'Project';
-        const trs = list.map(r => `<tr><td><strong>${esc(r.name)}</strong></td>${r.months.map(v => `<td class="mf-num">${cells(v)}</td>`).join('')}<td class="mf-num"><strong>${fmtNum(sumOf(r), 0)}</strong></td></tr>`);
-        const foot = `<tfoot><tr><td>New formwork, all ${view === 'country' ? 'countries' : 'projects'}</td>${totals.map(v => `<td class="mf-num">${fmtNum(v, 0)}</td>`).join('')}<td class="mf-num">${fmtNum(grand, 0)}</td></tr></tfoot>`;
+        // Its own table: striped rows that light up under the pointer, numbers and headings both right-aligned, and a
+        // line where the actual months end and the forecast begins, under a heading for each
+        const split = i => (i === nEnded && nEnded > 0 && nEnded < KEYS.length ? ' mf-split' : '');
+        const kind = i => (ended[i] ? ' mf-act' : '');
+        const groupRow = `<tr class="mf-grp"><th></th>${nEnded ? `<th colspan="${nEnded}" class="mf-grp-act">Actual (dispatched)</th>` : ''}${nEnded < KEYS.length ? `<th colspan="${KEYS.length - nEnded}" class="mf-grp-fc${split(nEnded)}">Forecast (BD)</th>` : ''}<th></th></tr>`;
+        const monthRow = `<tr><th>${head}</th>${LABELS.map((l, i) => `<th class="mf-num${split(i)}${kind(i)}">${l}</th>`).join('')}<th class="mf-num">Total m²</th></tr>`;
+        const trs = list.map(r => `<tr><td><strong>${esc(r.name)}</strong></td>${r.months.map((v, i) => `<td class="mf-num${split(i)}${kind(i)}">${cells(v)}</td>`).join('')}<td class="mf-num"><strong>${fmtNum(sumOf(r), 0)}</strong></td></tr>`);
+        const foot = `<tfoot><tr><td>New formwork, all ${view === 'country' ? 'countries' : 'projects'}</td>${totals.map((v, i) => `<td class="mf-num${split(i)}${kind(i)}">${fmtNum(v, 0)}</td>`).join('')}<td class="mf-num">${fmtNum(grand, 0)}</td></tr></tfoot>`;
+        const monthTable = `<div class="mf-ceo-mwrap"><div class="overflow-x-auto"><table class="mf-table mf-ceo-mtbl"><thead>${groupRow}${monthRow}</thead><tbody>${trs.length ? trs.join('') : `<tr><td colspan="${KEYS.length + 2}" class="mf-empty">Nothing here yet.</td></tr>`}</tbody>${foot}</table></div></div>`;
         const best = barItems.reduce((m, x) => (x.v > m.v ? x : m), { label: '—', v: 0 });
         const bestName = view === 'month' ? 'Busiest month' : view === 'country' ? 'Largest country' : 'Largest project';
         const filtered = appState.ceoCountry || appState.ceoProject;
-        b.innerHTML = `<div class="mf-stats"><div class="mf-stat"><span>New formwork, ${MONTH_LABELS[0]} to ${MONTH_LABELS[MONTH_LABELS.length - 1]}</span><strong>${fmtNum(grand, 0)} m²</strong><em>${plural(list.length, view === 'country' ? 'country' : 'project', view === 'country' ? 'countries' : 'projects')}${filtered ? ' (filtered)' : ''}</em></div><div class="mf-stat"><span>${bestName}</span><strong>${esc(best.label)}</strong><em>${fmtNum(best.v, 0)} m²</em></div></div>`
-          + bars + tbl([head, ...MONTH_LABELS.map(l => `<span class="mf-num">${l}</span>`), 'Total m²'], trs, foot)
-          + '<p class="mf-note">A mockup for the CEO\'s feedback: the m² each month is the forecast keyed on the MR11 lines whose product is MFE New. It follows "View by" and the filters below.</p>';
+        b.innerHTML = `<div class="mf-stats"><div class="mf-stat"><span>New formwork, ${LABELS[0]} to ${LABELS[LABELS.length - 1]}</span><strong>${fmtNum(grand, 0)} m²</strong><em>${plural(list.length, view === 'country' ? 'country' : 'project', view === 'country' ? 'countries' : 'projects')}${filtered ? ' (filtered)' : ''}</em></div><div class="mf-stat"><span>${bestName}</span><strong>${esc(best.label)}</strong><em>${fmtNum(best.v, 0)} m²</em></div></div>`
+          + bars + monthTable
+          + '<p class="mf-note">New formwork only (MR11 lines whose product is MFE New). Months that have ended show the m² dispatched; this month and later show BD\'s forecast. It follows "View by" and the filters below.</p>';
       }
       // The CEO page redraws itself when its view or filters change: keep this card in step
       // It sits just under the CEO page's filter bar, so it is lifted out before the page redraws and put back after

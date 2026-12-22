@@ -39,6 +39,17 @@
       const entryOf = (r, key) => (r.isLive ? appState[key] : (typeof window.mr11TrackOf === 'function' ? window.mr11TrackOf(r.key, key) : {}))?.[lineIdOf(r)] || {};
       const modeOf = r => ownOf(r, 'lineDispatch', 'shipMode') || (COUNTRY_LOCAL.test(String(r.country || '').trim()) ? 'Local' : 'Overseas');
       const monthSum = (r, key, month) => { const e = entryOf(r, key); return daysOf(month).reduce((a, d) => a + n0(e[d.f]), 0); };
+      // One MR11 line's m² in one month, from the sheets (CEO hub, 22 Dec 2026): dispatched = Dispatch's day columns
+      // plus a figure typed for the whole month (Overseas); manufactured = Production's day columns; processed =
+      // Planning's month figure. Works for every project's lines, not only the one open
+      window.sfLineMonth = (r, what, month) => {
+        if (!r || !r._line || !(r.isLive || r._otherProject) || !/^\d{4}-\d{2}$/.test(month || '')) return 0;
+        const ym = month.replace('-', '');
+        if (what === 'processed') return n0(entryOf(r, 'lineProduction')[`pm${ym}`]);
+        const key = what === 'dispatched' ? 'lineDispatch' : what === 'manufactured' ? 'lineProduction' : '';
+        if (!key) return 0;
+        return monthSum(r, key, month) + (key === 'lineDispatch' ? n0(entryOf(r, key)[`dm${ym}`]) : 0);
+      };
       const ETD_FIELDS = ['etd7', 'etd6', 'etd5', 'etd4', 'etd3', 'etd2', 'etd1', 'etaPol', 'etd'];
 
       // ---- Every line carries its own figures, also another project's edited from here ----

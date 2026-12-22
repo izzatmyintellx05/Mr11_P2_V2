@@ -1161,7 +1161,24 @@
     .mf-form.mf-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; padding: 0; border: 0; background: none; }
     .mf-form.mf-inline .mf-file-in { max-width: 170px; padding: 2px 4px; font-size: 11px; }
     .mf-file { display: flex; align-items: center; gap: 4px; }
-    .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0; }
+    /* CEO "Monthly m²: new formwork only" table (22 Dec 2026): striped rows lit under the pointer, headings aligned
+       with their numbers, and a line where the actual months end and the forecast starts */
+    /* One green frame round the whole table; the Actual/Forecast line and the line under their headings run to it */
+    .mf-ceo-mwrap { border: 2px solid #2F6B5E; border-radius: var(--radius, 8px); overflow: hidden; background: #FFFFFF; }
+    .mf-ceo-mtbl th.mf-num { text-align: right; }
+    .mf-ceo-mtbl tr.mf-grp th { text-align: center; vertical-align: middle; font-size: 10px; line-height: 1; letter-spacing: .05em; text-transform: uppercase; padding: 8px; border-bottom: 2px solid #2F6B5E; }
+    .mf-ceo-mtbl tbody tr:last-child td { border-bottom: 0; }
+    .mf-ceo-mtbl tfoot td { border-top: 2px solid #2F6B5E; border-bottom: 0; }
+    .mf-ceo-mtbl .mf-grp-act { color: #2F6B5E; }
+    .mf-ceo-mtbl .mf-grp-fc { color: var(--ink-3); }
+    .mf-ceo-mtbl tbody td { border-bottom: 1px solid var(--joint); }
+    .mf-ceo-mtbl tbody tr:nth-child(odd) td { background: #FFFFFF; }
+    .mf-ceo-mtbl tbody tr:nth-child(even) td { background: #EAE9E4; }
+    .mf-ceo-mtbl tbody tr:hover td { background: var(--verd-tint); }
+    .mf-ceo-mtbl tbody tr:hover td:first-child { box-shadow: inset 3px 0 0 #2F6B5E; }
+    .mf-ceo-mtbl .mf-act { color: #2F6B5E; }
+    .mf-ceo-mtbl .mf-split { border-left: 2px solid #2F6B5E; }
+    .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0 10px; }
     .mf-ceo-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
     .mf-ceo-bar strong { font-family: var(--font-mono, ui-monospace, monospace); color: var(--ink-1, #1C1C1A); }
     .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
