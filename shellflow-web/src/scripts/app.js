@@ -1024,6 +1024,12 @@
         ncaQty: appState.ncaArea,
         // Date of the newest NCA revision that counts (the original NCA when there are no revisions)
         ncaRevDate: latestNca()?.date || '',
+        // Phase 1's PO, NCA and shell plan columns
+        poDate: (appState.purchaseOrders || []).length ? [...new Set(appState.purchaseOrders.map(p => p.date).filter(Boolean))].join(', ') : (appState.poNo ? $('bd-po-date').value : ''),
+        ncaDate: appState.projectStatus === 'Identified' ? '' : $('bd-nca-date').value,
+        ncaOriginal: Number(appState.ncaVersions.find(ncaCounts)?.qty) || 0,
+        ncaRemarks: latestNca()?.reason || '',
+        shellApproved: $('sp-act-date').value,
         designFinal: parseFloat($('des-final-m2').value) || null,
         shortName: $('bd-short-name').value.trim(),
         location: $('bd-location').value.trim(),
@@ -1293,62 +1299,18 @@
       const mr11Data = [
         ['SALES PIPELINE & ORDER BOOK (MR11) — GENERATED LIVE FROM SHELLFLOW'],
         ['Export Timestamp:', new Date().toISOString(), 'Active Project:', liveRow.customerProject, 'Contract Value:', liveRow.ncaQty * liveRow.finalPrice],
-        [],
-        [
-          'Row', 'Customer & Project Name', 'Stream / Building / Block', 'Project No', 'Countries', 'PIC', 'Status',
-          'Products', 'PO', 'NCA Qty (m²)', 'Latest NCA Revision', 'Payment Term', 'Payment Status',
-          'Shell Plan Completion Date', 'Design Completion Date', 'LME Base ($/MT)', 'Incoterms',
-          'Selling Price ($/m²)', 'Props/WPB/Waler/Acc ($/m²)', 'Aluminium Weight ($/m²)', 'LME Adjusted ($/m²)', 'Freight Adjusted ($/m²)',
-          'Final Selling Price ($/m²)', 'Nov 26 (m²)', 'Dec 26 (m²)', 'Jan 27 (m²)', 'Feb 27 (m²)', 'Mar 27 (m²)', 'Apr 27 (m²)',
-          'Total 2026 m²', 'Comments / Formwork System',
-          'Nov 26 (USD)', 'Dec 26 (USD)', 'Jan 27 (USD)', 'Feb 27 (USD)', 'Mar 27 (USD)', 'Apr 27 (USD)',
-          'Total 2026 USD', 'Check 2026', 'Actual Manufactured (m²)', 'Actual Del. Qty (Shipped m²)', 'Pending Delivery (m²)', 'Production Readiness Gate'
-        ]
+        []
       ];
-
-      (typeof mr11Lines === 'function' ? mr11Lines(allRows) : allRows).forEach((r, idx) => {
-        const months = MONTH_KEYS.map((_, i) => mr11MonthM2(r, i));
-        const total = mr11TotalM2(r);
-        const monthsUSD = months.map(m => Number((m * r.finalPrice).toFixed(2)));
-        const totalUSD = Number((total * r.finalPrice).toFixed(2));
-        mr11Data.push([
-          idx + 1,
-          r.customerProject,
-          r.buildingStream,
-          r.projectNo,
-          r.country,
-          r.pic,
-          r.status,
-          r.product,
-          r.po,
-          r.ncaQty,
-          r.ncaRevDate || '',
-          r.paymentTerm,
-          r.advStatus,
-          r.shellDate,
-          r.designDate,
-          r.lme,
-          r.incoterms,
-          r.basePrice,
-          r.propsAcc,
-          r.aluminium || 0,
-          Number(r.lmeAdj.toFixed(3)),
-          Number(r.freightAdj.toFixed(3)),
-          Number(r.finalPrice.toFixed(2)),
-          ...months,
-          total,
-          r.formworkSystem,
-          ...monthsUSD,
-          totalUSD,
-          Number((total - r.ncaQty).toFixed(2)),
-          r.producedM2,
-          r.shippedM2,
-          r.pendingM2,
-          r.readinessState
-        ]);
-      });
+      // The same columns as the table on the page (Phase 1's), with the Payment terms heading over its nine
+      const cols = mr11Columns(), top = mr11Data.length;
+      const lines = typeof mr11Lines === 'function' ? mr11Lines(allRows) : allRows;
+      mr11Data.push(cols.map((c, i) => (c.under ? (cols[i - 1]?.under === c.under ? '' : c.under) : c.key)), cols.map(c => (c.under ? c.head : '')));
+      lines.forEach(r => mr11Data.push(cols.map(c => ledgerCellValue(c, r, lines))));
 
       const wsMR11 = XLSX.utils.aoa_to_sheet(mr11Data);
+      const first = cols.findIndex(c => c.under), last = cols.length - 1 - [...cols].reverse().findIndex(c => c.under);
+      wsMR11['!merges'] = [{ s: { r: top, c: first }, e: { r: top, c: last } }, ...cols.flatMap((c, i) => (c.under ? [] : [{ s: { r: top, c: i }, e: { r: top + 1, c: i } }]))];
+      wsMR11['!cols'] = cols.map(c => ({ wch: Math.min(40, Math.max(10, c.key.length + 2)) }));
       XLSX.utils.book_append_sheet(wb, wsMR11, 'MR11 2026');
 
       // SHEET 2: Summary & Gate Matrix
@@ -1665,27 +1627,22 @@
     function savePref(key, value) {
       try { localStorage.setItem(key, JSON.stringify(value)); } catch {}
     }
+    // The columns, their names and their order are those of the Phase 1 master table (user, 23 Dec 2026)
     const MR11_GROUPS = {
-      project: { label: 'PROJECT & CONTRACT IDENTIFICATION (STEP 1 BUSINESS DEVELOPMENT)', cls: 'bg-slate-800', depts: ['BD'], locked: true },
-      finance: { label: 'FINANCE (STEP 2)', short: 'Finance', cls: 'bg-indigo-900', depts: ['FINANCE'] },
-      design: { label: 'SHELLPLAN & DESIGN (STEP 3)', short: 'Shellplan & Design', cls: 'bg-sky-900', depts: ['DESIGN', 'SHELLPLAN'] },
-      pricing: { label: 'DYNAMIC LME & SELLING PRICE ENGINE (STEP 1 BUSINESS DEVELOPMENT)', short: 'Pricing & LME', cls: 'bg-emerald-900', depts: ['BD'] },
-      months: { label: "MONTHLY m² (ACTUAL / F'CAST)", short: 'Monthly m²', cls: 'bg-amber-800', depts: ['BD'] },
-      system: { label: 'SYSTEM', short: 'Formwork System', cls: 'bg-slate-800', depts: ['BD'] },
-      revenue: { label: 'MONTHLY REVENUE VALUATION (USD)', short: 'Monthly Revenue', cls: 'bg-teal-900', depts: ['FINANCE'] },
-      yard: { label: 'PLANNING, PRODUCTION, DISPATCH & SITE RECEIVING (STEPS 4–7)', short: 'Planning, Production, Dispatch & Site', cls: 'bg-purple-900', depts: ['PLANNING', 'PRODUCTION', 'DISPATCH'] }
+      id: { label: 'PROJECT', short: 'Project', depts: ['BD'], locked: true },
+      project: { label: 'BD: PROJECT DETAILS', short: 'BD: project details', depts: ['BD'] },
+      terms: { label: 'BD: PAYMENT TERMS', short: 'BD: payment terms', depts: ['BD'] },
+      pricing: { label: 'BD: PRICING & LME', short: 'BD: pricing & LME', depts: ['BD'] },
+      finance: { label: 'FINANCE', short: 'Finance', depts: ['FINANCE'] },
+      shell: { label: 'SHELL PLAN', short: 'Shell Plan', depts: ['SHELLPLAN'] },
+      design: { label: 'DESIGN', short: 'Design', depts: ['DESIGN'] },
+      planning: { label: 'PLANNING', short: 'Planning', depts: ['PLANNING'] },
+      production: { label: 'PRODUCTION', short: 'Production', depts: ['PRODUCTION'] },
+      dispatch: { label: 'DISPATCH', short: 'Dispatch', depts: ['DISPATCH'] },
+      months: { label: 'MONTHLY ACTUAL / FORECAST', short: 'Monthly actual / forecast', depts: ['BD'] }
     };
-    const monthKind = i => (MONTH_KEYS[i] < DEMO_TODAY.slice(0, 7) ? 'ACTUAL' : "F'CAST");
-    // An MR11 line's m² for one of the month columns. ACTUAL (ended) months show what Dispatch keyed in for that month on
-    // its sheet (dept-tables.js sfLineMonth), not BD's forecast: real figures come from the department that records them
-    // (user, 22 Dec 2026). This month and later show BD's forecast. The totals add up what the months show, as in the Excel
-    function mr11MonthM2(r, i) {
-      if (monthKind(i) !== 'ACTUAL') return Number((r.monthsM2 || [])[i]) || 0;
-      return typeof window.sfLineMonth === 'function' ? window.sfLineMonth(r, 'dispatched', MONTH_KEYS[i]) : 0;
-    }
-    function mr11TotalM2(r) { return MONTH_KEYS.reduce((a, _, i) => a + mr11MonthM2(r, i), 0); }
-    // Ended months keep BD's forecast to hand, shown on hover
-    const mr11MonthTitle = (r, i) => (monthKind(i) === 'ACTUAL' ? ` title="Dispatched in ${MONTH_LABELS[i]}. BD's forecast was ${fmtNum(Number((r.monthsM2 || [])[i]) || 0)} m²."` : '');
+    // Column groups hidden on this computer before the table had these groups are dropped
+    const mr11GroupKeys = list => (Array.isArray(list) ? list : []).filter(k => MR11_GROUPS[k] && !MR11_GROUPS[k].locked);
     // Dark green: completed and the date has passed. Yellow: completed, date ahead. Red: not completed.
     function completionDateClass(value) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return 'font-bold text-rose-600';
@@ -1701,63 +1658,133 @@
       if (r.isLive) return termsList().reduce((a, t) => a + window.payState(t).got, 0);
       return /CLEARED/.test(r.advStatus) ? r.ncaQty * r.finalPrice * (r.advancePct || 0) / 100 : 0;
     }
+    // Phase 1 shows Customer and Project Name apart. BD types one name here, so it is only taken apart when it is
+    // written as in the MR11 Excel: "COUNTRY - Customer - Project". Any other name stays whole, with no customer
+    function mr11NameParts(r) {
+      const name = String(r.customerProject || '').trim();
+      const plain = t => String(t || '').replace(/\(.*?\)/g, '').trim().toLowerCase();
+      const parts = name.split(/\s+-\s+/);
+      if (parts.length < 2 || !plain(r.country) || plain(parts[0]) !== plain(r.country)) return { customer: '', project: name };
+      return parts.length > 2 ? { customer: parts[1], project: parts.slice(2).join(' - ') } : { customer: '', project: parts[1] };
+    }
+    // Phase 1's two years of months. An ended month is ACTUAL (m² dispatched, from Dispatch's sheet); this month and
+    // later are F'CAST (BD's forecast)
+    const MR11_YEARS = [2026, 2027];
+    const MR11_MONTHS = MR11_YEARS.flatMap(y => ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => ({ year: y, key: `${y}-${String(i + 1).padStart(2, '0')}`, label: `${m}-${String(y).slice(2)}` })));
+    const mr11Ended = key => key < DEMO_TODAY.slice(0, 7);
+    // A line's m² for all 24 months, worked out once for each drawn line
+    const mr11MonthCache = new WeakMap();
+    function mr11MonthsOf(r) {
+      if (!mr11MonthCache.has(r)) mr11MonthCache.set(r, Object.fromEntries(MR11_MONTHS.map(({ key }) => [key, mr11Ended(key) ? (typeof window.sfLineMonth === 'function' ? window.sfLineMonth(r, 'dispatched', key) : 0) : lineForecastIn(r, key)])));
+      return mr11MonthCache.get(r);
+    }
+    const mr11YearM2 = (r, year) => MR11_MONTHS.reduce((a, m) => a + (m.year === year ? mr11MonthsOf(r)[m.key] : 0), 0);
+    const mr11AllM2 = r => MR11_YEARS.reduce((a, y) => a + mr11YearM2(r, y), 0);
+    // The line's payment terms in Phase 1's three places; a fourth term is added into the last one
+    function mr11TermsOf(r) {
+      const list = (Array.isArray(r._terms) && r._terms.length ? r._terms : typeof parseTerms === 'function' ? parseTerms(r.paymentTerm) : []).filter(t => Number(t.pct) > 0);
+      const value = Number(r._value ?? (Number(r.ncaQty) || 0) * (Number(r.finalPrice) || 0)) || 0;
+      const terms = list.length > 3 ? [...list.slice(0, 2), { type: list.slice(2).map(t => t.type).join(' + '), pct: list.slice(2).reduce((a, t) => a + Number(t.pct), 0) }] : list;
+      return terms.map(t => ({ type: t.type, pct: Number(t.pct), amount: value * Number(t.pct) / 100 }));
+    }
+    // The date the shell plan was approved; an expected date is not shown as one
+    function mr11ShellApproved(r) {
+      if (r.shellApproved !== undefined) return r.shellApproved;
+      return /^approved/i.test(String(r.shellStatus || '').trim()) ? r.shellDate : '';
+    }
     function mr11Columns() {
       const td = (inner, cls = '') => `<td class="${cls}">${inner}</td>`;
-      const col = (group, head, cell) => ({ group, head, cell });
+      // key names the column (sorting, export, notes); under: the shared heading above it (Payment terms)
+      const col = (group, key, cell, more = {}) => ({ group, key, head: esc(key), cell, ...more });
+      const text = v => esc(v) || '—';
+      const m2 = (v, cls = 'text-right') => td(Math.abs(Number(v) || 0) >= 0.005 ? fmtNum(Number(v), 2) : '—', cls);
+      const usd = v => td(formatUSD(Number(v) || 0), 'text-right');
       const physical = (r, value) => (/Re-Design Only/.test(r.product) ? '-' : value);
-      const monthCols = (group, suffix, value) => MONTH_LABELS.map((label, i) => col(group, `${label} (${suffix})<span class="block text-[9px] font-normal">${monthKind(i)}</span>`, r => `<td class="text-right"${mr11MonthTitle(r, i)}>${value(r, i)}</td>`));
+      const date = v => (v ? `<span class="px-1 rounded bg-white ${completionDateClass(v)}">${esc(v)}</span>` : '—');
+      const term = (n, name, label, show) => col('terms', `Payment terms - ${name}`, r => { const t = mr11TermsOf(r)[n]; return td(t ? show(t) : '—', label === 'Type' ? '' : 'text-right'); }, { under: 'Payment terms', head: label });
+      const pct = t => `${fmtNum(t.pct, t.pct % 1 ? 1 : 0)}%`, amount = t => formatUSD(t.amount), type = t => esc(t.type);
+      const month = m => col('months', m.label, r => {
+        const v = mr11MonthsOf(r)[m.key], ended = mr11Ended(m.key);
+        const tip = ended ? ` title="Dispatched in ${m.label}. BD's forecast was ${fmtNum(lineForecastIn(r, m.key))} m²."` : '';
+        return `<td class="text-right"${tip}>${Math.abs(v) >= 0.005 ? fmtNum(v, 2) : '—'}</td>`;
+      }, { head: `${m.label}<span class="block text-[9px] font-normal">${mr11Ended(m.key) ? 'ACTUAL' : "F'CAST"}</span>` });
+      const year = y => [...MR11_MONTHS.filter(m => m.year === y).map(month), col('months', `Total ${y} m2`, r => m2(mr11YearM2(r, y), 'text-right font-bold'))];
       return [
-        col('project', 'Row', (r, n) => {
+        col('id', '#', (r, n) => {
           const count = (appState.comments[r.key] || []).length;
           const del = appState.editMode && !r.isLive ? `<button onclick="requestRowDelete('${r.key}')" class="ml-1 text-rose-700 font-bold" title="Delete this row">✕</button>` : '';
           return td(`${r.isLive ? '1 (LIVE)' : n + 1} <button onclick="openComments('${r.key}')" title="Comments on this row" aria-label="Comments on this row${count ? `: ${count}` : ''}" class="inline-flex items-center gap-0.5 align-middle"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2z"/></svg>${count || ''}</button>${del}`, `text-center font-bold ${r.isLive ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-900'}`);
         }),
-        col('project', 'Customer &amp; Project Name', r => td(esc(r.customerProject), 'font-bold')),
-        col('project', 'Stream / Building / Block', r => td(esc(r.buildingStream))),
-        col('project', 'Project No', r => td(esc(lineNoOf(r)))),
-        col('project', 'Short Name', r => td(esc(r.shortName))),
-        col('project', 'Stream', r => td(esc(rowStreamNo(r)), 'text-center')),
-        col('project', 'Countries', r => mr11EditCell(r, 'country', esc(r.country))),
-        col('project', 'State', r => td(esc(r.location))),
-        col('project', 'PIC', r => mr11EditCell(r, 'pic', esc(r.pic))),
+        col('id', 'Customer', r => td(text(mr11NameParts(r).customer))),
+        col('id', 'Project Name', r => td(esc(mr11NameParts(r).project), 'font-bold')),
+        col('id', 'Project No', r => td(text(lineNoOf(r)))),
+        col('id', 'Short Name', r => td(text(r.shortName))),
+        col('id', 'Stream', r => td(text(rowStreamNo(r)), 'text-center')),
+        col('project', 'Building Name', r => td(text(r._line ? [r._line.blocks, r._line.buildingType].filter(Boolean).join(' / ') : r.buildingStream))),
+        col('project', 'Countries', r => mr11EditCell(r, 'country', text(r.country))),
+        col('project', 'Location', r => td(text(r.location))),
+        col('project', 'PIC', r => mr11EditCell(r, 'pic', text(r.pic))),
         col('project', 'Status', r => mr11EditCell(r, 'status', statusBadge(r.status))),
-        col('project', 'Products', r => td(esc(r.product), 'font-bold')),
-        col('project', 'PO', r => mr11EditCell(r, 'po', esc(r.po))),
-        col('finance', 'NCA Qty (m²)', r => td(r.ncaQty > 0 ? r.ncaQty.toFixed(2) : '-', 'text-right font-bold')),
-        col('finance', 'Latest NCA Revision', r => td(esc(r.ncaRevDate || '—'))),
-        col('finance', 'Payment Term', r => td(esc(r.paymentTerm))),
-        col('finance', 'Payment Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
-        col('finance', 'Actual Received', r => td(formatUSD(actualReceivedOf(r)), 'text-right')),
-        col('finance', 'Payment Date', r => td(esc(r.paymentDate) || '—')),
-        col('design', 'Shell Plan Status', r => td(esc(r.shellStatus))),
-        col('design', 'Shell Plan Completion Date', r => td(`<span class="px-1 rounded bg-white ${completionDateClass(r.shellDate)}">${esc(r.shellDate)}</span>`)),
-        col('design', 'Design Completion Date', r => td(`<span class="px-1 rounded bg-white ${completionDateClass(r.designDate)}">${esc(r.designDate)}</span>`)),
-        col('design', 'Formwork Design Status', r => td(esc(r.designStatus))),
-        col('design', 'Total Quantity Ordered m²', r => td(r.designFinal ? fmtNum(r.designFinal) : '—', 'text-right')),
-        col('pricing', 'LME Type', r => td(esc(r.lmeType))),
-        col('pricing', 'LME Rate ($/MT)', r => td(Number(r.lme) > 0 ? `$${fmtNum(r.lme, 0)}` : '—', 'text-right')),
-        col('pricing', 'Incoterms', r => mr11EditCell(r, 'incoterms', esc(r.incoterms), 'text-center')),
-        col('pricing', 'Selling Price ($/m²)', r => td(formatUSD(r.basePrice), 'text-right')),
-        col('pricing', 'Props/WPB/Waler/Acc ($/m²)', r => td(formatUSD(r.propsAcc), 'text-right')),
-        col('pricing', 'Aluminium Weight ($/m²)', r => td(`$${(r.aluminium || 0).toFixed(3)}`, 'text-right')),
-        col('pricing', 'LME Adjusted ($/m²)', r => td(`$${r.lmeAdj.toFixed(3)}`, 'text-right')),
-        col('pricing', 'Freight Adjusted ($/m²)', r => td(`$${r.freightAdj.toFixed(3)}`, 'text-right')),
-        col('pricing', 'Final Selling Price ($/m²)', r => td(/^MFE New$/i.test(String(r.product || '').trim()) ? formatUSD(r.finalPrice) : '—', 'text-right font-bold')),
-        ...monthCols('months', 'm²', (r, i) => mr11MonthM2(r, i).toFixed(1)),
-        col('months', 'Total m²', r => td(mr11TotalM2(r).toFixed(2), 'text-right font-bold')),
-        col('system', 'Comments / Formwork System', r => td(esc(r.formworkSystem), 'font-bold')),
-        ...monthCols('revenue', 'USD', (r, i) => formatUSD(mr11MonthM2(r, i) * r.finalPrice)),
-        col('revenue', 'Total USD', r => td(formatUSD(mr11TotalM2(r) * r.finalPrice), 'text-right font-extrabold')),
-        col('yard', 'Check', r => { const d = mr11TotalM2(r) - r.ncaQty; return td(Math.abs(d) < 0.05 ? 'OK (0.0)' : d.toFixed(1), 'text-center font-bold'); }),
-        col('yard', 'Total Processed (m²)', r => td(fmtNum(processedOf(r)), 'text-right font-bold')),
-        col('yard', 'Processed Date', r => td(esc(r.processedDate) || '—')),
-        col('yard', 'Actual Manufactured (m²)', r => td(physical(r, r.producedM2.toFixed(2)), 'text-right font-bold')),
-        col('yard', 'Manufactured Date', r => td(physical(r, esc(r.producedDate) || '—'))),
-        col('yard', 'Actual Del. Qty (Shipped m²)', r => td(physical(r, r.shippedM2.toFixed(2)), 'text-right font-bold')),
-        col('yard', 'Dispatch Date', r => td(physical(r, esc(r.dispatchDate) || '—'))),
-        col('yard', 'ETD/ATD', r => td(physical(r, esc(r.etd ? `ETD ${r.etd}` : r.dispatchDate ? `Delivered: ${r.dispatchDate}` : '') || '—'))),
-        col('yard', 'Sailed (m²)', r => td(physical(r, fmtNum(sailedOf(r))), 'text-right')),
-        col('yard', 'Pending Delivery (m²)', r => td(physical(r, r.pendingM2.toFixed(2)), 'text-right font-bold'))
+        col('project', 'Products type', r => td(text(r.product), 'font-bold')),
+        col('project', 'Formwork type', r => td(text(r.formworkSystem), 'font-bold')),
+        col('project', 'Remarks', r => td(text(r.bdRemarks))),
+        col('project', 'PO', r => mr11EditCell(r, 'po', text(r.po))),
+        col('project', 'PO date', r => td(text(r.poDate))),
+        col('project', 'NCA', r => td(r.ncaDate ? 'Issued' : '—')),
+        col('project', 'NCA date', r => td(text(r.ncaDate))),
+        // The project's first NCA, shared out over its lines. A project not opened since this column came in has no
+        // first NCA saved yet and shows the one it has
+        col('project', 'Original NCA Qty', r => m2(r.ncaOriginal ? r.ncaOriginal * (r._share ?? 1) : r.ncaQty, 'text-right font-bold')),
+        col('project', 'NCA Remarks', r => td(text(r.ncaRemarks))),
+        term(0, 'Percentage', 'Percentage', pct),
+        term(0, 'Amount', 'Amount', amount),
+        term(0, 'Type', 'Type', type),
+        term(1, 'Balance Percentage', 'Balance Percentage', pct),
+        term(1, 'Amount 2', 'Amount', amount),
+        term(1, 'Type 2', 'Type', type),
+        term(2, 'Balance Percentage 2', 'Balance Percentage', pct),
+        term(2, 'Amount 3', 'Amount', amount),
+        term(2, 'Type 3', 'Type', type),
+        col('pricing', 'Selling Price (USD)', r => usd(r.basePrice)),
+        col('pricing', 'LME', r => td(text(r.lmeType))),
+        col('pricing', 'LME Rate (USD)', r => td(Number(r.lme) > 0 ? `$${fmtNum(r.lme, 0)}` : '—', 'text-right')),
+        col('pricing', 'Incoterms', r => mr11EditCell(r, 'incoterms', text(r.incoterms), 'text-center')),
+        col('pricing', 'Props, WPB, Waler, Acc (USD)', r => usd(r.propsAcc)),
+        col('pricing', 'Aluminium Weight Adjusted (USD)', r => td(`$${(Number(r.aluminium) || 0).toFixed(3)}`, 'text-right')),
+        col('pricing', 'LME Adjusted (USD)', r => td(`$${(Number(r.lmeAdj) || 0).toFixed(3)}`, 'text-right')),
+        col('pricing', 'Freight Adjusted (USD)', r => td(`$${(Number(r.freightAdj) || 0).toFixed(3)}`, 'text-right')),
+        col('pricing', 'Final Selling Price (USD)', r => td(/^MFE New$/i.test(String(r.product || '').trim()) ? formatUSD(r.finalPrice) : '—', 'text-right font-bold')),
+        col('finance', 'Advance Received / Payment Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
+        col('finance', 'Actual Received', r => usd(actualReceivedOf(r))),
+        col('finance', 'Payment Date', r => td(text(r.paymentDate))),
+        col('shell', 'Shell Plan Status - Pending Consultant Drawings', r => td(text(r.shellStatus))),
+        col('shell', 'Shell Plan Approved Date', r => td(date(mr11ShellApproved(r)))),
+        col('design', 'Formwork Design Status', r => td(text(r.designStatus))),
+        col('design', 'Actual Formwork Order Completion Date', r => td(date(r.designDate))),
+        col('design', 'Total Quantity Ordered m2', r => m2(r.designFinal)),
+        col('planning', 'Total Processed', r => m2(processedOf(r), 'text-right font-bold')),
+        col('planning', 'Processed Date', r => td(text(r.processedDate))),
+        col('production', 'Total Produced', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(r.producedM2, 'text-right font-bold')),
+        col('production', 'Produced Date', r => td(physical(r, text(r.producedDate)))),
+        col('dispatch', 'Total Dispatch', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(r.shippedM2, 'text-right font-bold')),
+        col('dispatch', 'Dispatch Date', r => td(physical(r, text(r.dispatchDate)))),
+        col('dispatch', 'Formwork Quantity Sailed (m2)', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(sailedOf(r))),
+        col('dispatch', 'ETD/ATD', r => td(physical(r, text(r.etd ? `ETD ${r.etd}` : r.dispatchDate ? `Delivered: ${r.dispatchDate}` : '')))),
+        ...MR11_YEARS.flatMap(year),
+        // What Design ordered less both years' months, as Phase 1 works it out
+        col('months', 'Unutilized m2', r => m2(r.designFinal ? r.designFinal - mr11AllM2(r) : 0, 'text-right font-bold'))
+      ];
+    }
+    // Figures Phase 1's table has no column for. They are in the project's details panel instead
+    function mr11MoreFigures(r) {
+      const total = mr11AllM2(r), gap = total - r.ncaQty;
+      return [
+        ['NCA Qty now', `${fmtNum(r.ncaQty)} m²`], ['Latest NCA revision', r.ncaRevDate || '—'],
+        ['Shell plan date (approved or expected)', r.shellDate || '—'],
+        ['Months total less the NCA', Math.abs(gap) < 0.05 ? 'OK, they match' : `${fmtNum(gap)} m²`],
+        ['Pending delivery', /Re-Design Only/.test(r.product) ? '-' : `${fmtNum(r.pendingM2)} m²`],
+        ...MR11_YEARS.map(y => [`${y} value (USD)`, formatUSD(mr11YearM2(r, y) * (Number(r.finalPrice) || 0))]),
+        ['Total value of the months (USD)', formatUSD(total * (Number(r.finalPrice) || 0))]
       ];
     }
     const MR11_FILTERS = [['customerProject', 'Project'], ['country', 'Country'], ['location', 'State'], ['pic', 'PIC'], ['status', 'Status'], ['product', 'Product Type'], ['formworkSystem', 'Formwork Type'], ['_stream', 'Stream'], ['shellStatus', 'Shell Plan Status'], ['_design', 'Design Status'], ['_payment', 'Payment Status'], ['paymentTerm', 'Payment Term'], ['lmeType', 'LME Type'], ['_dispatch', 'Dispatch Stage']];
@@ -2841,7 +2868,7 @@
       validateDesignSchedule();
       appState.lorrySeq = 1;
       appState.users.forEach(u => Object.assign(u, { password: PROTOTYPE_PASSWORD, usingDefault: true }));
-      appState.hiddenGroups = loadPref('mr11.hiddenGroups', []);
+      appState.hiddenGroups = mr11GroupKeys(loadPref('mr11.hiddenGroups', []));
       appState.mr11Zoom = loadPref('mr11.zoom', 100);
       generateReport('Automatic, Monday', '2026-11-16');
       appState.activity.shift();

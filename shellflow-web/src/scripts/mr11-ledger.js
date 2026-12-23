@@ -35,10 +35,10 @@
       ['shipped', 'Dispatched', r => r.shippedM2 > 0]
     ];
     // Columns whose figures add up in the totals row (rates, prices and dates do not)
-    const SUMMABLE = /^(NCA Qty|Actual Received|Total Quantity|Total m²|Total USD|Total Processed|Actual Manufactured|Actual Del|Sailed|Pending Delivery)|\((m²|USD)\)$/;
+    const SUMMABLE = /^(Original NCA Qty|Actual Received|Total |Formwork Quantity Sailed|Unutilized|Payment terms - Amount)|^[A-Z][a-z]{2}-\d{2}$/;
     const textBox = document.createElement('div');
     const htmlText = html => { textBox.innerHTML = html; return (textBox.textContent || '').replace(/\s+/g, ' ').trim(); };
-    const colKey = c => htmlText(c.head.replace(/<span[^>]*>(ACTUAL|F'CAST)<\/span>/g, ''));
+    const colKey = c => c.key;
     const asNumber = text => { const t = String(text).replace(/[$,\s]|m²/g, ''); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; };
     function ledgerFilterValues(field) { const v = appState.mr11Filters[field]; return Array.isArray(v) ? v : v ? [v] : []; }
     function ledgerSearchTerm() { return ($('mr11-search')?.value || '').trim().toLowerCase(); }
@@ -61,6 +61,8 @@
       const projects = allRows || allMr11Rows();
       const all = typeof mr11Lines === 'function' ? mr11Lines(projects) : projects;
       let rows = mr11ShownRows(all, alerts);
+      // A sort kept from a column the table no longer has is dropped
+      if (LEDGER.sort && !mr11Columns().some(c => colKey(c) === LEDGER.sort.key)) LEDGER.sort = null;
       const sort = LEDGER.sort;
       const sortCol = sort && cols.find(c => colKey(c) === sort.key);
       if (sortCol) {
@@ -80,8 +82,9 @@
     const TEXT_COLUMNS = /^(Project No|Short Name|PO|NCA|Stream|Incoterms)$/;
     function ledgerCellValue(c, r, all) {
       const key = colKey(c);
-      if (key === 'Row') return r.isLive ? `${all.indexOf(r) + 1} LIVE` : all.indexOf(r) + 1;
+      if (key === '#') return r.isLive ? `${all.indexOf(r) + 1} LIVE` : all.indexOf(r) + 1;
       const text = htmlText(c.cell(r, all.indexOf(r)));
+      if (text === '—') return '';
       if (TEXT_COLUMNS.test(key)) return text;
       const n = asNumber(text);
       return n === null ? text : n;
@@ -90,7 +93,7 @@
       return cols.map((c, i) => {
         const key = colKey(c);
         if (i === 0) return 'Total';
-        if (key === 'Customer & Project Name') return plural(rows.length, 'line');
+        if (key === 'Project Name') return plural(rows.length, 'line');
         if (!SUMMABLE.test(key)) return '';
         let money = false, sum = 0, any = false;
         rows.forEach(r => {
@@ -124,28 +127,25 @@
         }
       }
       const lit = group => LEDGER.highlights.some(d => (MR11_GROUPS[group].depts || []).includes(d));
-      const groupRow = [];
-      cols.forEach(c => {
-        const last = groupRow[groupRow.length - 1];
-        if (last && last.group === c.group) last.span++; else groupRow.push({ group: c.group, span: 1 });
-      });
       const sortIcon = key => (LEDGER.sort && LEDGER.sort.key === key ? (LEDGER.sort.dir === 'asc' ? LEDGER_ICONS.up : LEDGER_ICONS.down) : LEDGER_ICONS.both);
       const ariaSort = key => (LEDGER.sort && LEDGER.sort.key === key ? (LEDGER.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
-      $('mr11-head').innerHTML = `<tr class="sf-mr11-groups">${groupRow.map(g => `<th colspan="${g.span}" class="${lit(g.group) ? 'hl-col' : ''}">${esc(MR11_GROUPS[g.group].label)}</th>`).join('')}</tr>
-        <tr class="sf-mr11-cols">${cols.map(c => { const key = colKey(c); return `<th class="${lit(c.group) ? 'hl-col' : ''}" aria-sort="${ariaSort(key)}">${(h => (window.mr11ColInfo ? withColTip(h, mr11ColInfo(key, (/>(ACTUAL|F'CAST)</.exec(c.head) || [])[1])) : h))(`<button type="button" class="sf-th-btn${LEDGER.sort && LEDGER.sort.key === key ? ' is-sorted' : ''}" data-mr11="sort" data-key="${esc(key)}" title="Sort by ${esc(key)}"><span>${c.head}</span><span class="sf-sort">${sortIcon(key)}</span></button>`)}</th>`; }).join('')}</tr>`;
+      // As in Phase 1: one heading over two rows each, but Payment terms sits over its own nine
+      const th = (c, attrs = '') => { const key = colKey(c); return `<th ${attrs} class="${lit(c.group) ? 'hl-col' : ''}" aria-sort="${ariaSort(key)}">${(h => (window.mr11ColInfo ? withColTip(h, mr11ColInfo(key, (/>(ACTUAL|F'CAST)</.exec(c.head) || [])[1])) : h))(`<button type="button" class="sf-th-btn${LEDGER.sort && LEDGER.sort.key === key ? ' is-sorted' : ''}" data-mr11="sort" data-key="${esc(key)}" title="Sort by ${esc(key)}"><span>${c.head}</span><span class="sf-sort">${sortIcon(key)}</span></button>`)}</th>`; };
+      const under = cols.filter(c => c.under);
+      $('mr11-head').innerHTML = `<tr class="sf-mr11-cols">${cols.map(c => (!c.under ? th(c, 'rowspan="2"') : c === under[0] ? `<th colspan="${under.length}" scope="colgroup" class="sf-mr11-over${lit(c.group) ? ' hl-col' : ''}">${esc(c.under)}</th>` : '')).join('')}</tr><tr class="sf-mr11-sub">${under.map(c => th(c)).join('')}</tr>`;
       $('mr11-master-tbody').innerHTML = rows.map((r, rowIndex) => {
         const fill = FORMWORK_FILL[r.formworkSystem];
         const rowBg = r.isLive ? `${fill ? '' : 'bg-sky-50'} font-semibold` : `${fill ? '' : 'bg-white'}`;
         const position = all.indexOf(r);
         const cells = cols.map(c => {
           const key = colKey(c);
-          let html = key === 'Customer & Project Name'
-            ? `<td class="font-bold"><button type="button" class="sf-row-open" data-mr11="open" data-key="${esc(lineKeyOf(r))}" title="Open the details of ${esc(r.customerProject.trim())}">${markTerm(`>${esc(r.customerProject)}<`, term).slice(1, -1)}</button></td>`
+          let html = key === 'Project Name'
+            ? `<td class="font-bold"><button type="button" class="sf-row-open" data-mr11="open" data-key="${esc(lineKeyOf(r))}" title="Open the details of ${esc(r.customerProject.trim())}">${markTerm(`>${esc(mr11NameParts(r).project)}<`, term).slice(1, -1)}</button></td>`
             : c.cell(r, position);
-          if (term && ['Project No', 'Short Name', 'Stream / Building / Block', 'PIC', 'Countries'].includes(key)) html = markTerm(html, term);
-          if (key === 'Row' && r.isLive) html = html.replace('1 (LIVE)', `${position + 1} · LIVE`);
+          if (term && ['Customer', 'Project No', 'Short Name', 'Building Name', 'PIC', 'Countries', 'PO'].includes(key)) html = markTerm(html, term);
+          if (key === '#' && r.isLive) html = html.replace('1 (LIVE)', `${position + 1} · LIVE`);
           if (lit(c.group)) html = html.replace('<td class="', '<td class="hl-col ');
-          if (c.group === 'design' && spans.has(rowIndex)) {
+          if ((c.group === 'design' || c.group === 'shell') && spans.has(rowIndex)) {
             const span = spans.get(rowIndex);
             if (span === 0) return '';
             if (span > 1) html = html.replace(/^<td/, `<td rowspan="${span}" data-merged`);
@@ -160,7 +160,14 @@
       foot.innerHTML = rows.length ? `<tr>${ledgerTotals(cols, rows, all).map(v => `<td>${esc(v)}</td>`).join('')}</tr>` : '';
       table.classList.toggle('is-frozen', !!LEDGER.freeze);
       table.classList.toggle('is-compact', LEDGER.density === 'compact');
-      requestAnimationFrame(() => { const first = table.querySelector('thead tr.sf-mr11-cols th'); if (first && first.offsetWidth) table.style.setProperty('--mr11-col1', `${first.offsetWidth}px`); });
+      // The frozen columns and the second heading row stick just after what comes before them
+      requestAnimationFrame(() => {
+        const heads = table.querySelectorAll('thead tr.sf-mr11-cols > th'), over = table.querySelector('.sf-mr11-over');
+        if (!heads[0] || !heads[0].offsetWidth) return;
+        table.style.setProperty('--mr11-col1', `${heads[0].offsetWidth}px`);
+        table.style.setProperty('--mr11-col2', `${heads[0].offsetWidth + heads[1].offsetWidth}px`);
+        if (over) table.style.setProperty('--mr11-row1', `${over.offsetHeight}px`);
+      });
       if ($('mr11-count')) $('mr11-count').textContent = `${rows.length === all.length ? plural(all.length, 'line') : `${rows.length} of ${plural(all.length, 'line')}`} · ${plural(projects.length, 'contract')}`;
       renderMr11Tools(all, rows);
       if (LEDGER.drawerKey && !$('mr11-drawer').hidden) renderMr11Drawer();
@@ -222,7 +229,7 @@
       const hidden = appState.hiddenGroups.filter(k => MR11_GROUPS[k] && !MR11_GROUPS[k].locked).length;
       const view = `<div class="sf-pp-row"><span class="sf-pp-label">Column groups</span><span><button type="button" class="sf-pp-link" data-mr11="groups" data-to="all">Show all</button><button type="button" class="sf-pp-link" data-mr11="groups" data-to="none">Hide all</button></span></div>
         <ul class="sf-pp-list">${groups.map(([key, g]) => `<li><label class="sf-pp-check"><input type="checkbox" ${appState.hiddenGroups.includes(key) ? '' : 'checked'} onchange="toggleMr11Group('${key}', this.checked)"><span>${esc(g.short)}</span><em>${cols.filter(c => c.group === key).length}</em></label></li>`).join('')}</ul>
-        <p class="sf-pp-note">Project name, number, short name and stream always stay visible.</p>`;
+        <p class="sf-pp-note">Customer, project name, project number, short name and stream always stay visible.</p>`;
       const highlight = `<div class="sf-pp-chips">${DEPT_KEYS.map(k => `<button type="button" class="sf-chip" data-mr11="hl" data-dept="${k}" aria-pressed="${LEDGER.highlights.includes(k)}">${esc(ROLES[k])}</button>`).join('')}</div><p class="sf-pp-note">Outlines each chosen department's columns so you can see what they own.</p>`;
       const active = MR11_FILTERS.reduce((n, [f]) => n + (ledgerFilterValues(f).length ? 1 : 0), 0);
       const filters = MR11_FILTERS.map(([field, label]) => {
@@ -256,7 +263,7 @@
     }
     function applyViewState(v) {
       appState.mr11Filters = v.filters || {};
-      appState.hiddenGroups = v.hiddenGroups || [];
+      appState.hiddenGroups = mr11GroupKeys(v.hiddenGroups);
       LEDGER.highlights = v.highlights || [];
       LEDGER.sort = v.sort || null;
       LEDGER.density = v.density || 'comfortable';
@@ -333,9 +340,9 @@
       const flags = rowAttention(r, alerts);
       const comments = (appState.comments[r.key] || []).length;
       const sections = Object.entries(MR11_GROUPS).map(([key, g]) => {
-        const items = cols.filter(c => c.group === key && colKey(c) !== 'Row').map(c => [colKey(c), htmlText(c.cell(r, all.indexOf(r)))]);
+        const items = cols.filter(c => c.group === key && colKey(c) !== '#').map(c => [colKey(c), htmlText(c.cell(r, all.indexOf(r)))]);
         return items.length ? `<section><h3>${esc(g.short || 'Project')}</h3><dl>${items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl></section>` : '';
-      }).join('');
+      }).join('') + `<section><h3>More figures</h3><dl>${mr11MoreFigures(r).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
       $('mr11-drawer').innerHTML = `<div class="sf-drawer-head">
           <div><h2 id="mr11-drawer-title">${esc(r.customerProject.trim())}</h2><p>${esc(lineNoOf(r))} · ${esc(r.country)} · ${esc(r.pic)} · ${esc(r.status)}</p>${r._line ? `<p class="sf-drawer-line">Line ${r._lineIndex + 1} of ${r._lineCount}: ${esc(r.buildingStream)} · ${esc(r.formworkSystem)} · ${fmtNum(r.ncaQty)} m²</p><p class="sf-drawer-line">Selling price ${formatUSD(r.basePrice)} / m²${r._ownPrice ? ' (own)' : ''}, final ${formatUSD(r.finalPrice)} / m² · ${esc(r.paymentTerm)}${r._ownTerms ? ' (own)' : ''} · line value ${formatUSD(r._value || 0)}</p>` : ''}</div>
           <button type="button" class="sf-drawer-close" data-mr11="drawer-close" aria-label="Close the project details">${LEDGER_ICONS.x}</button>
