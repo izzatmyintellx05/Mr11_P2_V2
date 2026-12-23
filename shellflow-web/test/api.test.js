@@ -8,6 +8,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { createApp } = require('../server/app');
 const { FileStore, PgStore } = require('../server/store');
+const { parseWestmetall, mergeLme } = require('../server/lme');
 
 const ADMIN_PASSWORD = crypto.randomBytes(12).toString('base64url');
 const ADMIN_NEW = crypto.randomBytes(12).toString('base64url');
@@ -52,7 +53,7 @@ before(async () => {
     await store.init();
     await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail, sf_log, sf_ended_sessions');
   }
-  const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, fxSource: async () => ({ base: 'USD', date: '2026-12-16', rates: { MYR: 4.1, EUR: 0.86 } }), env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
+  const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, fxSource: async () => ({ base: 'USD', date: '2026-12-16', rates: { MYR: 4.1, EUR: 0.86 } }), lmeSource: async () => ({ cash: 2780, prev: 2895, date: '2026-12-22' }), env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
   await app.locals.ready();
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
@@ -636,6 +637,46 @@ test('LME cash price: only administrators key it in, and a bad price is refused'
   }
   const state = await bd.call('GET', '/api/state');
   assert.deepStrictEqual(state.data.sections.rules.data.lmeCash, good);
+  await store.clearSections();
+});
+
+test('LME cash price read automatically: the table is parsed, and a price keyed in for the same day or later stays', async () => {
+  const html = '<table><tr><th>date</th><th>cash</th><th>3-month</th></tr><tr><td>22. December 2026</td><td>2,780.00</td><td>2,695.50</td><td>1</td></tr>'
+    + '<tr><td>21. December 2026</td><td>2,895.00</td><td>2,702.00</td><td>1</td></tr></table>';
+  assert.deepStrictEqual(parseWestmetall(html), { cash: 2780, prev: 2895, date: '2026-12-22' });
+  assert.throws(() => parseWestmetall('<html>maintenance</html>'), /no LME/);
+  const read = { cash: 2780, prev: 2895, date: '2026-12-22' };
+  const keyed = { value: 2800, prev: 2780, date: '2026-12-23', by: 'Test admin' };
+  // Newer than what is stored: replaced, marked as read automatically
+  assert.deepStrictEqual(mergeLme({ value: 2600, date: '2026-12-02', by: 'Test admin' }, read, '2026-12-23'), { value: 2780, prev: 2895, date: '2026-12-22', by: 'LME official price (Westmetall)', auto: true, checked: '2026-12-23' });
+  assert.strictEqual(mergeLme(undefined, read, '2026-12-23').value, 2780);
+  // An administrator's price for a later day stays; only the check is noted, once a day
+  assert.deepStrictEqual(mergeLme(keyed, read, '2026-12-23'), { ...keyed, checked: '2026-12-23' });
+  assert.strictEqual(mergeLme({ ...keyed, checked: '2026-12-23' }, read, '2026-12-23'), null);
+  assert.strictEqual(mergeLme(keyed, { cash: 0, date: '2026-12-22' }, '2026-12-23'), null);
+
+  const bd = await signedInUser('bd.lmeauto@example.com', ['BD']);
+  const boss = await signedInUser('admin.lmeauto@example.com', ['ADMIN']);
+  const put = (c, data) => c.call('GET', '/api/state/versions').then(v => c.call('PUT', '/api/state', { changes: { rules: { baseVersion: v.data.versions.rules || 0, data } } }));
+  const stored = async () => (await bd.call('GET', '/api/state')).data.sections.rules.data.lmeCash;
+  assert.strictEqual((await new Client().call('POST', '/api/lme/refresh', {})).status, 401);
+  // An older keyed-in price is replaced by the reading, for everyone; any signed-in page may ask
+  assert.deepStrictEqual((await put(boss, { lmeCash: { value: 2600, date: '2026-12-02', by: 'Test admin' } })).data.saved, ['rules']);
+  const first = await bd.call('POST', '/api/lme/refresh', {});
+  assert.strictEqual(first.status, 200);
+  assert.strictEqual(first.data.changed, true);
+  const now = await stored();
+  assert.deepStrictEqual([now.value, now.prev, now.date, now.auto], [2780, 2895, '2026-12-22', true]);
+  assert.match(now.checked, /^\d{4}-\d{2}-\d{2}$/);
+  assert.strictEqual((await bd.call('POST', '/api/lme/refresh', {})).data.changed, false);
+  // The automatic price can be saved back unchanged with the rules, and an administrator can still key one in
+  assert.deepStrictEqual((await put(boss, { lmeCash: now })).data.saved, ['rules']);
+  assert.ok(((await put(boss, { lmeCash: { ...now, auto: 'yes' } })).data.invalid || []).some(x => x.section === 'rules'));
+  assert.ok(((await put(boss, { lmeCash: { ...now, checked: 'today' } })).data.invalid || []).some(x => x.section === 'rules'));
+  assert.deepStrictEqual((await put(boss, { lmeCash: { value: 2810, prev: 2780, date: '2099-01-01', by: 'Test admin' } })).data.saved, ['rules']);
+  await boss.call('POST', '/api/lme/refresh', {});
+  const kept = await stored();
+  assert.deepStrictEqual([kept.value, kept.by, kept.auto], [2810, 'Test admin', undefined]);
   await store.clearSections();
 });
 
