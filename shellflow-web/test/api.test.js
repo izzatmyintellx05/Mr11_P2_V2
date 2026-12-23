@@ -654,6 +654,10 @@ test('LME cash price read automatically: the table is parsed, and a price keyed 
   assert.deepStrictEqual(mergeLme(keyed, read, '2026-12-23'), { ...keyed, checked: '2026-12-23' });
   assert.strictEqual(mergeLme({ ...keyed, checked: '2026-12-23' }, read, '2026-12-23'), null);
   assert.strictEqual(mergeLme(keyed, { cash: 0, date: '2026-12-22' }, '2026-12-23'), null);
+  // An override (typed over the LME price of 22 Dec) stays against that day's reading, and gives way to a newer one
+  const over = { value: 2750, prev: 2780, date: '2026-12-23', by: 'Test admin', basis: '2026-12-22' };
+  assert.deepStrictEqual(mergeLme(over, read, '2026-12-23'), { ...over, checked: '2026-12-23' });
+  assert.strictEqual(mergeLme(over, { cash: 2790, prev: 2780, date: '2026-12-23' }, '2026-12-24').value, 2790);
 
   const bd = await signedInUser('bd.lmeauto@example.com', ['BD']);
   const boss = await signedInUser('admin.lmeauto@example.com', ['ADMIN']);
@@ -677,6 +681,14 @@ test('LME cash price read automatically: the table is parsed, and a price keyed 
   await boss.call('POST', '/api/lme/refresh', {});
   const kept = await stored();
   assert.deepStrictEqual([kept.value, kept.by, kept.auto], [2810, 'Test admin', undefined]);
+  // Revert puts the LME price back; only an administrator may
+  assert.ok(((await put(boss, { lmeCash: { ...kept, basis: '22/12/2026' } })).data.invalid || []).some(x => x.section === 'rules'));
+  assert.strictEqual((await bd.call('POST', '/api/lme/refresh', { revert: true })).status, 403);
+  assert.strictEqual((await stored()).value, 2810);
+  const back = await boss.call('POST', '/api/lme/refresh', { revert: true });
+  assert.deepStrictEqual([back.status, back.data.changed], [200, true]);
+  const reverted = await stored();
+  assert.deepStrictEqual([reverted.value, reverted.auto, reverted.date], [2780, true, '2026-12-22']);
   await store.clearSections();
 });
 

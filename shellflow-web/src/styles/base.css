@@ -1112,12 +1112,14 @@
     .sf-lmebar-chip strong { font-variant-numeric: tabular-nums; color: var(--ink); }
     .sf-lmebar-src { color: var(--ink-3); font-size: 11.5px; }
     .sf-lmebar-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-    .sf-lmebar-edit label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
-    .sf-lmebar-edit input { height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12px; color: var(--ink); }
-    .sf-lmebar-edit input[type="number"] { width: 90px; font-variant-numeric: tabular-nums; }
     .sf-lmebar-edit .sf-btn { height: 34px; display: inline-flex; align-items: center; }
-    .sf-lme-row .sf-btn { height: 40px; display: inline-flex; align-items: center; }
-    .sf-lme-row .sf-btn { margin-bottom: 6px; } /* the page gives each label 6px below; the button matches */
+    .sf-lmebar-revert { width: 34px; justify-content: center; padding: 0; }
+    .sf-lmebar-revert:disabled { opacity: 0.4; cursor: default; }
+    /* An administrator types over the figure itself */
+    .sf-lmebar-cash { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: text; }
+    .sf-lmebar-cash input { width: 90px; height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .sf-lmebar-cash input:focus { outline: none; border-color: var(--verd); box-shadow: 0 0 0 2px var(--verd-tint); }
+    .sf-lmebar-src.is-override { color: var(--ochre); font-weight: 600; }
     .sf-lme-stale { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--oxide-tint); color: var(--oxide); font-size: 11px; font-weight: 700; }
 
     /* BD price card: LME, aluminium and freight by product type (mr11-lines.js). The blocks take the

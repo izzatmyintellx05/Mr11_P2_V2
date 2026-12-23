@@ -34,12 +34,15 @@ async function fetchLme() {
 }
 
 // What the stored LME price becomes after a reading, or null when nothing changes. A newer reading
-// replaces it; otherwise the stored one stays (an administrator's for the same day or later
-// included) and only "checked" moves to today, so the page knows the price is still the latest.
+// replaces it; otherwise the stored one stays and only "checked" moves to today, so the page knows
+// the price is still the latest. An administrator's override stays until the LME publishes a price
+// newer than the one it replaced (basis); one from before overrides had a basis stays while it is
+// for the same day as the reading or later.
 function mergeLme(stored, read, today) {
   const s = stored && typeof stored === 'object' && !Array.isArray(stored) ? stored : null;
   if (!read || !DAY.test(String(read.date)) || !(read.cash > 0)) return null;
-  if (s && DAY.test(String(s.date)) && s.date >= read.date) return s.checked === today ? null : { ...s, checked: today };
+  const holds = s && (DAY.test(String(s.basis)) ? s.basis >= read.date : DAY.test(String(s.date)) && s.date >= read.date);
+  if (holds) return s.checked === today ? null : { ...s, checked: today };
   return {
     value: read.cash,
     prev: Number.isFinite(read.prev) ? read.prev : (s && Number.isFinite(s.value) ? s.value : null),

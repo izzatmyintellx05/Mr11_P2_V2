@@ -466,7 +466,8 @@ function createApp(options = {}) {
   });
   // The LME aluminium cash price, read for everyone: a page asks now and then, the table is read at
   // most once an hour, and a newer price is saved into the rules section (where an administrator's
-  // keyed-in price also goes). Pages pick it up with their usual check for changes.
+  // override also goes). Pages pick it up with their usual check for changes. { revert: true } from
+  // an administrator drops the override and puts the LME price back.
   let lme = { at: 0, tried: 0, read: null };
   api.post('/lme/refresh', signedIn, async (req, res, next) => {
     try {
@@ -478,14 +479,17 @@ function createApp(options = {}) {
           if (read && /^\d{4}-\d{2}-\d{2}$/.test(String(read.date)) && read.cash > 0) lme = { at: now, tried: now, read };
         } catch (err) { console.warn('[shellflow] The LME price could not be read:', err.message); }
       }
-      if (!lme.read) return res.json({ ok: false });
+      const revert = !!(req.body && req.body.revert);
+      if (revert && !canWrite('rules', req.user)) return res.status(403).json({ error: 'Only an administrator can change the LME price.' });
+      if (!lme.read) return revert ? res.status(503).json({ error: 'The LME price could not be read just now. Please try again in a few minutes.' }) : res.json({ ok: false });
       const today = changeLog.malaysia(now).day;
       const outcome = await store.updateSections(current => {
         const stored = (current.rules && current.rules.data) || {};
-        const next = lmePrice.mergeLme(stored.lmeCash, lme.read, today);
+        const next = lmePrice.mergeLme(revert ? null : stored.lmeCash, lme.read, today);
         return { changes: next ? { rules: { ...stored, lmeCash: next } } : {}, result: { changed: !!next } };
       });
-      return res.json({ ok: true, changed: outcome.result.changed, date: lme.read.date });
+      // The rules section as saved, so the page can take it in at once (hosted.js sfTakeSection)
+      return res.json({ ok: true, changed: outcome.result.changed, date: lme.read.date, rules: outcome.sections.rules || null });
     } catch (err) { return next(err); }
   });
   api.get('/state', signedIn, async (req, res, next) => {
