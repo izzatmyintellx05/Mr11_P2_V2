@@ -506,7 +506,6 @@
         if (!panel) continue;
         const on = i === stepNum;
         panel.classList.toggle('hidden', !on);
-        // Containers (21) has no menu button: it opens from the Dispatch page
         if (!btn) continue;
         btn.classList.toggle('step-btn-active', on);
         btn.classList.toggle('step-btn-inactive', !on);
@@ -1953,7 +1952,7 @@
       }));
     }
     // A project's m² in one month, from its lines in the department sheets (dept-tables.js sfLineMonth): 'dispatched',
-    // 'manufactured' or 'processed'. Used by the CEO hub's monthly figures (22 Dec 2026)
+    // 'manufactured', 'processed' or 'sailed' (the Overseas sheet's sailed days). Used by the CEO hub's monthly figures (22 Dec 2026)
     function sheetMonth(r, what, key) {
       if (typeof window.sfLineMonth !== 'function' || typeof mr11Lines !== 'function') return 0;
       return ceoLinesOf(r).reduce((a, l) => a + window.sfLineMonth(l, what, key), 0);
@@ -2003,8 +2002,10 @@
       return allMr11Rows().filter(r => (!appState.ceoCountry || countryOf(r) === appState.ceoCountry) && (!appState.ceoProject || r.key === appState.ceoProject));
     }
     function stageTotals(rows) {
-      return { Design: rows.reduce((a, r) => a + (r.designFinal || 0), 0), Processed: rows.reduce((a, r) => a + processedOf(r), 0), Manufactured: rows.reduce((a, r) => a + r.producedM2, 0), Dispatched: rows.reduce((a, r) => a + r.shippedM2, 0), Sailed: rows.reduce((a, r) => a + sailedOf(r), 0) };
+      return { Design: rows.reduce((a, r) => a + (r.designFinal || 0), 0), Processed: rows.reduce((a, r) => a + processedOf(r), 0), Manufactured: rows.reduce((a, r) => a + r.producedM2, 0), Dispatched: rows.reduce((a, r) => a + r.shippedM2, 0), Sailed: rows.reduce((a, r) => a + rowSailed(r), 0) };
     }
+    // A project's sailed m²: its lines' figures on the Overseas Dispatch sheet (dept-tables.js sfStock), else the project's own
+    function rowSailed(r) { return window.sfStock ? ceoLinesOf(r).reduce((a, l) => a + window.sfStock.lineSailed(l), 0) : sailedOf(r); }
     // A project's m² in one month at each stage. Processed, manufactured and dispatched come from the department sheets
     // (Planning's month figure, Production's and Dispatch's day columns); the older records (Planning series, panel log,
     // month figures saved with the project) count only where the sheets have nothing for that month
@@ -2016,7 +2017,7 @@
           processed: appState.planningSeries.filter(s => (s.date || '').startsWith(key)).reduce((a, s) => a + s.processed, 0),
           produced: appState.panelLog.filter(l => l.stage === 'PRODUCED' && (l.date || '').startsWith(key)).reduce((a, l) => a + l.m2, 0)
         };
-      return { design: old.design, processed: sheetMonth(r, 'processed', key) || old.processed, produced: sheetMonth(r, 'manufactured', key) || old.produced, dispatched: dispatchedInMonth(r, key) };
+      return { design: old.design, processed: sheetMonth(r, 'processed', key) || old.processed, produced: sheetMonth(r, 'manufactured', key) || old.produced, dispatched: dispatchedInMonth(r, key), sailed: sheetMonth(r, 'sailed', key) };
     }
     // Actual against forecast, new formwork only (MFE New lines), as the CEO asked (stakeholder meeting, 21 Dec 2026).
     // The forecast is BD's monthly m². The actual is the m² Dispatch keyed in for that month, as the Excel MR11's
@@ -2299,12 +2300,16 @@
       let stageNote = 'Totals for the rows that match the filters.';
       if (month) {
         const sum = f => rows.reduce((a, r) => a + monthStage(r, month)[f], 0);
-        stages = { 'Forecast (BD)': rows.reduce((a, r) => a + rowForecastIn(r, month), 0), Design: sum('design'), Processed: sum('processed'), Manufactured: sum('produced'), 'Dispatched (actual)': sum('dispatched') };
+        stages = { 'Forecast (BD)': rows.reduce((a, r) => a + rowForecastIn(r, month), 0), Design: sum('design'), Processed: sum('processed'), Manufactured: sum('produced'), 'Dispatched (actual)': sum('dispatched'), Sailed: sum('sailed') };
         const redesign = rows.filter(r => /Re-Design Only/.test(r.product)).reduce((a, r) => a + rowForecastIn(r, month), 0);
-        stageNote = `Pipeline for ${LABELS[monthIdx]}. Re-Design Only rows, shown apart: ${fmtNum(redesign, 0)} m². Sailed is shown for all months together only, as there is no sailing date per month yet.`;
+        stageNote = `Pipeline for ${LABELS[monthIdx]}. Re-Design Only rows, shown apart: ${fmtNum(redesign, 0)} m². Sailed counts the sailed days Dispatch keyed in for the month.`;
       } else {
         stages = stageTotals(rows);
       }
+      // Where the stock is now (dept-tables.js sfStock): manufactured but not dispatched is in the warehouse; an overseas
+      // line dispatched but not sailed is at the port. Today's figures, whatever month is picked
+      const stockLines = window.sfStock ? rows.flatMap(ceoLinesOf) : [];
+      const stockNow = { warehouse: stockLines.reduce((a, l) => a + window.sfStock.inWarehouse(l), 0), port: stockLines.reduce((a, l) => a + window.sfStock.atPort(l), 0) };
       const asp = ceoAsp(rows);
       // The price section has its own status filter, separate from the rest of the dashboard
       const aspOn = appState.aspStatuses;
@@ -2320,13 +2325,13 @@
       const view = appState.ceoView, viewName = CEO_VIEWS[view];
       const groups = ceoGroups(rows);
       // Each group's stages: a month uses that month's figures; a project or country its totals (or the picked month's)
-      // Sailed has no date per month yet, so a month shows it as — (null); projects and countries show their totals
+      // A month's sailed m² comes from the Overseas sheet's sailed days; projects and countries show their totals
       const STAGES = ['Forecast', 'Design', 'Processed', 'Manufactured', 'Dispatched', 'Sailed'];
       const stagesOf = g => {
         const key = g.month || month;
         if (key) {
           const sum = f => g.rows.reduce((a, r) => a + monthStage(r, key)[f], 0);
-          return [g.rows.reduce((a, r) => a + rowForecastIn(r, key), 0), sum('design'), sum('processed'), sum('produced'), sum('dispatched'), null];
+          return [g.rows.reduce((a, r) => a + rowForecastIn(r, key), 0), sum('design'), sum('processed'), sum('produced'), sum('dispatched'), sum('sailed')];
         }
         const t = stageTotals(g.rows);
         return [g.rows.reduce((a, r) => a + KEYS.reduce((x, k) => x + rowForecastIn(r, k), 0), 0), t.Design, t.Processed, t.Manufactured, t.Dispatched, t.Sailed];
@@ -2367,7 +2372,8 @@
             <button onclick="syncMr11()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-bold">Refresh Data</button>
           </div>
         </div>
-        <div><div class="grid grid-cols-2 sm:grid-cols-6 gap-3">${card('Projects', rows.length, 'rows')}${Object.entries(stages).map(([k, v]) => card(k, v)).join('')}</div><p class="text-[11px] text-slate-500 mt-1.5">${esc(stageNote)}</p></div>
+        <div><div class="sf-ceo-cards">${card('Projects', rows.length, 'rows')}${Object.entries(stages).map(([k, v]) => card(k, v)).join('')}</div><p class="text-[11px] text-slate-500 mt-1.5">${esc(stageNote)}</p>
+          <div class="sf-ceo-cards mt-3">${card('In warehouse now', stockNow.warehouse)}${card('At port now', stockNow.port)}</div><p class="text-[11px] text-slate-500 mt-1.5">Stock today, whatever month is picked. In warehouse = manufactured minus dispatched. At port = overseas lines dispatched minus sailed. The Dispatch page has the day-by-day movement.</p></div>
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="lg:col-span-2 bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-2">
             ${view === 'month' ? `<h3 class="text-sm font-bold text-slate-900">Monthly m² · Actual vs Forecast <span class="text-[11px] font-semibold text-slate-500">(new formwork only)</span></h3>

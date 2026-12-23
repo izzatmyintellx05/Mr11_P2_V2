@@ -927,10 +927,6 @@
     .sf-dt-more > summary { cursor: pointer; padding: 14px 20px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
     .sf-dt-more[open] > summary { border-bottom: 1px solid var(--joint); }
     .sf-dt-more > :not(summary) { margin: 16px; }
-    .sf-dt-modes { align-self: flex-start; }
-    .sf-dt-modes button { height: 34px; padding: 0 14px; font-size: 13px; }
-    .sf-dt-count { margin-left: 6px; padding: 0 6px; border-radius: 10px; background: var(--panel); color: var(--ink-2); font-size: 11px; }
-    .sf-dt-modes button[aria-pressed="true"] .sf-dt-count { background: var(--steel-raised); color: var(--steel-ink); }
     .sf-dt-month { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); }
     .sf-dt-month input { height: 30px; padding: 0 8px; border: 1px solid var(--joint); border-radius: var(--radius); font-size: 12px; background: var(--face); }
     .sf-dt td.sf-dt-txt { padding: 6px 10px; color: var(--ink-2); max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
@@ -1201,8 +1197,33 @@
     .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
     .mf-ceo-col { width: 100%; max-width: 56px; height: 110px; display: flex; align-items: flex-end; background: var(--face); border-radius: var(--radius); overflow: hidden; }
     .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }
-    .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
-    .sf-dl-open svg { width: 15px; height: 15px; }
+    /* CEO hub stage and stock cards: as many to a row as fit */
+    .sf-ceo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
+    /* Dispatch, All: the Overseas sheet under the Local one */
+    .sf-dt-sub2 { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--joint); }
+    /* Containers card on the Dispatch page (dispatch-logs.js) */
+    .ct-table td { vertical-align: middle; }
+    /* The form's sea or road fields: their labels sit in the form's grid as if unwrapped */
+    [data-ct-only] { display: contents; }
+    [data-ct-only][hidden] { display: none; }
+    .ct-table .ct-date { min-width: 130px; padding: 2px 6px; }
+    .ct-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .ct-wh { background: #FEF3C7; color: #92400E; }
+    .ct-port { background: #DBEAFE; color: #1E40AF; }
+    .ct-sail { background: #DCFCE7; color: #166534; }
+    .ct-none { background: var(--joint-soft); color: var(--ink-3); }
+    /* Stock & movement card under the Dispatch sheet (dispatch-stock.js) */
+    .ds-wrap { max-height: 460px; overflow-y: auto; }
+    #ds-stock .mf-table th.mf-num { text-align: right; }
+    .ds-table thead th { position: sticky; top: 0; z-index: 1; }
+    .ds-table thead tr:nth-child(2) th { top: 28px; }
+    .ds-table th.ds-g { text-align: center; border-left: 1px solid var(--joint); }
+    .ds-table td.ds-day, .ds-table th.ds-day { white-space: nowrap; }
+    .ds-table td.ds-run { color: var(--ink-3); }
+    .ds-table td:nth-child(2n), .ds-table thead tr:nth-child(2) th:nth-child(2n) { border-left: 1px solid var(--joint-soft); }
+    .ds-table th.ds-stockh, .ds-table td.ds-stockc { background: #F0FDF4; font-weight: 700; }
+    .ds-neg { color: #B91C1C; font-weight: 700; }
+    .ds-warn { color: #B91C1C; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
     .mf-stat { padding: 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
     .mf-stat span { font-size: 11px; color: var(--ink-3); font-weight: 600; }

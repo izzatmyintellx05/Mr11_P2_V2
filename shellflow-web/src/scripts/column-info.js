@@ -35,20 +35,24 @@
         [['lineDispatch'], 'Produced Total M2', 'Total m² manufactured on this line so far, from the Production sheet.'],
         [['lineDispatch'], 'shippedM2', 'Total m² dispatched on this line so far, over all months.'],
         [['lineDispatch'], 'Dispatched Previous Months', 'Cumulative dispatched minus the month shown.'],
-        [['lineDispatch'], 'Current Dispatched (Month)', 'm² dispatched on this line in the month shown: the sum of its day columns.'],
-        [['lineDispatch'], /^dm\d{6}$/, 'm² dispatched on this line in the month shown.'],
-        [['lineDispatch'], '#day', 'm² dispatched on this line on this day.'],
+        [['lineDispatch'], 'Current Dispatched (Month)', 'm² dispatched on this line in the month shown: the sum of its day columns (Overseas: plus a month figure typed before the sheet had day columns).'],
+        [['lineDispatch'], '#day', "m² dispatched on this line on this day: it left the warehouse. Type lorries and other transport here; a container's m² is added by itself on the day it left the warehouse (Containers, below). A local container goes by road to site, so there is no sailing."],
+        [['lineDispatch'], '#oday', "m² dispatched on this line on this day (left the warehouse). Overseas goods always go by container, so this comes from the Containers card below: each container's m² on the day it left the warehouse."],
+        [['lineDispatch'], '#sday', "m² of this line that sailed on this day (left the port), from the Containers card below: each container's m² on its ATD. The latest day with m² sailed becomes the line's ATD."],
+        [['lineDispatch'], 'In Warehouse', 'm² manufactured but not dispatched yet: Manufactured Total minus Cumulative Dispatched. A minus figure means more is entered as dispatched than as manufactured.'],
+        [['lineDispatch'], 'At Port', 'm² dispatched but not sailed yet: Cumulative Dispatched minus Formwork Quantity Sailed.'],
+        [['lineDispatch'], 'Current Sailed (Month)', 'm² of this line that sailed in the month shown: the sum of its sailed day columns.'],
         [['lineDispatch'], 'shipMode', 'Whether this line ships locally or overseas. It decides which Dispatch view the line is in.'],
-        [['lineDispatch'], 'pod', 'Port of discharge: the port the goods are shipped to.'],
+        [['lineDispatch'], 'pod', "Port of discharge: the port the goods are shipped to. The grey hint is taken from the line's containers."],
         [['lineDispatch'], 'portPct', 'How much of the line has been delivered to the port, in %.'],
         [['lineDispatch'], 'etaPol', 'Estimated arrival at the port of loading.'],
         [['lineDispatch'], /^etd[1-7]$/, 'Estimated time of departure. Each revision gets the next column.'],
-        [['lineDispatch'], 'atd', 'Actual time of departure.'],
-        [['lineDispatch'], 'sailedM2', "m² of this line that have sailed (left the port)."],
+        [['lineDispatch'], 'atd', 'Actual time of departure. Set from the latest sailed day; it can also be typed.'],
+        [['lineDispatch'], 'sailedM2', "m² of this line that have sailed (left the port), over all months. Each container's sailing (ATD) adds to it."],
         [['lineDispatch'], 'incoterms', 'Delivery terms from BD, e.g. FOB or CIF.'],
-        [['lineDispatch'], 'ctr40', 'Number of 40 ft containers.'],
-        [['lineDispatch'], 'ctr20', 'Number of 20 ft containers.'],
-        [['lineDispatch'], 'vessel', 'Names of the feeder vessel and the mother vessel.'],
+        [['lineDispatch'], 'ctr40', "Number of 40 ft containers on this line, counted from the Containers card."],
+        [['lineDispatch'], 'ctr20', "Number of 20 ft containers on this line, counted from the Containers card."],
+        [['lineDispatch'], 'vessel', "Names of the feeder vessel and the mother vessel. The grey hint is taken from the line's containers."],
         [['lineDispatch'], 'totalCost', 'Total cost of shipping this line.'],
         [['lineDispatch'], 'Per M2', 'Total Cost divided by the m² sailed.'],
 
@@ -145,7 +149,7 @@
       // A department table column: its field, fixed key or label (day columns share one entry)
       window.colInfo = (tableId, c) => {
         if (!c) return '';
-        const keys = c.day ? ['#day'] : [c.f, c.key, c.label].filter(Boolean);
+        const keys = c.day ? [c.sday ? '#sday' : c.oday ? '#oday' : '#day'] : [c.f, c.key, c.label].filter(Boolean);
         const row = DEPT.find(([tables, match]) => (tables === '*' || tables.includes(tableId)) && keys.some(k => hit(match, k)));
         return row ? row[2] : '';
       };
