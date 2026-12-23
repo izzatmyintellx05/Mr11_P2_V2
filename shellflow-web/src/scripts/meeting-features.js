@@ -109,8 +109,16 @@
             const held = (typeof mr11RowsKeepLive === 'function' ? mr11RowsKeepLive() : all).filter(r => (r.isLive || r._otherProject) && !released(r));
             return held.length ? `<span class="mf-note">${plural(held.length, 'project')} waiting for Planning to release ${held.length === 1 ? 'it' : 'them'} to Production: ${held.map(r => esc(r.shortName || r.customerProject)).join(', ')}</span>` : '';
           })() : '';
-          bar.innerHTML = `<div class="mf-seg" role="group" aria-label="Which projects to show">${[['ongoing', `Ongoing (${all.length - past})`], ['past', `Past (${past})`], ['all', 'All']]
+          const html = `<div class="mf-seg" role="group" aria-label="Which projects to show">${[['ongoing', `Ongoing (${all.length - past})`], ['past', `Past (${past})`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" data-mf-view="${k}" aria-pressed="${VIEW === k}">${l}</button>`).join('')}</div>${prodNote}`;
+          // The Master Schedule's bar also holds the LME cash price (app.js, lmeCashBar). It keeps its own
+          // box, so an administrator typing the price is not interrupted when the switch redraws
+          if (bar.closest('#step-panel-9')) {
+            let main = bar.querySelector(':scope > [data-mf-main]');
+            if (!main) { bar.innerHTML = '<div class="mf-viewbar-main" data-mf-main></div><div id="mr11-lme-bar" class="sf-lmebar"></div>'; main = bar.firstChild; }
+            main.innerHTML = html;
+            if (typeof window.renderLmeBar === 'function') window.renderLmeBar();
+          } else bar.innerHTML = html;
         });
       }
 

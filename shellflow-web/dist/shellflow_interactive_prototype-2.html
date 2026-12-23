@@ -786,7 +786,7 @@
        Calm forms: every field on the steps has the same height, corner, label and
        spacing; fields inside tables stay compact.
        ===================================================================== */
-    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *):not(.sf-lc-slot *):not(.sf-lc-count *) {
+    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *):not(.sf-lc-slot *):not(.sf-lc-count *):not(.sf-lmebar *) {
       min-height: 40px; padding: 8px 12px; border: 1px solid var(--joint); border-radius: 8px; background: var(--face); color: var(--ink); font-size: 14px; line-height: 1.4; box-shadow: 0 1px 1px rgba(28, 29, 26, 0.03);
     }
     main .step-panel textarea:not(td *) { min-height: 96px; resize: vertical; }
@@ -1181,6 +1181,22 @@
 
     /* LME cash price, shown read-only on the BD card (keyed in by an administrator) */
     .sf-lme-view { padding: 8px 12px; border: 1px dashed var(--joint); border-radius: 8px; background: var(--panel); font-size: 12.5px; color: var(--ink); }
+    /* The LME cash price strip beside Ongoing / Past / All on the Master Schedule; its inputs and
+       button share one height (34px, the site minimum) so they line up; the Rules page row uses 40px */
+    .mf-viewbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .sf-lmebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--face); font-size: 12px; color: var(--ink-2); }
+    .sf-lmebar:empty { display: none; }
+    .sf-lmebar-title { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+    .sf-lmebar-chip { padding: 3px 8px; border: 1px solid var(--joint); border-radius: 6px; background: var(--panel); }
+    .sf-lmebar-chip span { color: var(--ink-3); }
+    .sf-lmebar-chip strong { font-variant-numeric: tabular-nums; color: var(--ink); }
+    .sf-lmebar-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sf-lmebar-edit label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; }
+    .sf-lmebar-edit input { height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12px; color: var(--ink); }
+    .sf-lmebar-edit input[type="number"] { width: 90px; font-variant-numeric: tabular-nums; }
+    .sf-lmebar-edit .sf-btn { height: 34px; display: inline-flex; align-items: center; }
+    .sf-lme-row .sf-btn { height: 40px; display: inline-flex; align-items: center; }
+    .sf-lme-row .sf-btn { margin-bottom: 6px; } /* the page gives each label 6px below; the button matches */
     .sf-lme-stale { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--oxide-tint); color: var(--oxide); font-size: 11px; font-weight: 700; }
 
     /* BD price card: LME, aluminium and freight by product type (mr11-lines.js). The blocks take the
@@ -1279,7 +1295,7 @@
     .mf-ceo-mtbl .mf-split { border-left: 2px solid #2F6B5E; }
     .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0 10px; }
     .mf-ceo-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
-    .mf-ceo-bar strong { font-family: var(--font-mono, ui-monospace, monospace); color: var(--ink-1, #1C1C1A); }
+    .mf-ceo-bar strong { font-variant-numeric: tabular-nums; color: var(--ink-1, #1C1C1A); }
     .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
     .mf-ceo-col { width: 100%; max-width: 56px; height: 110px; display: flex; align-items: flex-end; background: var(--face); border-radius: var(--radius); overflow: hidden; }
     .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }
@@ -2166,7 +2182,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
               </div>
 
               <div>
-                <!-- A system figure an administrator keys in each day (Master Schedule > Rates & LME), not BD -->
+                <!-- A system figure an administrator keys in each day (Master Schedule, beside Ongoing / Past / All), not BD -->
                 <span class="sf-bd-label">LME cash price today ($/MT)</span>
                 <div id="bd-lme-cash-view" class="sf-lme-view" role="status"></div>
               </div>
@@ -2893,7 +2909,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
                   <button type="button" onclick="setMr11Zoom(5)" aria-label="Zoom in">+</button>
                 </div>
                 <button type="button" class="sf-btn sf-btn-sm" data-mr11="panel" id="mr11-panel-btn" aria-controls="mr11-panel" aria-pressed="true">View &amp; filters</button>
-                <button type="button" class="sf-btn sf-btn-sm" data-mr11="rates" id="mr11-rates-btn" aria-controls="mr11-rates" aria-pressed="false">Rates &amp; LME</button>
+                <button type="button" class="sf-btn sf-btn-sm" data-mr11="rates" id="mr11-rates-btn" aria-controls="mr11-rates" aria-pressed="false">Exchange rates</button>
                 <button type="button" class="sf-btn sf-btn-sm" data-mr11="freeze" id="mr11-freeze-btn" aria-pressed="true" title="Keep the project name on screen while scrolling sideways">Freeze project</button>
                 <button type="button" class="sf-btn sf-btn-sm" data-mr11="density" id="mr11-density-btn" aria-pressed="false" title="Fit more rows on screen">Compact rows</button>
                 <details class="sf-menu" id="mr11-views-menu"><summary class="sf-btn sf-btn-sm">Saved views</summary><div class="sf-menu-pop" id="mr11-views"></div></details>
@@ -3161,7 +3177,7 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
     <!-- PHASE 2: RULES (ADMIN) -->
     <!-- ========================================================================= -->
     <section id="step-panel-14" class="step-panel space-y-6 hidden">
-      <!-- The daily LME cash price (app.js, lmeCashPanel); also under Master Schedule > Tools > Rates & LME -->
+      <!-- The daily LME cash price (app.js, lmeCashPanel); also on the Master Schedule, beside Ongoing / Past / All -->
       <div id="rules-lme" class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3 text-xs"></div>
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
         <div class="border-b border-slate-100 pb-3">
@@ -4757,7 +4773,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       appState.ncaVersions.forEach(v => {
         if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, null, `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
-      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, null, `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
+      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, null, `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price on the Master Schedule, beside Ongoing / Past / All.`, 9);
       if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', null, `${appState.projectName}: a tower has Variable LME with no contract LME rate`, 1);
       appState.updates.forEach((u, i) => {
         if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, labelToCode(u.who) ? reminderDepts(labelToCode(u.who)) : [], `${u.kind} update on ${u.row} has no source`, 11);
@@ -5202,11 +5218,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">Exchange Rates (1 USD)</h3>${badge}</div>
           <div class="flex flex-wrap gap-2">${shown.map(([c, v]) => `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">${c}</span> <strong class="font-mono">${fmtNum(v, 4)}</strong></div>`).join('')}</div>
           <p class="text-[11px] text-slate-500">${day ? `European Central Bank, ${esc(day)}. The RM and other-currency prices use these.` : 'No exchange rates yet, so these are sample figures.'}</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">${lmeCashPanel('lme-cash')}</div>`;
+        </div>`;
     }
-    // LME cash price: one system figure, keyed in by an administrator each day. The same panel shows
-    // on the Rules (Admin) page and under Master Schedule > Tools > Rates & LME; prefix keeps ids apart.
+    // LME cash price: one system figure, keyed in by an administrator each day. It shows on the Rules
+    // (Admin) page (lmeCashPanel) and as a strip beside Ongoing / Past / All on the Master Schedule
+    // (lmeCashBar); prefix keeps the ids apart.
+    const lmeCashAbout = lme => `Keyed in by an administrator each day. Last set ${lme.date || 'never'}${lme.by ? ` by ${lme.by}` : ''}. Every project's Variable LME uses it.`;
     function lmeCashStale() { return !appState.lmeCash?.date || appState.lmeCash.date < DEMO_TODAY; }
     function lmeCashPanel(prefix) {
       const lme = appState.lmeCash || {};
@@ -5214,25 +5231,46 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       const change = cash - (Number(lme.prev) || cash);
       // Keep what an administrator is typing when the page redraws
       const draft = id => { const el = $(id); return el && document.activeElement === el ? el.value : null; };
-      return `<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-900">LME Aluminium cash price (USD/MT)</h3>${lmeCashStale() ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">NOT UPDATED TODAY</span>' : ''}</div>
+      return `<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-900">LME Aluminium cash price (USD/MT)${tip(lmeCashAbout(lme), 'LME cash price')}</h3>${lmeCashStale() ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">NOT UPDATED TODAY</span>' : ''}</div>
           <div class="flex flex-wrap gap-2">
             <div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Cash</span> <strong class="font-mono">${fmtNum(cash, 0)}</strong></div>
             ${Number.isFinite(lme.prev) ? `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Change</span> <strong class="font-mono ${change >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${change >= 0 ? '+' : ''}${fmtNum(change, 0)}</strong></div>` : ''}
           </div>
-          <p class="text-[11px] text-slate-500">Keyed in by an administrator each day. Last set ${esc(lme.date || 'never')}${lme.by ? ` by ${esc(lme.by)}` : ''}. Every project's Variable LME uses it.</p>
-          ${isAdmin() ? `<div class="flex flex-wrap items-end gap-2 pt-1">
+          ${isAdmin() ? `<div class="sf-lme-row flex flex-wrap items-end gap-2 pt-1">
             <label class="font-semibold text-slate-700">Today's cash price<input id="${prefix}-input" type="number" min="1" step="0.5" value="${esc(draft(`${prefix}-input`) ?? cash)}" class="mt-1 block w-28 px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"></label>
             <label class="font-semibold text-slate-700">Date<input id="${prefix}-date" type="date" value="${esc(draft(`${prefix}-date`) ?? DEMO_TODAY)}" class="mt-1 block px-2.5 py-1.5 border border-slate-300 rounded-lg"></label>
             <button type="button" onclick="saveLmeCash('${prefix}')" class="sf-btn sf-btn-sm sf-primary">Save LME price</button>
           </div>` : ''}`;
     }
+    // The strip on the Master Schedule: the figure for everyone, and the price, date and Save for an
+    // administrator, all on one line
+    function lmeCashBar() {
+      const lme = appState.lmeCash || {};
+      const cash = Number(lme.value) || 0;
+      const change = cash - (Number(lme.prev) || cash);
+      const draft = id => { const el = $(id); return el && document.activeElement === el ? el.value : null; };
+      return `<span class="sf-lmebar-title">LME Aluminium cash (USD/MT)${tip(lmeCashAbout(lme), 'LME cash price')}</span>
+        <span class="sf-lmebar-chip"><span>Cash</span> <strong>${Number.isFinite(lme.value) ? fmtNum(cash, 0) : '—'}</strong></span>
+        ${Number.isFinite(lme.prev) ? `<span class="sf-lmebar-chip"><span>Change</span> <strong class="${change >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${change >= 0 ? '+' : ''}${fmtNum(change, 0)}</strong></span>` : ''}
+        ${lmeCashStale() ? '<span class="sf-lme-stale">Not updated today</span>' : ''}
+        ${isAdmin() ? `<span class="sf-lmebar-edit">
+          <label>Today's price<input id="mr11-lme-input" type="number" min="1" step="0.5" value="${esc(draft('mr11-lme-input') ?? cash)}"></label>
+          <label>Date<input id="mr11-lme-date" type="date" value="${esc(draft('mr11-lme-date') ?? DEMO_TODAY)}"></label>
+          <button type="button" onclick="saveLmeCash('mr11-lme')" class="sf-btn sf-btn-sm sf-primary">Save LME price</button>
+        </span>` : ''}`;
+    }
+    window.renderLmeBar = function () {
+      const box = $('mr11-lme-bar');
+      if (!box || box.contains(document.activeElement) && document.activeElement.matches('input')) return;
+      box.innerHTML = lmeCashBar();
+    };
     // The Rules (Admin) page: the easiest place for an administrator to key it in each day
     function renderRulesLme() {
       const box = $('rules-lme');
       if (!box || box.contains(document.activeElement) && document.activeElement.matches('input')) return;
       box.innerHTML = lmeCashPanel('rules-lme-cash');
     }
-    function saveLmeCash(prefix = 'lme-cash') {
+    function saveLmeCash(prefix = 'mr11-lme') {
       if (!guard(['ADMIN'], 'set the LME cash price')) return;
       const value = Math.round((parseFloat($(`${prefix}-input`).value) || 0) * 100) / 100;
       const date = $(`${prefix}-date`).value;
@@ -5245,6 +5283,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       recalculateCommercial();
       renderMarket();
       renderRulesLme();
+      window.renderLmeBar();
       notify(`LME cash price saved: ${fmtNum(value)} USD/MT. Variable LME prices now use it.`, 'success');
       refreshAll();
     }
@@ -11582,8 +11621,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
             const held = (typeof mr11RowsKeepLive === 'function' ? mr11RowsKeepLive() : all).filter(r => (r.isLive || r._otherProject) && !released(r));
             return held.length ? `<span class="mf-note">${plural(held.length, 'project')} waiting for Planning to release ${held.length === 1 ? 'it' : 'them'} to Production: ${held.map(r => esc(r.shortName || r.customerProject)).join(', ')}</span>` : '';
           })() : '';
-          bar.innerHTML = `<div class="mf-seg" role="group" aria-label="Which projects to show">${[['ongoing', `Ongoing (${all.length - past})`], ['past', `Past (${past})`], ['all', 'All']]
+          const html = `<div class="mf-seg" role="group" aria-label="Which projects to show">${[['ongoing', `Ongoing (${all.length - past})`], ['past', `Past (${past})`], ['all', 'All']]
             .map(([k, l]) => `<button type="button" data-mf-view="${k}" aria-pressed="${VIEW === k}">${l}</button>`).join('')}</div>${prodNote}`;
+          // The Master Schedule's bar also holds the LME cash price (app.js, lmeCashBar). It keeps its own
+          // box, so an administrator typing the price is not interrupted when the switch redraws
+          if (bar.closest('#step-panel-9')) {
+            let main = bar.querySelector(':scope > [data-mf-main]');
+            if (!main) { bar.innerHTML = '<div class="mf-viewbar-main" data-mf-main></div><div id="mr11-lme-bar" class="sf-lmebar"></div>'; main = bar.firstChild; }
+            main.innerHTML = html;
+            if (typeof window.renderLmeBar === 'function') window.renderLmeBar();
+          } else bar.innerHTML = html;
         });
       }
 
