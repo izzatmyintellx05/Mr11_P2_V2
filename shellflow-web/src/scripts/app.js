@@ -1284,6 +1284,10 @@
       $('notes-list').innerHTML = appState.notes.map(n => `<div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200"><div>${esc(n.text)}</div><div class="text-[11px] text-slate-500">${esc(n.who)} • ${esc(n.when)}</div></div>`).join('');
     }
 
+    // Excel shows a figure that has no format yet as 1,000 or 1,000.50
+    function withCommas(ws) {
+      Object.keys(ws).forEach(k => { const c = ws[k]; if (k[0] !== '!' && c.t === 'n' && !c.z) c.z = Number.isInteger(c.v) ? '#,##0' : '#,##0.00'; });
+    }
     function exportMR11Workbook() {
       if (typeof XLSX === 'undefined') {
         notify('SheetJS library is still loading. Please try again in a moment.', 'error');
@@ -1310,7 +1314,9 @@
       const wsMR11 = XLSX.utils.aoa_to_sheet(mr11Data);
       const first = cols.findIndex(c => c.under), last = cols.length - 1 - [...cols].reverse().findIndex(c => c.under);
       wsMR11['!merges'] = [{ s: { r: top, c: first }, e: { r: top, c: last } }, ...cols.flatMap((c, i) => (c.under ? [] : [{ s: { r: top, c: i }, e: { r: top + 1, c: i } }]))];
+      formatLedgerNumbers(wsMR11, cols, top + 2);
       wsMR11['!cols'] = cols.map(c => ({ wch: Math.min(40, Math.max(10, c.key.length + 2)) }));
+      withCommas(wsMR11);
       XLSX.utils.book_append_sheet(wb, wsMR11, 'MR11 2026');
 
       // SHEET 2: Summary & Gate Matrix
@@ -1350,6 +1356,7 @@
         })
       ];
       const wsSummary = XLSX.utils.aoa_to_sheet(summaryAOA);
+      withCommas(wsSummary);
       XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary & Gate Matrix');
 
       // SHEET 3: 8-Tab Operational Audit Trail
@@ -1368,7 +1375,7 @@
       const wsAudit = XLSX.utils.aoa_to_sheet(auditAOA);
       XLSX.utils.book_append_sheet(wb, wsAudit, 'Workflow Audit');
 
-      XLSX.writeFile(wb, 'MR11_Master_Schedule_Live.xlsx');
+      writeWithGlow(wb, 'MR11_Master_Schedule_Live.xlsx', ledgerGlowCells(cols, lines, top + 2));
       notify('Downloaded MR11_Master_Schedule_Live.xlsx with 3 sheets!', 'success');
     }
 
@@ -1699,16 +1706,21 @@
       const text = v => esc(v) || '—';
       const m2 = (v, cls = 'text-right') => td(Math.abs(Number(v) || 0) >= 0.005 ? fmtNum(Number(v), 2) : '—', cls);
       const usd = v => td(formatUSD(Number(v) || 0), 'text-right');
+      const priceIn = (r, cur) => {
+        const rate = cur ? window.sfFxRate(cur) : null, isNew = /^MFE New$/i.test(String(r.product || '').trim());
+        if (!cur || !isNew || !(Number(r.finalPrice) > 0)) return td('—', 'text-right');
+        return rate ? `<td class="text-right font-bold" title="${cur} per m². 1 USD = ${fmtNum(rate, 4)} ${cur} (European Central Bank, ${esc(window.sfFxDate())})">${fmtNum(r.finalPrice * rate, 2)}</td>` : `<td class="text-right" title="There is no ${cur} exchange rate right now">—</td>`;
+      };
       const physical = (r, value) => (/Re-Design Only/.test(r.product) ? '-' : value);
       const date = v => (v ? `<span class="px-1 rounded bg-white ${completionDateClass(v)}">${esc(v)}</span>` : '—');
       const term = (n, name, label, show) => col('terms', `Payment terms - ${name}`, r => { const t = mr11TermsOf(r)[n]; return td(t ? show(t) : '—', label === 'Type' ? '' : 'text-right'); }, { under: 'Payment terms', head: label });
       const pct = t => `${fmtNum(t.pct, t.pct % 1 ? 1 : 0)}%`, amount = t => formatUSD(t.amount), type = t => esc(t.type);
-      const month = m => col('months', m.label, r => {
+      const month = m => col('months', `${m.label} (m2)`, r => {
         const v = mr11MonthsOf(r)[m.key], ended = mr11Ended(m.key);
         const tip = ended ? ` title="Dispatched in ${m.label}. BD's forecast was ${fmtNum(lineForecastIn(r, m.key))} m²."` : '';
         return `<td class="text-right"${tip}>${Math.abs(v) >= 0.005 ? fmtNum(v, 2) : '—'}</td>`;
-      }, { head: `${m.label}<span class="block text-[9px] font-normal">${mr11Ended(m.key) ? 'ACTUAL' : "F'CAST"}</span>` });
-      const year = y => [...MR11_MONTHS.filter(m => m.year === y).map(month), col('months', `Total ${y} m2`, r => m2(mr11YearM2(r, y), 'text-right font-bold'))];
+      }, { head: `${m.label} (m2)<span class="block text-[9px] font-normal">${mr11Ended(m.key) ? 'ACTUAL' : "F'CAST"}</span>` });
+      const year = y => [...MR11_MONTHS.filter(m => m.year === y).map(month), col('months', `Total ${y} (m2)`, r => m2(mr11YearM2(r, y), 'text-right font-bold'))];
       return [
         col('id', '#', (r, n) => {
           const count = (appState.comments[r.key] || []).length;
@@ -1734,7 +1746,7 @@
         col('project', 'NCA date', r => td(text(r.ncaDate))),
         // The project's first NCA, shared out over its lines. A project not opened since this column came in has no
         // first NCA saved yet and shows the one it has
-        col('project', 'Original NCA Qty', r => m2(r.ncaOriginal ? r.ncaOriginal * (r._share ?? 1) : r.ncaQty, 'text-right font-bold')),
+        col('project', 'Original NCA Qty (m2)', r => m2(r.ncaOriginal ? r.ncaOriginal * (r._share ?? 1) : r.ncaQty, 'text-right font-bold')),
         col('project', 'NCA Remarks', r => td(text(r.ncaRemarks))),
         term(0, 'Percentage', 'Percentage', pct),
         term(0, 'Amount', 'Amount', amount),
@@ -1750,10 +1762,14 @@
         col('pricing', 'LME Rate (USD)', r => td(Number(r.lme) > 0 ? `$${fmtNum(r.lme, 0)}` : '—', 'text-right')),
         col('pricing', 'Incoterms', r => mr11EditCell(r, 'incoterms', text(r.incoterms), 'text-center')),
         col('pricing', 'Props, WPB, Waler, Acc (USD)', r => usd(r.propsAcc)),
-        col('pricing', 'Aluminium Weight Adjusted (USD)', r => td(`$${(Number(r.aluminium) || 0).toFixed(3)}`, 'text-right')),
-        col('pricing', 'LME Adjusted (USD)', r => td(`$${(Number(r.lmeAdj) || 0).toFixed(3)}`, 'text-right')),
-        col('pricing', 'Freight Adjusted (USD)', r => td(`$${(Number(r.freightAdj) || 0).toFixed(3)}`, 'text-right')),
+        col('pricing', 'Aluminium Weight Adjusted (USD)', r => td(`$${fmtNum(Number(r.aluminium) || 0, 3)}`, 'text-right')),
+        col('pricing', 'LME Adjusted (USD)', r => td(`$${fmtNum(Number(r.lmeAdj) || 0, 3)}`, 'text-right')),
+        col('pricing', 'Freight Adjusted (USD)', r => td(`$${fmtNum(Number(r.freightAdj) || 0, 3)}`, 'text-right')),
         col('pricing', 'Final Selling Price (USD)', r => td(/^MFE New$/i.test(String(r.product || '').trim()) ? formatUSD(r.finalPrice) : '—', 'text-right font-bold')),
+        // The same price in ringgit, and in one more currency picked for the project (price-currency.js)
+        col('pricing', 'Final Selling Price (RM)', r => priceIn(r, 'MYR')),
+        col('pricing', 'Other Currency (Type)', r => td(window.mr11CurrencyCell(r), 'text-center'), { plain: r => td(text(window.mr11CurrencyOf(r))) }),
+        col('pricing', 'Final Selling Price (Other Currency)', r => priceIn(r, window.mr11CurrencyOf(r))),
         col('finance', 'Advance Received / Payment Status', r => td(`<span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.advStatus.includes('CLEARED') ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${esc(r.advStatus)}</span>`)),
         col('finance', 'Actual Received', r => usd(actualReceivedOf(r))),
         col('finance', 'Payment Date', r => td(text(r.paymentDate))),
@@ -1761,18 +1777,18 @@
         col('shell', 'Shell Plan Approved Date', r => td(date(mr11ShellApproved(r)))),
         col('design', 'Formwork Design Status', r => td(text(r.designStatus))),
         col('design', 'Actual Formwork Order Completion Date', r => td(date(r.designDate))),
-        col('design', 'Total Quantity Ordered m2', r => m2(r.designFinal)),
-        col('planning', 'Total Processed', r => m2(processedOf(r), 'text-right font-bold')),
+        col('design', 'Total Quantity Ordered (m2)', r => m2(r.designFinal)),
+        col('planning', 'Total Processed (m2)', r => m2(processedOf(r), 'text-right font-bold')),
         col('planning', 'Processed Date', r => td(text(r.processedDate))),
-        col('production', 'Total Produced', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(r.producedM2, 'text-right font-bold')),
+        col('production', 'Total Produced (m2)', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(r.producedM2, 'text-right font-bold')),
         col('production', 'Produced Date', r => td(physical(r, text(r.producedDate)))),
-        col('dispatch', 'Total Dispatch', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(r.shippedM2, 'text-right font-bold')),
+        col('dispatch', 'Total Dispatch (m2)', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(r.shippedM2, 'text-right font-bold')),
         col('dispatch', 'Dispatch Date', r => td(physical(r, text(r.dispatchDate)))),
         col('dispatch', 'Formwork Quantity Sailed (m2)', r => physical(r, '') === '-' ? td('-', 'text-right') : m2(sailedOf(r))),
         col('dispatch', 'ETD/ATD', r => td(physical(r, text(r.etd ? `ETD ${r.etd}` : r.dispatchDate ? `Delivered: ${r.dispatchDate}` : '')))),
         ...MR11_YEARS.flatMap(year),
         // What Design ordered less both years' months, as Phase 1 works it out
-        col('months', 'Unutilized m2', r => m2(r.designFinal ? r.designFinal - mr11AllM2(r) : 0, 'text-right font-bold'))
+        col('months', 'Unutilized (m2)', r => m2(r.designFinal ? r.designFinal - mr11AllM2(r) : 0, 'text-right font-bold'))
       ];
     }
     // Figures Phase 1's table has no column for. They are in the project's details panel instead
@@ -1877,14 +1893,17 @@
     }
     function toggleDeletedRows() { appState.deletedOpen = !appState.deletedOpen; renderMR11PipelineTab(); }
 
-    // Market cards: the exchange rates are sample figures; the LME cash price is the system figure below
+    // Market cards: the day's exchange rates, and the LME cash price (the system figure below)
     function renderMarket() {
-      const badge = '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">SAMPLE</span>';
+      // The day's rates, the same ones the RM and other-currency prices use; the single-file version has sample ones
+      const day = window.sfFxDate();
+      const shown = day ? ['MYR', 'EUR', 'SGD', 'INR'].map(c => [c, window.sfFxRate(c)]).filter(([, v]) => v) : Object.entries(USD_RATES).filter(([c]) => c !== 'USD');
+      const badge = day ? '' : '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800">SAMPLE</span>';
       $('market-cards').innerHTML = `
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">Exchange Rates (1 USD)</h3>${badge}</div>
-          <div class="flex flex-wrap gap-2">${Object.entries(USD_RATES).filter(([c]) => c !== 'USD').map(([c, v]) => `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">${c}</span> <strong class="font-mono">${v.toFixed(2)}</strong></div>`).join('')}</div>
-          <p class="text-[11px] text-slate-500">Bank Negara Malaysia, hourly.</p>
+          <div class="flex flex-wrap gap-2">${shown.map(([c, v]) => `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">${c}</span> <strong class="font-mono">${fmtNum(v, 4)}</strong></div>`).join('')}</div>
+          <p class="text-[11px] text-slate-500">${day ? `European Central Bank, ${esc(day)}. The RM and other-currency prices use these.` : 'No exchange rates yet, so these are sample figures.'}</p>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">${lmeCashPanel('lme-cash')}</div>`;
     }

@@ -51,6 +51,8 @@
     containers: ['containers'],
     // Each project's short name (Planning sets it, BD may change it)
     shortNames: ['shortNames'],
+    // The other currency each project's price is also shown in (MR11 table)
+    priceCurrencies: ['priceCurrencies'],
     // Where earlier Viacron uploads put short names that match no MR11 project (viacron-upload.js)
     viacronMap: ['viacronMap'],
     attachments: ['attachFiles'],
@@ -64,7 +66,7 @@
     logistics: ['DISPATCH'], site: null, releases: [], rules: [], referenceRows: ['FINANCE', 'DISPATCH'],
     approvals: null, reminders: null, reports: null, activity: null, updates: null, notes: null, comments: null, lines: ['BD'], streams: ['SHELLPLAN', 'DESIGN'],
     lineFinance: ['FINANCE'], lineProduction: ['PLANNING', 'PRODUCTION'], lineDispatch: ['DISPATCH'], lineSite: ['DISPATCH'],
-    projects: ['BD'], summary: null, planning: ['PLANNING'], siteStatus: ['SITE', 'DISPATCH'], containers: ['DISPATCH'], shortNames: ['BD', 'PLANNING'], viacronMap: ['PRODUCTION'], attachments: null
+    projects: ['BD'], summary: null, planning: ['PLANNING'], siteStatus: ['SITE', 'DISPATCH'], containers: ['DISPATCH'], shortNames: ['BD', 'PLANNING'], priceCurrencies: ['BD'], viacronMap: ['PRODUCTION'], attachments: null
   };
   const mayWrite = name => {
     if (appState.roles.includes('ADMIN')) return true;

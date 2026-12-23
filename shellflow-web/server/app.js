@@ -51,10 +51,13 @@ const validTitle = v => typeof v === 'string' && v.trim().length <= 80 && !/[<>]
 // The departments someone heads: departments they are in, each once
 const validHeadOf = (h, roles) => Array.isArray(h) && h.every(d => DEPARTMENTS.includes(d) && roles.includes(d)) && new Set(h).size === h.length;
 
+// The currencies read each day: RM and EUR for Finance's invoices, the rest for MR11's other-currency price
+const FX_CODES = ['MYR', 'EUR', 'SGD', 'INR', 'GBP', 'AUD', 'NZD', 'THB', 'IDR', 'PHP', 'HKD', 'CNY', 'KRW', 'JPY'];
+
 function createApp(options = {}) {
   const env = options.env || process.env;
   const fxSource = options.fxSource || (async () => {
-    const r = await fetch('https://api.frankfurter.dev/v1/latest?base=USD&symbols=MYR,EUR', { signal: AbortSignal.timeout(5000) });
+    const r = await fetch(`https://api.frankfurter.dev/v1/latest?base=USD&symbols=${FX_CODES.join(',')}`, { signal: AbortSignal.timeout(5000) });
     if (!r.ok) throw new Error(`answered ${r.status}`);
     return r.json();
   });
@@ -443,7 +446,7 @@ function createApp(options = {}) {
   // ----- Shared data -----
   const versionsOf = sections => Object.fromEntries(Object.entries(sections).map(([n, s]) => [n, s.version]));
 
-  // The latest exchange rates for Finance: how much 1 USD buys. The European Central Bank's daily rates,
+  // The latest exchange rates for Finance and MR11: how much 1 USD buys. The European Central Bank's daily rates,
   // read from a free public service; nothing about a project is sent. Kept for 6 hours
   let fx = { at: 0, tried: 0, rates: null, date: '' };
   api.get('/fx', signedIn, async (req, res) => {
@@ -453,7 +456,7 @@ function createApp(options = {}) {
       try {
         const data = await fxSource();
         const ok = data && /^\d{4}-\d{2}-\d{2}$/.test(String(data.date)) && ['MYR', 'EUR'].every(c => Number(data.rates?.[c]) > 0);
-        if (ok) fx = { at: now, tried: now, date: data.date, rates: { USD: 1, MYR: Number(data.rates.MYR), EUR: Number(data.rates.EUR) } };
+        if (ok) fx = { at: now, tried: now, date: data.date, rates: { USD: 1, ...Object.fromEntries(FX_CODES.filter(c => Number(data.rates[c]) > 0).map(c => [c, Number(data.rates[c])])) } };
       } catch (err) { console.warn('[shellflow] The exchange rates could not be read:', err.message); }
     }
     res.json({ rates: fx.rates, date: fx.date });

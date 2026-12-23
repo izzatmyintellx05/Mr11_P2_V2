@@ -35,10 +35,12 @@
       ['shipped', 'Dispatched', r => r.shippedM2 > 0]
     ];
     // Columns whose figures add up in the totals row (rates, prices and dates do not)
-    const SUMMABLE = /^(Original NCA Qty|Actual Received|Total |Formwork Quantity Sailed|Unutilized|Payment terms - Amount)|^[A-Z][a-z]{2}-\d{2}$/;
+    const SUMMABLE = /^(Original NCA Qty|Actual Received|Total |Formwork Quantity Sailed|Unutilized|Payment terms - Amount)|^[A-Z][a-z]{2}-\d{2} \(m2\)$/;
     const textBox = document.createElement('div');
     const htmlText = html => { textBox.innerHTML = html; return (textBox.textContent || '').replace(/\s+/g, ' ').trim(); };
     const colKey = c => c.key;
+    // A cell's text; a cell with a drop-down gives its chosen value, not every option
+    const cellText = (c, r, n) => htmlText((c.plain || c.cell)(r, n));
     const asNumber = text => { const t = String(text).replace(/[$,\s]|m²/g, ''); return /^-?\d+(\.\d+)?$/.test(t) ? parseFloat(t) : null; };
     function ledgerFilterValues(field) { const v = appState.mr11Filters[field]; return Array.isArray(v) ? v : v ? [v] : []; }
     function ledgerSearchTerm() { return ($('mr11-search')?.value || '').trim().toLowerCase(); }
@@ -66,7 +68,7 @@
       const sort = LEDGER.sort;
       const sortCol = sort && cols.find(c => colKey(c) === sort.key);
       if (sortCol) {
-        const value = r => { const t = htmlText(sortCol.cell(r, all.indexOf(r))); const n = asNumber(t); return n === null ? t.toLowerCase() : n; };
+        const value = r => { const t = cellText(sortCol, r, all.indexOf(r)); const n = asNumber(t); return n === null ? t.toLowerCase() : n; };
         const keyed = rows.map(r => [value(r), r]);
         keyed.sort((a, b) => {
           const [x, y] = [a[0], b[0]];
@@ -83,7 +85,7 @@
     function ledgerCellValue(c, r, all) {
       const key = colKey(c);
       if (key === '#') return r.isLive ? `${all.indexOf(r) + 1} LIVE` : all.indexOf(r) + 1;
-      const text = htmlText(c.cell(r, all.indexOf(r)));
+      const text = cellText(c, r, all.indexOf(r));
       if (text === '—') return '';
       if (TEXT_COLUMNS.test(key)) return text;
       const n = asNumber(text);
@@ -97,7 +99,7 @@
         if (!SUMMABLE.test(key)) return '';
         let money = false, sum = 0, any = false;
         rows.forEach(r => {
-          const text = htmlText(c.cell(r, all.indexOf(r)));
+          const text = cellText(c, r, all.indexOf(r));
           if (text.includes('$')) money = true;
           const n = asNumber(text);
           if (n !== null) { sum += n; any = true; }
@@ -111,6 +113,16 @@
       return html.replace(/>([^<]+)</g, (m, text) => `>${text.replace(re, x => `<mark>${x}</mark>`)}<`);
     };
 
+    // What a line still needs from Design. A line always shows a stream (1 until told otherwise), so the stream
+    // counts as missing while no tower or block is named and Design has not broken the line down
+    function designGaps(r) {
+      const l = r._line || {};
+      const gaps = [];
+      if (!String(l.blocks || '').trim() && !l._split && !String(l.buildingType || '').trim()) gaps.push('stream');
+      if (!(Number(r.designFinal) > 0)) gaps.push('quantity');
+      return gaps;
+    }
+    const GAP_TEXT = { stream: 'the stream (no tower or block named yet)', quantity: 'the quantity ordered from Design' };
     function renderMr11Table(allRows) {
       const { cols, rows, all, projects } = ledgerView(allRows);
       const term = ledgerSearchTerm();
@@ -126,6 +138,16 @@
           i += span;
         }
       }
+      // Only boxes that say the same are merged, so no line's own figure is hidden; a quantity is always the line's own
+      const startOf = [];
+      spans.forEach((span, i) => { for (let j = 0; j < span; j++) startOf[i + j] = i; });
+      const mergeMemo = new Map();
+      const merges = (c, start, span) => {
+        if (c.key === 'Total Quantity Ordered (m2)') return false;
+        const id = `${start}|${c.key}`;
+        if (!mergeMemo.has(id)) { const one = c.cell(rows[start], 0); mergeMemo.set(id, rows.slice(start, start + span).every(r => c.cell(r, 0) === one)); }
+        return mergeMemo.get(id);
+      };
       const lit = group => LEDGER.highlights.some(d => (MR11_GROUPS[group].depts || []).includes(d));
       const sortIcon = key => (LEDGER.sort && LEDGER.sort.key === key ? (LEDGER.sort.dir === 'asc' ? LEDGER_ICONS.up : LEDGER_ICONS.down) : LEDGER_ICONS.both);
       const ariaSort = key => (LEDGER.sort && LEDGER.sort.key === key ? (LEDGER.sort.dir === 'asc' ? 'ascending' : 'descending') : 'none');
@@ -137,6 +159,8 @@
         const fill = FORMWORK_FILL[r.formworkSystem];
         const rowBg = r.isLive ? `${fill ? '' : 'bg-sky-50'} font-semibold` : `${fill ? '' : 'bg-white'}`;
         const position = all.indexOf(r);
+        const gaps = designGaps(r);
+        const gapTip = gaps.length ? `Still missing: ${gaps.map(g => GAP_TEXT[g]).join(' and ')}` : '';
         const cells = cols.map(c => {
           const key = colKey(c);
           let html = key === 'Project Name'
@@ -145,10 +169,15 @@
           if (term && ['Customer', 'Project No', 'Short Name', 'Building Name', 'PIC', 'Countries', 'PO'].includes(key)) html = markTerm(html, term);
           if (key === '#' && r.isLive) html = html.replace('1 (LIVE)', `${position + 1} · LIVE`);
           if (lit(c.group)) html = html.replace('<td class="', '<td class="hl-col ');
+          // The boxes still to be filled glow, and so does the project's name, which is always in view
+          if (glowsAt(key, gaps)) {
+            html = html.replace(/^<td class="/, `<td title="${esc(gapTip)}" class="sf-missing `);
+          }
           if ((c.group === 'design' || c.group === 'shell') && spans.has(rowIndex)) {
-            const span = spans.get(rowIndex);
-            if (span === 0) return '';
-            if (span > 1) html = html.replace(/^<td/, `<td rowspan="${span}" data-merged`);
+            const start = startOf[rowIndex], span = spans.get(start);
+            const merged = span > 1 && merges(c, start, span);
+            if (merged && rowIndex !== start) return '';
+            if (merged) html = html.replace(/^<td/, `<td rowspan="${span}" data-merged`);
           }
           return html;
         }).join('');
@@ -290,14 +319,72 @@
       const totals = ledgerTotals(cols, rows, all);
       return { head, body, totals, count: rows.length };
     }
+    // Excel shows the figures as the page does: 1,000.00, whole numbers for the LME rate, three decimals for the adjustments
+    function formatLedgerNumbers(ws, cols, firstRow) {
+      const area = XLSX.utils.decode_range(ws['!ref']);
+      cols.forEach((c, i) => {
+        const z = colKey(c) === '#' ? '0' : colKey(c) === 'LME Rate (USD)' ? '#,##0' : /^(Aluminium Weight|LME|Freight) Adjusted/.test(colKey(c)) ? '#,##0.000' : '#,##0.00';
+        for (let row = firstRow; row <= area.e.r; row++) {
+          const cell = ws[XLSX.utils.encode_cell({ r: row, c: i })];
+          if (cell && cell.t === 'n') cell.z = z;
+        }
+      });
+    }
+    // The boxes that glow on the page glow in Excel too: a red outline with red fading in from the edges
+    const glowsAt = (key, gaps) => (key === 'Stream' && gaps.includes('stream')) || (key === 'Total Quantity Ordered (m2)' && gaps.includes('quantity')) || (key === 'Project Name' && gaps.length > 0);
+    function ledgerGlowCells(cols, rows, firstRow) {
+      return rows.flatMap((r, y) => { const gaps = designGaps(r); return gaps.length ? cols.flatMap((c, x) => (glowsAt(colKey(c), gaps) ? [XLSX.utils.encode_cell({ r: firstRow + y, c: x })] : [])) : []; });
+    }
+    // The Excel library cannot write colours, so the finished file is opened again (it is a zip) and the
+    // glow is added to those cells of its first sheet. Each keeps its own number format
+    function writeWithGlow(wb, name, cells) {
+      if (!cells.length) { XLSX.writeFile(wb, name); return; }
+      let bytes;
+      try {
+        const zip = XLSX.CFB.read(new Uint8Array(XLSX.write(wb, { bookType: 'xlsx', type: 'array' })), { type: 'array' });
+        const part = path => { const f = XLSX.CFB.find(zip, path); if (!f) throw new Error(`${path} is missing`); return f; };
+        const read = f => new TextDecoder().decode(new Uint8Array(f.content));
+        const put = (f, text) => { f.content = new TextEncoder().encode(text); f.size = f.content.length; };
+        const styles = part('/xl/styles.xml'), sheet = part('/xl/worksheets/sheet1.xml');
+        let css = read(styles), xml = read(sheet);
+        // Adds one entry to a list of the style sheet and gives its number
+        const add = (tag, entry) => {
+          let at = 0;
+          css = css.replace(new RegExp(`<${tag} count="(\\d+)">([\\s\\S]*?)</${tag}>`), (m, n, inner) => { at = Number(n); return `<${tag} count="${at + 1}">${inner}${entry}</${tag}>`; });
+          if (!at) throw new Error(`${tag} is missing`);
+          return at;
+        };
+        const fill = add('fills', '<fill><gradientFill type="path" left="0.5" right="0.5" top="0.5" bottom="0.5"><stop position="0"><color rgb="FFFFFFFF"/></stop><stop position="0.8"><color rgb="FFFFFFFF"/></stop><stop position="1"><color rgb="FFFDA4AF"/></stop></gradientFill></fill>');
+        const side = s => `<${s} style="medium"><color rgb="FFE11D48"/></${s}>`;
+        const border = add('borders', `<border>${['left', 'right', 'top', 'bottom'].map(side).join('')}<diagonal/></border>`);
+        const formats = /<cellXfs[^>]*>([\s\S]*?)<\/cellXfs>/.exec(css)[1].match(/<xf [^>]*?numFmtId="\d+"/g).map(x => /numFmtId="(\d+)"/.exec(x)[1]);
+        const glow = {};
+        const glowing = new Set(cells);
+        xml = xml.replace(/<c r="([A-Z]+\d+)"([^>]*)>/g, (m, ref, rest) => {
+          if (!glowing.delete(ref)) return m;
+          const old = Number((/ s="(\d+)"/.exec(rest) || [0, 0])[1]);
+          if (glow[old] === undefined) glow[old] = add('cellXfs', `<xf numFmtId="${formats[old] || 0}" fontId="0" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFill="1" applyBorder="1"/>`);
+          return `<c r="${ref}"${rest.replace(/ s="\d+"/, '').replace(/^/, ` s="${glow[old]}"`)}>`;
+        });
+        put(styles, css); put(sheet, xml);
+        bytes = new Uint8Array(XLSX.CFB.write(zip, { type: 'array', fileType: 'zip', compression: true }));
+      } catch (err) { console.warn('[mr11] The Excel file was saved without the glow:', err.message); XLSX.writeFile(wb, name); return; }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    }
     function exportMr11View() {
       if (typeof XLSX === 'undefined') { notify('The Excel library is still loading. Please try again in a moment.', 'error'); return; }
       const { head, body, totals, count } = ledgerGrid();
       const ws = XLSX.utils.aoa_to_sheet([head, ...body, totals.map(t => asNumber(t) ?? t)]);
+      formatLedgerNumbers(ws, ledgerView().cols, 1);
       ws['!cols'] = head.map(h => ({ wch: Math.min(40, Math.max(10, h.length + 2)) }));
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, 'MR11 view');
-      XLSX.writeFile(wb, `MR11_view_${DEMO_TODAY}.xlsx`);
+      const { cols, rows } = ledgerView();
+      writeWithGlow(wb, `MR11_view_${DEMO_TODAY}.xlsx`, ledgerGlowCells(cols, rows, 1));
       logActivity(`Exported the MR11 view (${plural(count, 'contract')})`);
       notify(`Exported ${plural(count, 'contract')} with the columns on screen.`, 'success');
     }
@@ -340,7 +427,7 @@
       const flags = rowAttention(r, alerts);
       const comments = (appState.comments[r.key] || []).length;
       const sections = Object.entries(MR11_GROUPS).map(([key, g]) => {
-        const items = cols.filter(c => c.group === key && colKey(c) !== '#').map(c => [colKey(c), htmlText(c.cell(r, all.indexOf(r)))]);
+        const items = cols.filter(c => c.group === key && colKey(c) !== '#').map(c => [colKey(c), cellText(c, r, all.indexOf(r))]);
         return items.length ? `<section><h3>${esc(g.short || 'Project')}</h3><dl>${items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v || '—')}</dd></div>`).join('')}</dl></section>` : '';
       }).join('') + `<section><h3>More figures</h3><dl>${mr11MoreFigures(r).map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`;
       $('mr11-drawer').innerHTML = `<div class="sf-drawer-head">

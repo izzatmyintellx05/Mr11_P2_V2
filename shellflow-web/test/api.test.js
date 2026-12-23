@@ -904,6 +904,16 @@ test('Short names: Planning sets them and BD may change them, up to 5 letters or
   assert.strictEqual(state.data.sections.shortNames.data.shortNames.P1, 'STP2');
 });
 
+test('Other currency: BD picks it for a project, Finance may not, and only three-letter codes are kept', async () => {
+  const bd = await signedInUser('bd.cur@example.com', ['BD']);
+  const finance = await signedInUser('finance.cur@example.com', ['FINANCE']);
+  const put = (who, version, priceCurrencies) => who.call('PUT', '/api/state', { changes: { priceCurrencies: { baseVersion: version, data: { priceCurrencies } } } });
+  assert.deepStrictEqual((await put(finance, 0, { P1: 'SGD' })).data.denied, ['priceCurrencies']);
+  assert.deepStrictEqual((await put(bd, 0, { P1: 'SGD' })).data.saved, ['priceCurrencies']);
+  for (const bad of [{ P1: 'sgd' }, { P1: 'DOLLAR' }, { P1: 5 }, { 'bad key!': 'SGD' }, []]) assert.ok(((await put(bd, 1, bad)).data.invalid || []).length, JSON.stringify(bad));
+  assert.strictEqual((await finance.call('GET', '/api/state')).data.sections.priceCurrencies.data.priceCurrencies.P1, 'SGD');
+});
+
 test('Viacron choices: Production remembers where unmatched short names and units go', async () => {
   const production = await signedInUser('production.vc@example.com', ['PRODUCTION']);
   const planning = await signedInUser('planning.vc@example.com', ['PLANNING']);

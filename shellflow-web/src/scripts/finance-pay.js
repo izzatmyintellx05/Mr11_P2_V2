@@ -30,10 +30,14 @@
         try {
           const res = await fetch('/api/fx', { credentials: 'same-origin' });
           const data = res.ok ? await res.json() : {};
-          if (data.rates && data.date) { FX.rates = data.rates; FX.date = data.date; if (appState.activeTab === 2) window.renderFinanceLines(); }
+          if (data.rates && data.date) { FX.rates = data.rates; FX.date = data.date; if (appState.activeTab === 2) window.renderFinanceLines(); if (appState.activeTab === 9) { renderMarket(); renderMR11PipelineTab(); } }
         } catch { /* the page says there is no rate; Finance can type one */ }
       }
       const dayRate = cur => (cur === 'USD' ? 1 : Number(FX.rates[cur]) || null);
+      // MR11's RM and other-currency prices use the same rates (price-currency.js)
+      window.sfFxRate = dayRate;
+      window.sfFxDate = () => FX.date;
+      window.sfLoadFx = loadRates;
       // A line's currency and rate: the invoice's once issued, else the day's
       function fxOf(idx) {
         const inv = invoices()[idx];

@@ -40,6 +40,8 @@ const SECTION_WRITERS = {
   planning: ['PLANNING'],
   // Each project's short name, across every project. Planning sets it; BD may still change it
   shortNames: ['BD', 'PLANNING'],
+  // The other currency each project's final selling price is also shown in (MR11 table)
+  priceCurrencies: ['BD'],
   // Viacron upload: where Production put Viacron short names (and units) that match no MR11 project
   // (or line), so the next upload puts them there again. Production keeps it
   viacronMap: ['PRODUCTION'],
@@ -334,6 +336,12 @@ const VALIDATORS = {
       || !Object.entries(m).every(([k, v]) => k.length <= 90 && /^[A-Za-z0-9:~-]+$/.test(k) && typeof v === 'string' && /^[A-Z0-9]{0,5}$/.test(v))) fail('Short names must be up to 5 letters or numbers');
     const used = Object.values(m).filter(Boolean);
     if (new Set(used).size !== used.length) fail('Two projects cannot have the same short name');
+  },
+  priceCurrencies(d) {
+    const m = d.priceCurrencies;
+    if (m === undefined) return;
+    if (!m || typeof m !== 'object' || Array.isArray(m) || Object.keys(m).length > 2000
+      || !Object.entries(m).every(([k, v]) => k.length <= 90 && /^[A-Za-z0-9:~-]+$/.test(k) && typeof v === 'string' && /^[A-Z]{3}$/.test(v))) fail('The other currencies are not valid');
   },
   viacronMap(d) {
     const m = d.viacronMap;
