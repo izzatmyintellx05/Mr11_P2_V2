@@ -12,7 +12,10 @@
       const n0 = v => Number(v) || 0;
       const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
       const view = { month: thisMonth(), q: { planning: '', lineProduction: '', lineDispatch: '' }, mode: 'Local' };
-      try { view.mode = localStorage.getItem('sf.dispatchMode') === 'Overseas' ? 'Overseas' : 'Local'; } catch {}
+      // Dispatch shows Local, Overseas or All (both sheets, one under the other). The switch sits in the page's
+      // Ongoing / Past / All bar (dispatch-logs.js puts it there, 23 Dec 2026)
+      const MODES = ['Local', 'Overseas', 'All'];
+      try { const m = localStorage.getItem('sf.dispatchMode'); view.mode = MODES.includes(m) ? m : 'Local'; } catch {}
       // Overseas sheet: which day columns are typed into, dispatched (left the warehouse) or sailed (left the port)
       view.days = 'dispatched';
       try { view.days = localStorage.getItem('sf.dispatchDays') === 'sailed' ? 'sailed' : 'dispatched'; } catch {}
@@ -318,10 +321,15 @@
       }
       function render(t, box) {
         if (view.autoMonth !== false && view.month !== thisMonth()) view.month = thisMonth();
+        // All: the Local sheet, then the Overseas one; their columns differ, so they stay two tables
+        if (t.modes && view.mode === 'All' && !t.sub) {
+          box.innerHTML = '<div data-dt-sub="Local" class="space-y-3"></div><div data-dt-sub="Overseas" class="space-y-3 sf-dt-sub2"></div>';
+          ['Local', 'Overseas'].forEach(m => { view.mode = m; try { render({ ...t, sub: m }, box.querySelector(`[data-dt-sub="${m}"]`)); } finally { view.mode = 'All'; } });
+          return true;
+        }
         const editable = can(...t.roles);
         const q = (view.q[t.id] || '').trim().toLowerCase();
         let rows = t.rows ? t.rows() : allLines();
-        const counts = { Local: rows.filter(r => modeOf(r) === 'Local').length, Overseas: rows.filter(r => modeOf(r) === 'Overseas').length };
         if (t.modes) rows = rows.filter(r => modeOf(r) === view.mode);
         // A project shows in Production only after Planning releases it (meeting-features.js)
         if (t.id === 'lineProduction' && typeof window.mfReleased === 'function') rows = rows.filter(window.mfReleased);
@@ -351,10 +359,9 @@
           return `<tr class="sf-dt-row ${first ? 'sf-dt-first' : ''}">${cols.map(c => cell(t, c, r, editable, first)).join('')}</tr>`;
         }).join('');
         const foot = rows.length ? `<tr class="sf-dt-total">${cols.map((c, i) => (i === 0 ? `<td class="sf-dt-stick">Total</td>` : `<td class="sf-dt-num">${c.sum ? fmtNum(sum(c, rows)) : ''}</td>`)).join('')}</tr>` : '';
-        const modes = t.modes ? `<div class="sf-seg sf-dt-modes" role="tablist" aria-label="Local or overseas projects">${['Local', 'Overseas'].map(m => `<button type="button" role="tab" data-dt-mode="${m}" aria-selected="${view.mode === m}" aria-pressed="${view.mode === m}">${m} projects <span class="sf-dt-count">${counts[m]}</span></button>`).join('')}</div>` : '';
         const keep = document.activeElement && box.contains(document.activeElement) && document.activeElement.matches('[data-dt-q]');
         const title = t.modes ? `${view.mode} projects` : t.title;
-        box.innerHTML = `${modes}<div class="flex flex-wrap items-center justify-between gap-3">
+        box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-3">
             <div><h3 class="text-sm font-bold text-slate-900">${esc(title)}${window.tip ? tip([t.note, t.rows ? '' : 'Grey figures are estimates.'].filter(Boolean).join(' ')) : ''}</h3><p class="text-xs text-slate-500" data-keep-text>${projects.size} ${projects.size === 1 ? 'project' : 'projects'}${t.rows ? '' : ` · ${plural(rows.length, 'line')}`}${editable ? '' : ' · View only'}</p></div>
             <div class="flex flex-wrap items-center gap-2">
               ${t.tools ? t.tools() : ''}
@@ -370,7 +377,14 @@
       window.renderAllProjectTable = (t, box) => (TABLES[t.key] ? render({ id: t.key, ...TABLES[t.key] }, box) : false);
       const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id]) render({ id, ...TABLES[id] }, box); };
       // For the tools drawer (dept-tools.js)
-      window.sfDeptTables = { tables: TABLES, view, redraw };
+      // The Local / Overseas / All switch, for the bar at the top of the Dispatch page
+      const modeBar = () => {
+        const lines = allLines();
+        // Projects, like Ongoing / Past beside it (a project with local and overseas lines counts in both)
+        const n = m => new Set(lines.filter(r => modeOf(r) === m).map(r => (r.isLive ? 'LIVE' : r.key))).size;
+        return `<div class="mf-seg" role="group" aria-label="Local or overseas projects" data-dt-modebar>${MODES.map(m => `<button type="button" data-dt-mode="${m}" aria-pressed="${view.mode === m}">${m}${m === 'All' ? '' : ` (${n(m)})`}</button>`).join('')}</div>`;
+      };
+      window.sfDeptTables = { tables: TABLES, view, redraw, modeBar };
       // For the stock and movement card (dispatch-stock.js)
       window.sfStock = { lines: () => allLines(), entryOf, modeOf, lineSailed, inWarehouse, atPort,
         // For the Containers card (dispatch-logs.js): every line that can be changed, whatever the header's scope
@@ -528,7 +542,7 @@
       document.addEventListener('click', e => {
         const m = e.target.closest && e.target.closest('[data-dt-mode]');
         if (m) {
-          view.mode = m.dataset.dtMode;
+          view.mode = MODES.includes(m.dataset.dtMode) ? m.dataset.dtMode : 'Local';
           try { localStorage.setItem('sf.dispatchMode', view.mode); } catch {}
           redraw('lineDispatch');
           return;

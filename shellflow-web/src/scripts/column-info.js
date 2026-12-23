@@ -36,7 +36,7 @@
         [['lineDispatch'], 'shippedM2', 'Total m² dispatched on this line so far, over all months.'],
         [['lineDispatch'], 'Dispatched Previous Months', 'Cumulative dispatched minus the month shown.'],
         [['lineDispatch'], 'Current Dispatched (Month)', 'm² dispatched on this line in the month shown: the sum of its day columns (Overseas: plus a month figure typed before the sheet had day columns).'],
-        [['lineDispatch'], '#day', "m² dispatched on this line on this day: it left the warehouse. Type lorries and other transport here; a container's m² is added by itself on the day it left the warehouse (Containers, below)."],
+        [['lineDispatch'], '#day', "m² dispatched on this line on this day: it left the warehouse. Type lorries and other transport here; a container's m² is added by itself on the day it left the warehouse (Containers, below). A local container goes by road to site, so there is no sailing."],
         [['lineDispatch'], '#oday', "m² dispatched on this line on this day (left the warehouse). Overseas goods always go by container, so this comes from the Containers card below: each container's m² on the day it left the warehouse."],
         [['lineDispatch'], '#sday', "m² of this line that sailed on this day (left the port), from the Containers card below: each container's m² on its ATD. The latest day with m² sailed becomes the line's ATD."],
         [['lineDispatch'], 'In Warehouse', 'm² manufactured but not dispatched yet: Manufactured Total minus Cumulative Dispatched. A minus figure means more is entered as dispatched than as manufactured.'],
