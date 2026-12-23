@@ -196,7 +196,8 @@ const VALIDATORS = {
         const ok = type.length > 0 && type.length <= 80 && p && typeof p === 'object' && !Array.isArray(p)
           && ['Variable', 'Fixed', 'Freeze'].includes(p.lmeMode)
           && (p.lmeBase === null || p.lmeBase === undefined || (isNum(p.lmeBase) && p.lmeBase >= 0 && p.lmeBase <= 100000))
-          && amount(p.freezeAdj) && amount(p.aluminium) && amount(p.freight);
+          && amount(p.freezeAdj) && amount(p.aluminium) && amount(p.freight)
+          && (p.lmeDate === undefined || p.lmeDate === '' || (typeof p.lmeDate === 'string' && DATE.test(p.lmeDate)));
         if (!ok) fail('Pricing by product type is not valid');
       });
     }

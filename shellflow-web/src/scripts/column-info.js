@@ -116,6 +116,7 @@
         [/^Payment terms - Type/, 'How this part is paid: Advance, CAD, LC or TT.'],
         ['Selling Price (USD)', "The line's selling price, in USD per m²."],
         ['LME', 'How the LME is set for this line.'],
+        ['LME Fixed / Frozen Date', 'The day BD set the LME to Fixed or Freeze, logged by the system. Blank while the LME is Variable, or if it was fixed before this date was kept.'],
         ['LME Rate (USD)', 'Contract LME rate, in USD per metric tonne.'],
         ['Incoterms', 'Delivery terms, e.g. FOB or CIF.'],
         ['Props, WPB, Waler, Acc (USD)', 'Rate for the props, WPB, waler and accessories MFE supplies, in USD per m².'],
