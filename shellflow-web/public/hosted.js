@@ -1005,6 +1005,18 @@
     $id('role-select').parentElement.classList.add('hidden');
     document.querySelectorAll('[onclick="resetAllDemoData()"],[onclick="downloadStandaloneHTML()"]').forEach(el => el.classList.add('hidden'));
     setInterval(poll, 15000);
+    // A section the server changed itself (the LME price read or put back, app.js) is taken in at once:
+    // the check for changes waits while the page has unsaved work, and a save on top of the old version
+    // would clash. Not while this page has its own unsaved change to that section; true when taken in.
+    window.sfTakeSection = (name, sec) => {
+      if (!sec || typeof sec !== 'object' || !Number.isInteger(sec.version) || swapping) return false;
+      if (seen[name] === sec.version) return true;
+      const now = snapshotStrings();
+      if (name in now && now[name] !== sentSnapshot[name]) return false;
+      const mine = localize({ [name]: sec });
+      if (Object.keys(mine).length) applySections(mine);
+      return true;
+    };
     try {
       const { user } = await api('/me');
       await startSession(user);

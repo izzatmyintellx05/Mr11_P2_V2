@@ -206,12 +206,17 @@ const VALIDATORS = {
   lineProduction: d => checkLineTrack(d, 'lineProduction'),
   lineDispatch: d => checkLineTrack(d, 'lineDispatch'),
   lineSite: d => checkLineTrack(d, 'lineSite'),
-  // The rules are administrators' only. They carry the system LME cash price (USD/MT), keyed in daily
+  // The rules are administrators' only. They carry the system LME cash price (USD/MT), read automatically
+  // each day (server/lme.js) or keyed in by an administrator
   rules(d) {
     const l = d.lmeCash;
     if (l === undefined || l === null) return;
     if (typeof l !== 'object' || Array.isArray(l) || !isNum(l.value) || l.value <= 0 || l.value > 100000 || !DATE.test(String(l.date || ''))
-      || !isText(l.by, 120) || (l.prev !== undefined && l.prev !== null && !isNum(l.prev))) fail('The LME cash price is not valid');
+      || !isText(l.by, 120) || (l.prev !== undefined && l.prev !== null && !isNum(l.prev))
+      // Read automatically (server/lme.js): auto, and the Malaysian day it was last confirmed as the latest
+      || (l.auto !== undefined && typeof l.auto !== 'boolean') || (l.checked !== undefined && !DATE.test(String(l.checked)))
+      // An administrator's override: the day of the LME price it replaced
+      || (l.basis !== undefined && !DATE.test(String(l.basis)))) fail('The LME cash price is not valid');
   },
   projects(d) {
     const list = Array.isArray(d.projects) ? d.projects : d.projects === undefined ? [] : fail('projects must be a list');

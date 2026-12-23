@@ -706,7 +706,7 @@
        Calm forms: every field on the steps has the same height, corner, label and
        spacing; fields inside tables stay compact.
        ===================================================================== */
-    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *):not(.sf-lc-slot *):not(.sf-lc-count *) {
+    main .step-panel :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea):not(td *):not(th *):not(.sf-lc-slot *):not(.sf-lc-count *):not(.sf-lmebar *) {
       min-height: 40px; padding: 8px 12px; border: 1px solid var(--joint); border-radius: 8px; background: var(--face); color: var(--ink); font-size: 14px; line-height: 1.4; box-shadow: 0 1px 1px rgba(28, 29, 26, 0.03);
     }
     main .step-panel textarea:not(td *) { min-height: 96px; resize: vertical; }
@@ -1101,6 +1101,27 @@
 
     /* LME cash price, shown read-only on the BD card (keyed in by an administrator) */
     .sf-lme-view { padding: 8px 12px; border: 1px dashed var(--joint); border-radius: 8px; background: var(--panel); font-size: 12.5px; color: var(--ink); }
+    /* The LME cash price strip beside Ongoing / Past / All on the Master Schedule; its inputs and
+       button share one height (34px, the site minimum) so they line up; the Rules page row uses 40px */
+    .mf-viewbar-main { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .sf-lmebar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 4px 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--face); font-size: 12px; color: var(--ink-2); }
+    .sf-lmebar:empty { display: none; }
+    .sf-lmebar-title { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--ink); }
+    .sf-lmebar-chip { padding: 3px 8px; border: 1px solid var(--joint); border-radius: 6px; background: var(--panel); }
+    .sf-lmebar-chip span { color: var(--ink-3); }
+    .sf-lmebar-chip strong { font-variant-numeric: tabular-nums; color: var(--ink); }
+    .sf-lmebar-src { color: var(--ink-3); font-size: 11.5px; }
+    .sf-lmebar-edit { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .sf-lmebar-edit .sf-btn { height: 34px; display: inline-flex; align-items: center; }
+    .sf-lmebar-revert { width: 34px; justify-content: center; padding: 0; }
+    .sf-lmebar-revert:disabled { opacity: 0.4; cursor: default; }
+    /* An administrator types over the figure itself */
+    .sf-lmebar-cash { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: text; }
+    .sf-lmebar-cash input { width: 90px; height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .sf-lmebar-cash input:focus { outline: none; border-color: var(--verd); box-shadow: 0 0 0 2px var(--verd-tint); }
+    /* Typed but not yet updated */
+    .sf-lmebar-cash input.is-draft { border-color: var(--ochre); background: var(--ochre-tint); }
+    .sf-lmebar-src.is-override { color: var(--ochre); font-weight: 600; }
     .sf-lme-stale { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--oxide-tint); color: var(--oxide); font-size: 11px; font-weight: 700; }
 
     /* BD price card: LME, aluminium and freight by product type (mr11-lines.js). The blocks take the
@@ -1200,7 +1221,7 @@
     .mf-ceo-mtbl .mf-split { border-left: 2px solid #2F6B5E; }
     .mf-ceo-bars { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; align-items: end; padding: 6px 0 10px; }
     .mf-ceo-bar { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; }
-    .mf-ceo-bar strong { font-family: var(--font-mono, ui-monospace, monospace); color: var(--ink-1, #1C1C1A); }
+    .mf-ceo-bar strong { font-variant-numeric: tabular-nums; color: var(--ink-1, #1C1C1A); }
     .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
     .mf-ceo-col { width: 100%; max-width: 56px; height: 110px; display: flex; align-items: flex-end; background: var(--face); border-radius: var(--radius); overflow: hidden; }
     .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }

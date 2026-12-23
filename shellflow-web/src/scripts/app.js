@@ -1458,7 +1458,7 @@
       appState.ncaVersions.forEach(v => {
         if (ncaCounts(v) && v.version > 1 && daysBetween(v.decidedAt || v.date, DEMO_TODAY) <= 14) add('NCA_CHANGED', 'HIGH', v.version, null, `NCA v${v.version} saved at ${fmtNum(v.qty)} m². Check your plans.`, 1);
       });
-      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, null, `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. Key in today's price under Rates & LME on the Master Schedule.`, 9);
+      if (lmeCashStale()) add('LME_STALE', 'MEDIUM', `${appState.lmeCash?.date || 'none'}-${DEMO_TODAY}`, null, `LME cash price was last set on ${appState.lmeCash?.date || 'no date'}. The automatic reading has not updated it today: an administrator can key in today's price on the Master Schedule, beside Ongoing / Past / All.`, 9);
       if (!appState.lmeHasRate) add('LME_NO_RATE', 'MEDIUM', 'LIVE', null, `${appState.projectName}: a tower has Variable LME with no contract LME rate`, 1);
       appState.updates.forEach((u, i) => {
         if (!u.ref && u.kind !== 'NOTE' && u.kind !== 'PROCESSED') add('EVIDENCE_MISSING', 'LOW', `${u.when}-${i}`, labelToCode(u.who) ? reminderDepts(labelToCode(u.who)) : [], `${u.kind} update on ${u.row} has no source`, 11);
@@ -1905,59 +1905,126 @@
           <div class="flex items-center justify-between"><h3 class="text-sm font-bold text-slate-900">Exchange Rates (1 USD)</h3>${badge}</div>
           <div class="flex flex-wrap gap-2">${shown.map(([c, v]) => `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">${c}</span> <strong class="font-mono">${fmtNum(v, 4)}</strong></div>`).join('')}</div>
           <p class="text-[11px] text-slate-500">${day ? `European Central Bank, ${esc(day)}. The RM and other-currency prices use these.` : 'No exchange rates yet, so these are sample figures.'}</p>
-        </div>
-        <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-4 space-y-2 text-xs">${lmeCashPanel('lme-cash')}</div>`;
+        </div>`;
     }
-    // LME cash price: one system figure, keyed in by an administrator each day. The same panel shows
-    // on the Rules (Admin) page and under Master Schedule > Tools > Rates & LME; prefix keeps ids apart.
-    function lmeCashStale() { return !appState.lmeCash?.date || appState.lmeCash.date < DEMO_TODAY; }
-    function lmeCashPanel(prefix) {
+    // LME cash price: one system figure, read automatically from the LME official prices (server/lme.js).
+    // An administrator can override it by typing over the figure, and put the LME price back with the
+    // revert button. The same strip shows beside Ongoing / Past / All on the Master Schedule and on the
+    // Rules (Admin) page; prefix keeps the ids apart.
+    function lmeCashAbout(lme) {
+      return lme.auto
+      ? `The LME official aluminium cash price for ${lme.date}, read automatically from Westmetall's table of LME prices${lme.checked ? ` (last checked ${lme.checked})` : ''}. If the reading stops working, an administrator can key the price in. Every project's Variable LME uses it.`
+      : `Typed in by ${lme.by || 'an administrator'} on ${lme.date || 'an unknown day'}, over the LME price${lme.basis ? ` of ${lme.basis}` : ''}. It stays until the LME publishes a newer price, or an administrator puts the LME price back with the revert button. Every project's Variable LME uses it.`;
+    }
+    // Up to date when it is today's, or when today's automatic reading confirmed it is still the
+    // latest (the LME settles in the London afternoon, so a Malaysian morning has the day before's)
+    function lmeCashStale() { const l = appState.lmeCash; return !l?.date || (l.date < DEMO_TODAY && l.checked !== DEMO_TODAY); }
+    // The server reads the LME official price (server/lme.js) when a page asks, at most hourly; a new
+    // price comes back with the page's usual check for changes. Hosted only, once signed in.
+    var lmeAskedAt = 0; // var: a page may draw before this line has run
+    // Asks the server; the rules section it sends back is taken in at once (hosted.js sfTakeSection)
+    async function askLme(body) {
+      const res = await fetch('/api/lme/refresh', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.rules && typeof window.sfTakeSection === 'function') window.sfTakeSection('rules', data.rules);
+      return { ok: res.ok, data };
+    }
+    function refreshLmeCash() {
+      if (!window.SHELLFLOW_HOSTED || !appState.me || Date.now() - lmeAskedAt < 30 * 60000) return;
+      lmeAskedAt = Date.now();
+      askLme().catch(() => {});
+    }
+    // The revert button's icon (an arrow turning back), drawn here so it needs no icon redraw
+    const LME_REVERT_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
+    // The strip: the figure for everyone. An administrator types over the figure to override it
+    // (Enter or Update), and the revert button puts the LME price back
+    // What an administrator has typed but not yet updated, by strip: the strip can redraw (the box
+    // losing focus redraws the page), and the typed price must survive it
+    var lmeDrafts = {}; // var: a page may draw before this line has run
+    window.lmeDraft = (prefix, el) => { lmeDrafts[prefix] = el.value; el.classList.toggle('is-draft', el.value !== String(appState.lmeCash?.value ?? '')); };
+    window.lmeDraftKey = (prefix, e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveLmeCash(prefix); }
+      if (e.key === 'Escape') { delete lmeDrafts[prefix]; e.target.value = appState.lmeCash?.value ?? ''; e.target.classList.remove('is-draft'); }
+    };
+    function lmeCashBar(prefix = 'mr11-lme') {
       const lme = appState.lmeCash || {};
       const cash = Number(lme.value) || 0;
       const change = cash - (Number(lme.prev) || cash);
-      // Keep what an administrator is typing when the page redraws
-      const draft = id => { const el = $(id); return el && document.activeElement === el ? el.value : null; };
-      return `<div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-900">LME Aluminium cash price (USD/MT)</h3>${lmeCashStale() ? '<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800">NOT UPDATED TODAY</span>' : ''}</div>
-          <div class="flex flex-wrap gap-2">
-            <div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Cash</span> <strong class="font-mono">${fmtNum(cash, 0)}</strong></div>
-            ${Number.isFinite(lme.prev) ? `<div class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200"><span class="text-slate-500">Change</span> <strong class="font-mono ${change >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${change >= 0 ? '+' : ''}${fmtNum(change, 0)}</strong></div>` : ''}
-          </div>
-          <p class="text-[11px] text-slate-500">Keyed in by an administrator each day. Last set ${esc(lme.date || 'never')}${lme.by ? ` by ${esc(lme.by)}` : ''}. Every project's Variable LME uses it.</p>
-          ${isAdmin() ? `<div class="flex flex-wrap items-end gap-2 pt-1">
-            <label class="font-semibold text-slate-700">Today's cash price<input id="${prefix}-input" type="number" min="1" step="0.5" value="${esc(draft(`${prefix}-input`) ?? cash)}" class="mt-1 block w-28 px-2.5 py-1.5 border border-slate-300 rounded-lg font-mono"></label>
-            <label class="font-semibold text-slate-700">Date<input id="${prefix}-date" type="date" value="${esc(draft(`${prefix}-date`) ?? DEMO_TODAY)}" class="mt-1 block px-2.5 py-1.5 border border-slate-300 rounded-lg"></label>
-            <button type="button" onclick="saveLmeCash('${prefix}')" class="sf-btn sf-btn-sm sf-primary">Save LME price</button>
-          </div>` : ''}`;
+      const admin = isAdmin();
+      const shown = Number.isFinite(lme.value) ? String(lme.value) : '';
+      const typed = lmeDrafts[prefix];
+      const value = typed ?? shown;
+      // Pressing a button must not take focus from the box first: that would redraw the strip
+      // under the pointer, and the click would be lost
+      const keep = 'onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()"';
+      const cashChip = admin
+        ? `<label class="sf-lmebar-chip sf-lmebar-cash"><span>Cash</span><input id="${prefix}-input" type="number" min="1" step="0.5" inputmode="decimal" class="${typed !== undefined && typed !== shown ? 'is-draft' : ''}" value="${esc(value)}" aria-label="LME cash price, USD per tonne: type a price to override it, then Update (Esc cancels)" title="Type a price to override the LME price, then press Update or Enter. Esc cancels." onfocus="this.select()" onmouseup="event.preventDefault()" oninput="lmeDraft('${prefix}', this)" onkeydown="lmeDraftKey('${prefix}', event)" onchange="event.stopPropagation()"></label>`
+        : `<span class="sf-lmebar-chip"><span>Cash</span> <strong>${Number.isFinite(lme.value) ? fmtNum(cash, 0) : '—'}</strong></span>`;
+      const src = !lme.date ? '' : lme.auto ? `LME ${esc(lme.date)}` : `Override, set ${esc(lme.date)}`;
+      return `<span class="sf-lmebar-title">LME Aluminium cash (USD/MT)${tip(lmeCashAbout(lme), 'LME cash price')}</span>
+        ${cashChip}
+        ${Number.isFinite(lme.prev) ? `<span class="sf-lmebar-chip"><span>Change</span> <strong class="${change >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${change >= 0 ? '+' : ''}${fmtNum(change, 0)}</strong></span>` : ''}
+        ${src ? `<span class="sf-lmebar-src${lme.auto ? '' : ' is-override'}">${src}</span>` : ''}
+        ${lmeCashStale() ? '<span class="sf-lme-stale">Not updated today</span>' : ''}
+        ${admin ? `<span class="sf-lmebar-edit">
+          <button type="button" ${keep} onclick="saveLmeCash('${prefix}')" class="sf-btn sf-btn-sm sf-primary">Update</button>
+          <button type="button" ${keep} onclick="revertLmeCash()" class="sf-btn sf-btn-sm sf-lmebar-revert" ${lme.auto ? 'disabled title="This is already the LME price"' : 'title="Put the LME price back"'} aria-label="Put the LME price back">${LME_REVERT_ICON}</button>
+        </span>` : ''}`;
     }
-    // The Rules (Admin) page: the easiest place for an administrator to key it in each day
+    window.renderLmeBar = function () {
+      refreshLmeCash();
+      const box = $('mr11-lme-bar');
+      if (!box || box.contains(document.activeElement) && document.activeElement.matches('input')) return;
+      box.innerHTML = lmeCashBar('mr11-lme');
+    };
+    // The Rules (Admin) page shows the same strip
     function renderRulesLme() {
+      refreshLmeCash();
       const box = $('rules-lme');
       if (!box || box.contains(document.activeElement) && document.activeElement.matches('input')) return;
-      box.innerHTML = lmeCashPanel('rules-lme-cash');
+      box.innerHTML = `<div class="sf-lmebar">${lmeCashBar('rules-lme')}</div>`;
     }
-    function saveLmeCash(prefix = 'lme-cash') {
+    // An administrator's override: today's date, and the day of the LME price it replaces, so the
+    // next newer LME price takes over again (server/lme.js)
+    function saveLmeCash(prefix = 'mr11-lme') {
       if (!guard(['ADMIN'], 'set the LME cash price')) return;
       const value = Math.round((parseFloat($(`${prefix}-input`).value) || 0) * 100) / 100;
-      const date = $(`${prefix}-date`).value;
       if (!(value > 0) || value > 100000) { notify('Enter the LME cash price in USD per metric tonne, for example 2650.', 'error'); return; }
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { notify('Enter the date of the price.', 'error'); return; }
+      Object.keys(lmeDrafts).forEach(k => delete lmeDrafts[k]);
       const old = appState.lmeCash || {};
-      appState.lmeCash = { value, prev: Number.isFinite(old.value) ? old.value : null, date, by: (appState.me && appState.me.name) || ROLES[appState.role] };
-      logActivity(`LME cash price set to ${fmtNum(value)} USD/MT for ${date}${Number.isFinite(old.value) ? ` (was ${fmtNum(old.value)})` : ''}`);
+      if (value === Number(old.value)) { document.activeElement?.blur?.(); window.renderLmeBar(); renderRulesLme(); notify('That is already the LME cash price.', 'info'); return; }
+      const basis = old.auto ? old.date : old.basis;
+      appState.lmeCash = { value, prev: Number.isFinite(old.value) ? old.value : null, date: DEMO_TODAY, by: (appState.me && appState.me.name) || ROLES[appState.role], ...(basis ? { basis } : {}) };
+      logActivity(`LME cash price overridden: ${fmtNum(value)} USD/MT${Number.isFinite(old.value) ? ` (was ${fmtNum(old.value)})` : ''}`);
       document.activeElement?.blur?.();
       recalculateCommercial();
       renderMarket();
       renderRulesLme();
-      notify(`LME cash price saved: ${fmtNum(value)} USD/MT. Variable LME prices now use it.`, 'success');
+      window.renderLmeBar();
+      notify(`LME cash price updated to ${fmtNum(value)} USD/MT. Variable LME prices now use it.`, 'success');
       refreshAll();
+    }
+    // The revert button: the server puts the LME price back, and the page loads it straight away
+    async function revertLmeCash() {
+      if (!guard(['ADMIN'], 'put the LME price back')) return;
+      if (!window.SHELLFLOW_HOSTED) { notify('The LME price is read on the hosted site only.', 'error'); return; }
+      Object.keys(lmeDrafts).forEach(k => delete lmeDrafts[k]);
+      document.activeElement?.blur?.();
+      try {
+        const { ok, data } = await askLme({ revert: true });
+        if (!ok) { notify(data.error || 'The LME price could not be put back.', 'error'); return; }
+        logActivity(`LME cash price put back to the LME price of ${data.date}`);
+        notify('The LME price is back.', 'success');
+      } catch { notify('The LME price could not be put back. Please check the connection.', 'error'); }
     }
     // The BD card shows the figure read-only, with when it was set
     function renderLmeCashView() {
+      refreshLmeCash();
       const el = $('bd-lme-cash-view');
       if (!el) return;
       const lme = appState.lmeCash || {};
       el.innerHTML = `<strong class="font-mono">${Number.isFinite(lme.value) ? fmtNum(lme.value) : '—'}</strong> <span class="text-slate-500">set ${esc(lme.date || 'never')}</span>${lmeCashStale() ? ' <span class="sf-lme-stale">not updated today</span>' : ''}`;
-      el.title = 'A system figure an administrator keys in each day, on the Rules (Admin) page.';
+      el.title = lmeCashAbout(lme);
     }
 
     // =========================================================================

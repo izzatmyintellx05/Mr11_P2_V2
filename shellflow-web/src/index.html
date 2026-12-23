@@ -372,7 +372,7 @@
               </div>
 
               <div>
-                <!-- A system figure an administrator keys in each day (Master Schedule > Rates & LME), not BD -->
+                <!-- A system figure an administrator keys in each day (Master Schedule, beside Ongoing / Past / All), not BD -->
                 <span class="sf-bd-label">LME cash price today ($/MT)</span>
                 <div id="bd-lme-cash-view" class="sf-lme-view" role="status"></div>
               </div>
@@ -1099,7 +1099,7 @@
                   <button type="button" onclick="setMr11Zoom(5)" aria-label="Zoom in">+</button>
                 </div>
                 <button type="button" class="sf-btn sf-btn-sm" data-mr11="panel" id="mr11-panel-btn" aria-controls="mr11-panel" aria-pressed="true">View &amp; filters</button>
-                <button type="button" class="sf-btn sf-btn-sm" data-mr11="rates" id="mr11-rates-btn" aria-controls="mr11-rates" aria-pressed="false">Rates &amp; LME</button>
+                <button type="button" class="sf-btn sf-btn-sm" data-mr11="rates" id="mr11-rates-btn" aria-controls="mr11-rates" aria-pressed="false">Exchange rates</button>
                 <button type="button" class="sf-btn sf-btn-sm" data-mr11="freeze" id="mr11-freeze-btn" aria-pressed="true" title="Keep the project name on screen while scrolling sideways">Freeze project</button>
                 <button type="button" class="sf-btn sf-btn-sm" data-mr11="density" id="mr11-density-btn" aria-pressed="false" title="Fit more rows on screen">Compact rows</button>
                 <details class="sf-menu" id="mr11-views-menu"><summary class="sf-btn sf-btn-sm">Saved views</summary><div class="sf-menu-pop" id="mr11-views"></div></details>
@@ -1367,7 +1367,7 @@
     <!-- PHASE 2: RULES (ADMIN) -->
     <!-- ========================================================================= -->
     <section id="step-panel-14" class="step-panel space-y-6 hidden">
-      <!-- The daily LME cash price (app.js, lmeCashPanel); also under Master Schedule > Tools > Rates & LME -->
+      <!-- The LME cash price strip (app.js, lmeCashBar); also on the Master Schedule, beside Ongoing / Past / All -->
       <div id="rules-lme" class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3 text-xs"></div>
       <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
         <div class="border-b border-slate-100 pb-3">

@@ -11,6 +11,7 @@ const { createStore } = require('./store');
 const { ALERT_RULES, alertRuleDepts } = require('./alert-rules');
 const { createMailer } = require('./mailer');
 const { handleReport, sendDigest } = require('./alert-mail');
+const lmePrice = require('./lme');
 const { MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, newEntries, mergeList, mergeComments } = require('./sections');
 const changeLog = require('./change-log');
 // Documents a department may attach: PDF, pictures, Office files, CSV and drawings, up to 3 MB each
@@ -61,6 +62,8 @@ function createApp(options = {}) {
     if (!r.ok) throw new Error(`answered ${r.status}`);
     return r.json();
   });
+  // The LME aluminium cash price (server/lme.js); tests pass their own
+  const lmeSource = options.lmeSource || lmePrice.fetchLme;
   const production = env.NODE_ENV === 'production';
   const onVercel = !!env.VERCEL;
 
@@ -460,6 +463,34 @@ function createApp(options = {}) {
       } catch (err) { console.warn('[shellflow] The exchange rates could not be read:', err.message); }
     }
     res.json({ rates: fx.rates, date: fx.date });
+  });
+  // The LME aluminium cash price, read for everyone: a page asks now and then, the table is read at
+  // most once an hour, and a newer price is saved into the rules section (where an administrator's
+  // override also goes). Pages pick it up with their usual check for changes. { revert: true } from
+  // an administrator drops the override and puts the LME price back.
+  let lme = { at: 0, tried: 0, read: null };
+  api.post('/lme/refresh', signedIn, async (req, res, next) => {
+    try {
+      const now = Date.now();
+      if (now - lme.at > 3600000 && now - lme.tried > 5 * 60000) {
+        lme.tried = now;
+        try {
+          const read = await lmeSource();
+          if (read && /^\d{4}-\d{2}-\d{2}$/.test(String(read.date)) && read.cash > 0) lme = { at: now, tried: now, read };
+        } catch (err) { console.warn('[shellflow] The LME price could not be read:', err.message); }
+      }
+      const revert = !!(req.body && req.body.revert);
+      if (revert && !canWrite('rules', req.user)) return res.status(403).json({ error: 'Only an administrator can change the LME price.' });
+      if (!lme.read) return revert ? res.status(503).json({ error: 'The LME price could not be read just now. Please try again in a few minutes.' }) : res.json({ ok: false });
+      const today = changeLog.malaysia(now).day;
+      const outcome = await store.updateSections(current => {
+        const stored = (current.rules && current.rules.data) || {};
+        const next = lmePrice.mergeLme(revert ? null : stored.lmeCash, lme.read, today);
+        return { changes: next ? { rules: { ...stored, lmeCash: next } } : {}, result: { changed: !!next } };
+      });
+      // The rules section as saved, so the page can take it in at once (hosted.js sfTakeSection)
+      return res.json({ ok: true, changed: outcome.result.changed, date: lme.read.date, rules: outcome.sections.rules || null });
+    } catch (err) { return next(err); }
   });
   api.get('/state', signedIn, async (req, res, next) => {
     try {
