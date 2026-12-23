@@ -861,8 +861,12 @@ test('Dispatch follow-up: the lorry log takes local or outstation lorries, and o
   const ct = { id: 'ct-1', project: 'P9', name: 'Harbour Tower', booking: 'MAERSK-1', container: 'MSKU1234567', size: '40ft', m2: 220, vessel: 'V1', pod: 'Chennai', etd: '2026-12-10', note: '', by: 'D' };
   assert.deepStrictEqual((await bd.call('PUT', '/api/state', { changes: { containers: { baseVersion: 0, data: { containers: [ct] } } } })).data.denied, ['containers']);
   assert.deepStrictEqual((await dispatch.call('PUT', '/api/state', { changes: { containers: { baseVersion: 0, data: { containers: [ct] } } } })).data.saved, ['containers']);
-  for (const bad of [{ size: '10ft' }, { booking: '' }, { m2: -1 }, { etd: 'soon' }, { container: 'x'.repeat(41) }]) {
-    const res = await dispatch.call('PUT', '/api/state', { changes: { containers: { baseVersion: 1, data: { containers: [{ ...ct, ...bad }] } } } });
+  // Containers on a line (23 Dec 2026): a local container needs no freight booking; it cannot sail before it leaves the warehouse
+  const local = { ...ct, id: 'ct-2', mode: 'Local', booking: '', line: 'L1', lineName: 'Stream 1', sent: '2026-12-11', atd: '', delivered: '2026-12-12', haulier: 'KL Haulage', truck: 'WXY 1234', dest: 'Harbour Tower site' };
+  const linked = { ...ct, mode: 'Overseas', line: 'L1', sent: '2026-12-09', atd: '2026-12-12' };
+  assert.deepStrictEqual((await dispatch.call('PUT', '/api/state', { changes: { containers: { baseVersion: 1, data: { containers: [linked, local] } } } })).data.saved, ['containers']);
+  for (const bad of [{ size: '10ft' }, { booking: '' }, { m2: -1 }, { etd: 'soon' }, { container: 'x'.repeat(41) }, { mode: 'Air' }, { sent: 'today' }, { sent: '2026-12-13' }, { sent: '' }, { delivered: '2026-12-12' }, { truck: 'x'.repeat(41) }]) {
+    const res = await dispatch.call('PUT', '/api/state', { changes: { containers: { baseVersion: 2, data: { containers: [{ ...linked, ...bad }] } } } });
     assert.ok((res.data.invalid || []).length, JSON.stringify(bad));
   }
   const state = await dispatch.call('GET', '/api/state');
