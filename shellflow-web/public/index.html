@@ -1200,6 +1200,8 @@
     .sf-lmebar-cash { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: text; }
     .sf-lmebar-cash input { width: 90px; height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
     .sf-lmebar-cash input:focus { outline: none; border-color: var(--verd); box-shadow: 0 0 0 2px var(--verd-tint); }
+    /* Typed but not yet updated */
+    .sf-lmebar-cash input.is-draft { border-color: var(--ochre); background: var(--ochre-tint); }
     .sf-lmebar-src.is-override { color: var(--ochre); font-weight: 600; }
     .sf-lme-stale { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: var(--oxide-tint); color: var(--oxide); font-size: 11px; font-weight: 700; }
 
@@ -5254,15 +5256,27 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     const LME_REVERT_ICON = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>';
     // The strip: the figure for everyone. An administrator types over the figure to override it
     // (Enter or Update), and the revert button puts the LME price back
+    // What an administrator has typed but not yet updated, by strip: the strip can redraw (the box
+    // losing focus redraws the page), and the typed price must survive it
+    var lmeDrafts = {}; // var: a page may draw before this line has run
+    window.lmeDraft = (prefix, el) => { lmeDrafts[prefix] = el.value; el.classList.toggle('is-draft', el.value !== String(appState.lmeCash?.value ?? '')); };
+    window.lmeDraftKey = (prefix, e) => {
+      if (e.key === 'Enter') { e.preventDefault(); saveLmeCash(prefix); }
+      if (e.key === 'Escape') { delete lmeDrafts[prefix]; e.target.value = appState.lmeCash?.value ?? ''; e.target.classList.remove('is-draft'); }
+    };
     function lmeCashBar(prefix = 'mr11-lme') {
       const lme = appState.lmeCash || {};
       const cash = Number(lme.value) || 0;
       const change = cash - (Number(lme.prev) || cash);
-      const draft = id => { const el = $(id); return el && document.activeElement === el ? el.value : null; };
       const admin = isAdmin();
-      const shown = Number.isFinite(lme.value) ? lme.value : '';
+      const shown = Number.isFinite(lme.value) ? String(lme.value) : '';
+      const typed = lmeDrafts[prefix];
+      const value = typed ?? shown;
+      // Pressing a button must not take focus from the box first: that would redraw the strip
+      // under the pointer, and the click would be lost
+      const keep = 'onpointerdown="event.preventDefault()" onmousedown="event.preventDefault()"';
       const cashChip = admin
-        ? `<label class="sf-lmebar-chip sf-lmebar-cash"><span>Cash</span><input id="${prefix}-input" type="number" min="1" step="0.5" inputmode="decimal" value="${esc(draft(`${prefix}-input`) ?? shown)}" aria-label="LME cash price, USD per tonne: type a price to override it" title="Type a price to override the LME price, then press Update" onkeydown="if (event.key === 'Enter') { event.preventDefault(); saveLmeCash('${prefix}'); }"></label>`
+        ? `<label class="sf-lmebar-chip sf-lmebar-cash"><span>Cash</span><input id="${prefix}-input" type="number" min="1" step="0.5" inputmode="decimal" class="${typed !== undefined && typed !== shown ? 'is-draft' : ''}" value="${esc(value)}" aria-label="LME cash price, USD per tonne: type a price to override it, then Update (Esc cancels)" title="Type a price to override the LME price, then press Update or Enter. Esc cancels." onfocus="this.select()" onmouseup="event.preventDefault()" oninput="lmeDraft('${prefix}', this)" onkeydown="lmeDraftKey('${prefix}', event)" onchange="event.stopPropagation()"></label>`
         : `<span class="sf-lmebar-chip"><span>Cash</span> <strong>${Number.isFinite(lme.value) ? fmtNum(cash, 0) : '—'}</strong></span>`;
       const src = !lme.date ? '' : lme.auto ? `LME ${esc(lme.date)}` : `Override, set ${esc(lme.date)}`;
       return `<span class="sf-lmebar-title">LME Aluminium cash (USD/MT)${tip(lmeCashAbout(lme), 'LME cash price')}</span>
@@ -5271,8 +5285,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         ${src ? `<span class="sf-lmebar-src${lme.auto ? '' : ' is-override'}">${src}</span>` : ''}
         ${lmeCashStale() ? '<span class="sf-lme-stale">Not updated today</span>' : ''}
         ${admin ? `<span class="sf-lmebar-edit">
-          <button type="button" onclick="saveLmeCash('${prefix}')" class="sf-btn sf-btn-sm sf-primary">Update</button>
-          <button type="button" onclick="revertLmeCash()" class="sf-btn sf-btn-sm sf-lmebar-revert" ${lme.auto ? 'disabled title="This is already the LME price"' : 'title="Put the LME price back"'} aria-label="Put the LME price back">${LME_REVERT_ICON}</button>
+          <button type="button" ${keep} onclick="saveLmeCash('${prefix}')" class="sf-btn sf-btn-sm sf-primary">Update</button>
+          <button type="button" ${keep} onclick="revertLmeCash()" class="sf-btn sf-btn-sm sf-lmebar-revert" ${lme.auto ? 'disabled title="This is already the LME price"' : 'title="Put the LME price back"'} aria-label="Put the LME price back">${LME_REVERT_ICON}</button>
         </span>` : ''}`;
     }
     window.renderLmeBar = function () {
@@ -5294,8 +5308,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       if (!guard(['ADMIN'], 'set the LME cash price')) return;
       const value = Math.round((parseFloat($(`${prefix}-input`).value) || 0) * 100) / 100;
       if (!(value > 0) || value > 100000) { notify('Enter the LME cash price in USD per metric tonne, for example 2650.', 'error'); return; }
+      Object.keys(lmeDrafts).forEach(k => delete lmeDrafts[k]);
       const old = appState.lmeCash || {};
-      if (value === Number(old.value)) { document.activeElement?.blur?.(); notify('That is already the LME cash price.', 'info'); return; }
+      if (value === Number(old.value)) { document.activeElement?.blur?.(); window.renderLmeBar(); renderRulesLme(); notify('That is already the LME cash price.', 'info'); return; }
       const basis = old.auto ? old.date : old.basis;
       appState.lmeCash = { value, prev: Number.isFinite(old.value) ? old.value : null, date: DEMO_TODAY, by: (appState.me && appState.me.name) || ROLES[appState.role], ...(basis ? { basis } : {}) };
       logActivity(`LME cash price overridden: ${fmtNum(value)} USD/MT${Number.isFinite(old.value) ? ` (was ${fmtNum(old.value)})` : ''}`);
@@ -5311,6 +5326,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     async function revertLmeCash() {
       if (!guard(['ADMIN'], 'put the LME price back')) return;
       if (!window.SHELLFLOW_HOSTED) { notify('The LME price is read on the hosted site only.', 'error'); return; }
+      Object.keys(lmeDrafts).forEach(k => delete lmeDrafts[k]);
+      document.activeElement?.blur?.();
       try {
         const { ok, data } = await askLme({ revert: true });
         if (!ok) { notify(data.error || 'The LME price could not be put back.', 'error'); return; }
