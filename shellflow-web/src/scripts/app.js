@@ -1758,6 +1758,8 @@
         term(2, 'Type 3', 'Type', type),
         col('pricing', 'Selling Price (USD)', r => usd(r.basePrice)),
         col('pricing', 'LME', r => td(text(r.lmeType))),
+        // The day the LME was set to Fixed or Freeze, logged when BD changes it (Aiteswar, 23 Dec 2026)
+        col('pricing', 'LME Fixed / Frozen Date', r => td(r.lmeType === 'Fixed' || r.lmeType === 'Freeze' ? text(r.lmeDate) : '—')),
         col('pricing', 'LME Rate (USD)', r => td(Number(r.lme) > 0 ? `$${fmtNum(r.lme, 0)}` : '—', 'text-right')),
         col('pricing', 'Incoterms', r => mr11EditCell(r, 'incoterms', text(r.incoterms), 'text-center')),
         col('pricing', 'Props, WPB, Waler, Acc (USD)', r => usd(r.propsAcc)),

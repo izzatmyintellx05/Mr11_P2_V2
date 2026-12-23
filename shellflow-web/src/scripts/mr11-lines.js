@@ -162,7 +162,7 @@
             basePrice: money.base,
             finalPrice: money.final,
             // A live line shows its own product type's LME and add-ons
-            ...(money.pricing ? { propsAcc: money.props.rate, lmeType: money.pricing.lmeMode, lme: money.pricing.lmeBase ?? 0, lmeAdj: money.pricing.lmeAdj, aluminium: money.pricing.aluminium, freightAdj: money.pricing.freight } : {}),
+            ...(money.pricing ? { propsAcc: money.props.rate, lmeType: money.pricing.lmeMode, lmeDate: money.pricing.lmeMode === 'Variable' ? '' : money.pricing.lmeDate, lme: money.pricing.lmeBase ?? 0, lmeAdj: money.pricing.lmeAdj, aluminium: money.pricing.aluminium, freightAdj: money.pricing.freight } : {}),
             paymentTerm: money.text,
             advancePct: money.advancePct,
             advStatus: /CLEARED/.test(p.advStatus) ? `CLEARED (${fmtNum(money.advancePct, 0)}%)` : p.advStatus,
@@ -349,6 +349,8 @@
         freezeAdj: Number.isFinite(s.freezeAdj) ? s.freezeAdj : d.freezeAdj,
         aluminium: Number.isFinite(s.aluminium) ? s.aluminium : d.aluminium,
         freight: Number.isFinite(s.freight) ? s.freight : d.freight,
+        // The day the LME type was set to Fixed or Freeze, logged by the system (Aiteswar, 23 Dec 2026)
+        lmeDate: /^\d{4}-\d{2}-\d{2}$/.test(s.lmeDate || '') ? s.lmeDate : '',
         own: !!(appState.typePricing || {})[type]
       };
     }
@@ -356,7 +358,7 @@
     // Fixed: 0, Freeze: the frozen figure), aluminium and freight
     function typeAddOns(type, line) {
       const t = typePricingOf(type);
-      if (!lmeApplies(type)) return { ...t, lmeMode: '', lmeBase: null, lmeAdj: 0, total: t.aluminium + t.freight, hasRate: true };
+      if (!lmeApplies(type)) return { ...t, lmeMode: '', lmeDate: '', lmeBase: null, lmeAdj: 0, total: t.aluminium + t.freight, hasRate: true };
       if (line) t.lmeBase = lineLmeBase(line, t.lmeBase);
       const cash = Number(appState.lmeCash?.value) || 0;
       const lmeAdj = t.lmeMode === 'Variable' ? (t.lmeBase === null ? 0 : ((cash - t.lmeBase) / 1000) * 21.5) : t.lmeMode === 'Freeze' ? t.freezeAdj : 0;
@@ -1077,7 +1079,7 @@
         ${mix.byType.map(t => { const n = ofType(t.type).length; return `<div class="sf-tp-block" data-type-block="${esc(t.type)}">
           <div class="sf-tp-title"><strong>${esc(t.type)}</strong><span>${n} line${n === 1 ? '' : 's'} · ${fmtNum(m2Of(t.type))} m²${t.own ? '' : ' · project values until changed'}</span></div>
           <div class="sf-tp-grid">
-            ${!lmeApplies(t.type) ? '<div class="sf-tp-field"><span>LME type</span><span class="text-xs text-slate-500 py-2">- (not for this product type)</span></div>' : `<label class="sf-tp-field"><span>LME type</span><select data-tp="lmeMode" data-type="${esc(t.type)}" ${dis} class="w-full px-2 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">${LME_MODES.map(m => `<option value="${m}" ${m === t.lmeMode ? 'selected' : ''}>${m === 'Fixed' ? 'Fixed ($0)' : m}</option>`).join('')}</select></label>`}
+            ${!lmeApplies(t.type) ? '<div class="sf-tp-field"><span>LME type</span><span class="text-xs text-slate-500 py-2">- (not for this product type)</span></div>' : `<label class="sf-tp-field"><span>LME type${t.lmeMode !== 'Variable' && t.lmeDate ? `<span class="sf-tp-date" data-keep-text> · ${t.lmeMode === 'Fixed' ? 'fixed' : 'frozen'} on ${esc(t.lmeDate)}</span>` : ''}</span><select data-tp="lmeMode" data-type="${esc(t.type)}" ${dis} class="w-full px-2 py-2 bg-white border border-slate-300 rounded-lg font-semibold text-slate-800">${LME_MODES.map(m => `<option value="${m}" ${m === t.lmeMode ? 'selected' : ''}>${m === 'Fixed' ? 'Fixed ($0)' : m}</option>`).join('')}</select></label>`}
             ${t.lmeMode === 'Freeze' ? num('freezeAdj', t.type, t.freezeAdj, 'Freeze adjustment ($/m²)', '0.01') : ''}
             ${num('aluminium', t.type, t.aluminium, 'Aluminium weight ($/m²)', '0.5')}
             ${num('freight', t.type, t.freight, 'Freight ($/m²)', '0.005')}
@@ -1093,7 +1095,7 @@
       const type = el.dataset.type, field = el.dataset.tp;
       if (!guard(['BD'], 'change LME, aluminium or freight')) { el.blur(); renderTypePricing(); return; }
       const cur = typePricingOf(type);
-      const set = { lmeMode: cur.lmeMode, lmeBase: cur.lmeBase, freezeAdj: cur.freezeAdj, aluminium: cur.aluminium, freight: cur.freight };
+      const set = { lmeMode: cur.lmeMode, lmeBase: cur.lmeBase, freezeAdj: cur.freezeAdj, aluminium: cur.aluminium, freight: cur.freight, lmeDate: cur.lmeDate };
       const before = set[field];
       const n = parseFloat(el.value);
       if (field === 'lmeMode') set.lmeMode = LME_MODES.includes(el.value) ? el.value : cur.lmeMode;
@@ -1101,6 +1103,8 @@
       else set[field] = Number.isFinite(n) ? Math.round(n * 1000) / 1000 : 0;
       el.blur();
       if (String(before ?? '') === String(set[field] ?? '')) { renderTypePricing(); return; }
+      // Setting the LME to Fixed or Freeze logs today's date with it; back to Variable clears it
+      if (field === 'lmeMode') set.lmeDate = set.lmeMode === 'Variable' ? '' : DEMO_TODAY;
       appState.typePricing = { ...appState.typePricing, [type]: set };
       const name = { lmeMode: 'LME type', lmeBase: 'contract LME', freezeAdj: 'freeze adjustment', aluminium: 'aluminium weight', freight: 'freight' }[field];
       logActivity(`${type}: ${name} changed from "${before ?? 'none'}" to "${set[field] ?? 'none'}"`);

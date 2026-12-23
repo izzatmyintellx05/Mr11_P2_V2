@@ -647,11 +647,11 @@ test('pricing by product type and props per line: saved with the lines by BD, an
   const mr11Lines = [{ id: 'L1', stream: 'Stream 1', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE New', m2: 600, props: true, propsRate: 12.5 }, { id: 'L2', stream: 'Stream 2', blocks: '', formwork: 'MIVAN/MONOLITIC FORMWORK', product: 'MFE Used (Refurbished)', m2: 400, props: false, propsRate: 0, price: null, needsPrice: true }];
   const typePricing = {
     'MFE New': { lmeMode: 'Variable', lmeBase: 2600, freezeAdj: 0, aluminium: 1.5, freight: 6.545 },
-    'MFE Used (Refurbished)': { lmeMode: 'Fixed', lmeBase: null, freezeAdj: 0, aluminium: 0, freight: 4 }
+    'MFE Used (Refurbished)': { lmeMode: 'Fixed', lmeBase: null, freezeAdj: 0, aluminium: 0, freight: 4, lmeDate: '2026-12-23' }
   };
   assert.deepStrictEqual((await put(design, { mr11Lines, typePricing })).data.denied, [key]);
   assert.deepStrictEqual((await put(bd, { mr11Lines, typePricing })).data.saved, [key]);
-  for (const wrong of [{ lmeMode: 'Floating' }, { lmeBase: -1 }, { aluminium: '1.5' }, { freight: undefined }, { freezeAdj: 1e9 }]) {
+  for (const wrong of [{ lmeMode: 'Floating' }, { lmeBase: -1 }, { aluminium: '1.5' }, { freight: undefined }, { freezeAdj: 1e9 }, { lmeDate: '23/12/2026' }, { lmeDate: 20261223 }]) {
     const res = await put(bd, { mr11Lines, typePricing: { ...typePricing, 'MFE New': { ...typePricing['MFE New'], ...wrong } } });
     assert.ok((res.data.invalid || []).some(x => x.section === key), JSON.stringify(wrong));
   }
