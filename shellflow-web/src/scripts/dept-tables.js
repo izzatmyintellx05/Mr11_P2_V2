@@ -13,6 +13,9 @@
       const thisMonth = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
       const view = { month: thisMonth(), q: { planning: '', lineProduction: '', lineDispatch: '' }, mode: 'Local' };
       try { view.mode = localStorage.getItem('sf.dispatchMode') === 'Overseas' ? 'Overseas' : 'Local'; } catch {}
+      // Overseas sheet: which day columns are typed into, dispatched (left the warehouse) or sailed (left the port)
+      view.days = 'dispatched';
+      try { view.days = localStorage.getItem('sf.dispatchDays') === 'sailed' ? 'sailed' : 'dispatched'; } catch {}
       view.desMonths = 3;
       try { view.desMonths = Number(localStorage.getItem('mf.desMonths')) === 1 ? 1 : 3; } catch {}
       // The days of the month shown, as field names d20261201 ..
@@ -39,6 +42,11 @@
       const entryOf = (r, key) => (r.isLive ? appState[key] : (typeof window.mr11TrackOf === 'function' ? window.mr11TrackOf(r.key, key) : {}))?.[lineIdOf(r)] || {};
       const modeOf = r => ownOf(r, 'lineDispatch', 'shipMode') || (COUNTRY_LOCAL.test(String(r.country || '').trim()) ? 'Local' : 'Overseas');
       const monthSum = (r, key, month) => { const e = entryOf(r, key); return daysOf(month).reduce((a, d) => a + n0(e[d.f]), 0); };
+      // Sailed day columns are s20261201 .., beside dispatched's d20261201 .. (stakeholder meeting, 21 Dec 2026)
+      const sailField = f => `s${f.slice(1)}`;
+      const sailedMonth = (r, month) => { const e = entryOf(r, 'lineDispatch'); return daysOf(month).reduce((a, d) => a + n0(e[sailField(d.f)]), 0); };
+      // Dispatched in a month: its day columns plus a month figure typed before the Overseas sheet had day columns
+      const dispatchedMonth = (r, month) => monthSum(r, 'lineDispatch', month) + n0(entryOf(r, 'lineDispatch')[`dm${month.replace('-', '')}`]);
       // One MR11 line's m² in one month, from the sheets (CEO hub, 22 Dec 2026): dispatched = Dispatch's day columns
       // plus a figure typed for the whole month (Overseas); manufactured = Production's day columns; processed =
       // Planning's month figure. Works for every project's lines, not only the one open
@@ -46,6 +54,7 @@
         if (!r || !r._line || !(r.isLive || r._otherProject) || !/^\d{4}-\d{2}$/.test(month || '')) return 0;
         const ym = month.replace('-', '');
         if (what === 'processed') return n0(entryOf(r, 'lineProduction')[`pm${ym}`]);
+        if (what === 'sailed') return sailedMonth(r, month);
         const key = what === 'dispatched' ? 'lineDispatch' : what === 'manufactured' ? 'lineProduction' : '';
         if (!key) return 0;
         return monthSum(r, key, month) + (key === 'lineDispatch' ? n0(entryOf(r, key)[`dm${ym}`]) : 0);
@@ -72,6 +81,14 @@
       }
       window.mr11Lines = (orig => function () { return orig.apply(this, arguments).map(overlay); })(window.mr11Lines);
       window.sailedOf = (orig => r => (r && r._ownSailed !== undefined ? r._ownSailed : orig(r)))(window.sailedOf);
+      // One line's sailed m²: its own figure, else its share of the project's
+      const lineSailed = r => (r._ownSailed !== undefined ? n0(r._ownSailed) : n0(sailedOf(r)) * (r._line ? n0(r._share ?? 1) : 1));
+
+      // ---- Where the stock is (stakeholder meeting, 21 Dec 2026): manufactured goods wait in the warehouse until
+      // dispatched; an overseas line's dispatched goods wait at the port until they sail. A local line goes from the
+      // warehouse straight to site, so it is never at the port. A minus figure means the sheets disagree ----
+      const inWarehouse = r => Math.round((n0(r.producedM2) - n0(r.shippedM2)) * 100) / 100;
+      const atPort = r => (modeOf(r) === 'Overseas' ? Math.round((n0(r.shippedM2) - lineSailed(r)) * 100) / 100 : 0);
 
       // ---- The workbook columns ----
       // type: show (worked out), number, date, text, select; first: only on a project's first line
@@ -111,33 +128,45 @@
       function localCols() {
         return [...identity('lineDispatch'),
           { label: 'Manufactured Total (m²)', key: 'Produced Total M2', type: 'show', value: r => r.producedM2, sum: true },
+          warehouseCol,
           { f: 'shippedM2', label: 'Cumulative Dispatched (Project, m²)', type: 'number', def: r => r.shippedM2, sum: true },
           { label: 'Dispatched Previous Months (m²)', key: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - monthSum(r, 'lineDispatch', view.month)), sum: true },
           { label: 'Current Dispatched (Month, m²)', key: 'Current Dispatched (Month)', type: 'show', value: r => monthSum(r, 'lineDispatch', view.month), sum: true },
           ...daysOf(view.month).map(d => ({ f: d.f, label: d.label, type: 'number', day: true, sum: true })),
           modeCol];
       }
+      const warehouseCol = { label: 'In Warehouse (m²)', key: 'In Warehouse', type: 'show', value: inWarehouse, sum: true };
+      // Overseas lines are dispatched and sailed by the day. One set of day columns shows at a time (the
+      // Dispatched / Sailed switch), each beside its own totals. A month figure typed before the day columns
+      // came (dm202612 ..) still counts in the month and the cumulative
       function overseasCols() {
-        const dm = `dm${view.month.replace('-', '')}`;
+        const days = daysOf(view.month);
+        const dayCols = kind => (view.days !== kind ? [] : days.map(d => ({ f: kind === 'sailed' ? sailField(d.f) : d.f, label: d.label, type: 'number', day: true, sday: kind === 'sailed', sum: true })));
         return [...identity('lineDispatch'),
           { label: 'Grand Total (m²)', key: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
+          { label: 'Manufactured Total (m²)', key: 'Produced Total M2', type: 'show', value: r => r.producedM2, sum: true },
+          warehouseCol,
           { f: 'shippedM2', label: 'Cumulative Dispatched (Project, m²)', type: 'number', def: r => r.shippedM2, sum: true },
-          { label: 'Dispatched Previous Months (m²)', key: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - n0(ownOf(r, 'lineDispatch', dm))), sum: true },
-          { f: dm, label: 'Current Dispatched (Month, m²)', type: 'number', sum: true },
+          { label: 'Dispatched Previous Months (m²)', key: 'Dispatched Previous Months', type: 'show', value: r => Math.max(0, n0(r.shippedM2) - dispatchedMonth(r, view.month)), sum: true },
+          { label: 'Current Dispatched (Month, m²)', key: 'Current Dispatched (Month)', type: 'show', value: r => dispatchedMonth(r, view.month), sum: true },
+          ...dayCols('dispatched'),
+          { label: 'At Port (m²)', key: 'At Port', type: 'show', value: atPort, sum: true },
           { f: 'scpValue', label: 'SCP Value MYR', type: 'number', sum: true },
           { f: 'pod', label: 'POD', type: 'text' },
           { f: 'portPct', label: 'Delivery to Port (%)', type: 'number' },
           { f: 'etaPol', label: 'ETA POL', type: 'date' },
           ...['', ' 2', ' 3', ' 4', ' 5', ' 6', ' 7'].map((s, i) => ({ f: `etd${i + 1}`, label: `Rev${s} ETD`, type: 'date' })),
           { f: 'atd', label: 'ATD', type: 'date', def: r => (/^\d{4}-/.test(r.atd || '') ? r.atd : '') },
-          { f: 'sailedM2', label: 'Formwork Quantity Sailed (m²)', type: 'number', def: r => sailedOf(r), sum: true },
+          { f: 'sailedM2', label: 'Formwork Quantity Sailed (m²)', type: 'number', def: r => lineSailed(r), sum: true },
+          { label: 'Current Sailed (Month, m²)', key: 'Current Sailed (Month)', type: 'show', value: r => sailedMonth(r, view.month), sum: true },
+          ...dayCols('sailed'),
           { f: 'scpSailed', label: 'SCP Value Sailed MYR', type: 'number', sum: true },
           { f: 'incoterms', label: 'Incoterms', type: 'text', def: r => r.incoterms || '' },
           { f: 'ctr40', label: '40ft/ctr', type: 'number', sum: true },
           { f: 'ctr20', label: '20ft/ctr', type: 'number', sum: true },
           { f: 'vessel', label: 'Feeder Vessel / Mother Vessel', type: 'text' },
           { f: 'totalCost', label: 'Total Cost', type: 'number', sum: true },
-          { label: 'Cost per m²', key: 'Per M2', type: 'show', value: r => { const s = n0(ownOf(r, 'lineDispatch', 'sailedM2') ?? sailedOf(r)); const c = n0(ownOf(r, 'lineDispatch', 'totalCost')); return s > 0 && c > 0 ? c / s : ''; } },
+          { label: 'Cost per m²', key: 'Per M2', type: 'show', value: r => { const s = lineSailed(r); const c = n0(ownOf(r, 'lineDispatch', 'totalCost')); return s > 0 && c > 0 ? c / s : ''; } },
           modeCol];
       }
       // planning.xlsx: processed m² by month, pack / stock split, order status and not-processed months
@@ -245,7 +274,8 @@
           tools: () => `<div class="sf-seg" role="group" aria-label="Summary period">${[[1, 'Next month'], [3, 'Next 3 months']].map(([n, l]) => `<button type="button" data-dt-desm="${n}" aria-pressed="${view.desMonths === n}">${l}</button>`).join('')}</div>` },
         planning: { key: 'lineProduction', page: 5, roles: ['PLANNING'], title: 'Planning', cols: planningCols, own: true, more: 'More: panel register, series ledger' },
         lineProduction: { key: 'lineProduction', page: 4, roles: ['PRODUCTION'], title: 'Production', cols: productionCols, more: 'More: panels and yard photos' },
-        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()) }
+        lineDispatch: { key: 'lineDispatch', page: 7, roles: ['DISPATCH'], title: 'Dispatch', modes: true, cols: () => (view.mode === 'Overseas' ? overseasCols() : localCols()),
+          tools: () => (view.mode !== 'Overseas' ? '' : `<div class="sf-seg" role="group" aria-label="Day columns to type into">${[['dispatched', 'Dispatched by day'], ['sailed', 'Sailed by day']].map(([k, l]) => `<button type="button" data-dt-days="${k}" aria-pressed="${view.days === k}">${l}</button>`).join('')}</div>`) }
       };
 
       // ---- The sheet ----
@@ -335,6 +365,8 @@
       const redraw = id => { const box = $(`lt-${id}`); if (box && TABLES[id]) render({ id, ...TABLES[id] }, box); };
       // For the tools drawer (dept-tools.js)
       window.sfDeptTables = { tables: TABLES, view, redraw };
+      // For the stock and movement card (dispatch-stock.js)
+      window.sfStock = { lines: () => allLines(), entryOf, modeOf, lineSailed, inWarehouse, atPort };
 
       // The old dispatch-readiness step (6) was removed on 18 Dec 2026; a link to it opens Dispatch
       window.switchTab = (orig => n => orig(n === 6 ? 7 : n))(window.switchTab);
@@ -385,15 +417,21 @@
       // A day's or a month's figure adds to the cumulative total (and a day sets the latest date)
       function figurePatch(row, key, f, value) {
         const patch = { [f]: value };
-        if (/^(d\d{8}|dm\d{6}|pm\d{6})$/.test(f)) {
-          const total = f.startsWith('pm') ? 'processedM2' : key === 'lineProduction' ? 'producedM2' : 'shippedM2';
+        if (/^(d\d{8}|dm\d{6}|pm\d{6}|s\d{8})$/.test(f)) {
+          const total = f.startsWith('pm') ? 'processedM2' : f[0] === 's' ? 'sailedM2' : key === 'lineProduction' ? 'producedM2' : 'shippedM2';
           const before = n0(ownOf(row, key, f));
-          const base = ownOf(row, key, total) ?? n0(total === 'processedM2' ? processedOf(row) : row[total]);
+          const base = ownOf(row, key, total) ?? (total === 'processedM2' ? n0(processedOf(row)) : total === 'sailedM2' ? lineSailed(row) : n0(row[total]));
           patch[total] = Math.max(0, Math.round((base + n0(value) - before) * 100) / 100);
           if (f[0] === 'd' && f[1] !== 'm') {
             const entry = { ...entryOf(row, key), [f]: value };
             const latest = Object.keys(entry).filter(k => /^d\d{8}$/.test(k) && n0(entry[k]) > 0).sort().pop();
             patch[key === 'lineProduction' ? 'producedDate' : 'dispatchDate'] = latest ? `${latest.slice(1, 5)}-${latest.slice(5, 7)}-${latest.slice(7, 9)}` : null;
+          }
+          // A sailed day is the line's actual departure (ATD): the latest day with m² sailed (a typed ATD stays when there is none)
+          if (f[0] === 's') {
+            const entry = { ...entryOf(row, key), [f]: value };
+            const latest = Object.keys(entry).filter(k => /^s\d{8}$/.test(k) && n0(entry[k]) > 0).sort().pop();
+            if (latest) patch.atd = `${latest.slice(1, 5)}-${latest.slice(5, 7)}-${latest.slice(7, 9)}`;
           }
         }
         return patch;
@@ -477,6 +515,13 @@
         if (m) {
           view.mode = m.dataset.dtMode;
           try { localStorage.setItem('sf.dispatchMode', view.mode); } catch {}
+          redraw('lineDispatch');
+          return;
+        }
+        const dk = e.target.closest && e.target.closest('[data-dt-days]');
+        if (dk) {
+          view.days = dk.dataset.dtDays === 'sailed' ? 'sailed' : 'dispatched';
+          try { localStorage.setItem('sf.dispatchDays', view.days); } catch {}
           redraw('lineDispatch');
           return;
         }

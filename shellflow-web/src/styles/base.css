@@ -1198,6 +1198,20 @@
     .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }
     .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
     .sf-dl-open svg { width: 15px; height: 15px; }
+    /* CEO hub stage and stock cards: as many to a row as fit */
+    .sf-ceo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
+    /* Stock & movement card under the Dispatch sheet (dispatch-stock.js) */
+    .ds-wrap { max-height: 460px; overflow-y: auto; }
+    #ds-stock .mf-table th.mf-num { text-align: right; }
+    .ds-table thead th { position: sticky; top: 0; z-index: 1; }
+    .ds-table thead tr:nth-child(2) th { top: 28px; }
+    .ds-table th.ds-g { text-align: center; border-left: 1px solid var(--joint); }
+    .ds-table td.ds-day, .ds-table th.ds-day { white-space: nowrap; }
+    .ds-table td.ds-run { color: var(--ink-3); }
+    .ds-table td:nth-child(2n), .ds-table thead tr:nth-child(2) th:nth-child(2n) { border-left: 1px solid var(--joint-soft); }
+    .ds-table th.ds-stockh, .ds-table td.ds-stockc { background: #F0FDF4; font-weight: 700; }
+    .ds-neg { color: #B91C1C; font-weight: 700; }
+    .ds-warn { color: #B91C1C; }
     .mf-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
     .mf-stat { padding: 10px; border: 1px solid var(--joint); border-radius: var(--radius); background: var(--panel); display: flex; flex-direction: column; gap: 2px; }
     .mf-stat span { font-size: 11px; color: var(--ink-3); font-weight: 600; }
