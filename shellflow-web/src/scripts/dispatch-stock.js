@@ -19,7 +19,8 @@
         const box = document.createElement('div');
         box.id = 'ds-stock';
         box.className = 'bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3';
-        sheet.after(box);
+        // Under the Containers card when it is there (dispatch-logs.js), else under the sheet
+        ($s('dl-containers') || sheet).after(box);
       }
       const month = () => (window.sfDeptTables && window.sfDeptTables.view.month) || new Date().toISOString().slice(0, 7);
       // A date as yyyymmdd; a month figure with no day (dm202612) counts as the month's day 00, before its first day
@@ -111,7 +112,7 @@
             <p class="text-xs text-slate-500">${monthName}: what was manufactured, dispatched and sailed each day, and where the stock is.</p></div>
             <button type="button" class="sf-btn sf-btn-sm" data-ds-toggle aria-expanded="${view.open}">${view.open ? 'Hide days' : 'Show days'}</button></div>
           <div class="mf-stats">${stat('In warehouse now', F.now.warehouse, 'Manufactured, not dispatched')}${stat('At port now', F.now.port, 'Dispatched overseas, not sailed')}${stat(`Sailed in ${monthName}`, F.rows.reduce((a, d) => a + d.sailed, 0), 'From the sailed days')}</div>
-          ${neg ? '<p class="mf-note ds-warn">A minus figure means more is entered at a later stage than at the one before it (for example more dispatched than manufactured). Check that line on the Production and Dispatch sheets.</p>' : ''}
+          ${neg ? '<p class="mf-note ds-warn" data-keep-text>A minus figure means more is entered at a later stage than at the one before it (for example more dispatched than manufactured). Check that line on the Production and Dispatch sheets.</p>' : ''}
           ${view.open ? dayTable : ''}
           ${projTable ? `<h4 class="text-xs font-bold text-slate-700 uppercase pt-1">By project, today</h4>${projTable}` : ''}`;
         if (typeof refreshIcons === 'function') refreshIcons();

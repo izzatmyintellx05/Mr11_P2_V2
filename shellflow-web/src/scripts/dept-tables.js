@@ -135,13 +135,18 @@
           ...daysOf(view.month).map(d => ({ f: d.f, label: d.label, type: 'number', day: true, sum: true })),
           modeCol];
       }
+      // A line's containers (dispatch-logs.js keeps them in appState.containers, linked by project and line)
+      const projIdOf = r => (r.isLive ? (window.MR11_ACTIVE_PROJECT || 'P1') : String(r.key || ''));
+      const ctrOf = r => (appState.containers || []).filter(c => c.line && c.project === projIdOf(r) && c.line === lineIdOf(r));
+      const ctrCount = (r, size) => { const list = ctrOf(r); return list.length ? list.filter(c => c.size === size).length : n0(ownOf(r, 'lineDispatch', size === '40ft' ? 'ctr40' : 'ctr20')); };
       const warehouseCol = { label: 'In Warehouse (m²)', key: 'In Warehouse', type: 'show', value: inWarehouse, sum: true };
       // Overseas lines are dispatched and sailed by the day. One set of day columns shows at a time (the
       // Dispatched / Sailed switch), each beside its own totals. A month figure typed before the day columns
       // came (dm202612 ..) still counts in the month and the cumulative
       function overseasCols() {
         const days = daysOf(view.month);
-        const dayCols = kind => (view.days !== kind ? [] : days.map(d => ({ f: kind === 'sailed' ? sailField(d.f) : d.f, label: d.label, type: 'number', day: true, sday: kind === 'sailed', sum: true })));
+        // Overseas goods always go by container, so these days are filled from the Containers card (dispatch-logs.js) and not typed
+        const dayCols = kind => (view.days !== kind ? [] : days.map(d => ({ f: kind === 'sailed' ? sailField(d.f) : d.f, label: d.label, type: 'number', day: true, sday: kind === 'sailed', oday: true, can: () => false, sum: true })));
         return [...identity('lineDispatch'),
           { label: 'Grand Total (m²)', key: 'Grand Total M2', type: 'show', value: r => r.ncaQty, sum: true },
           { label: 'Manufactured Total (m²)', key: 'Produced Total M2', type: 'show', value: r => r.producedM2, sum: true },
@@ -152,7 +157,7 @@
           ...dayCols('dispatched'),
           { label: 'At Port (m²)', key: 'At Port', type: 'show', value: atPort, sum: true },
           { f: 'scpValue', label: 'SCP Value MYR', type: 'number', sum: true },
-          { f: 'pod', label: 'POD', type: 'text' },
+          { f: 'pod', label: 'POD', type: 'text', def: r => ctrOf(r).map(c => c.pod).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ') },
           { f: 'portPct', label: 'Delivery to Port (%)', type: 'number' },
           { f: 'etaPol', label: 'ETA POL', type: 'date' },
           ...['', ' 2', ' 3', ' 4', ' 5', ' 6', ' 7'].map((s, i) => ({ f: `etd${i + 1}`, label: `Rev${s} ETD`, type: 'date' })),
@@ -162,9 +167,10 @@
           ...dayCols('sailed'),
           { f: 'scpSailed', label: 'SCP Value Sailed MYR', type: 'number', sum: true },
           { f: 'incoterms', label: 'Incoterms', type: 'text', def: r => r.incoterms || '' },
-          { f: 'ctr40', label: '40ft/ctr', type: 'number', sum: true },
-          { f: 'ctr20', label: '20ft/ctr', type: 'number', sum: true },
-          { f: 'vessel', label: 'Feeder Vessel / Mother Vessel', type: 'text' },
+          // Counted from the line's containers; a count typed before the Containers card was linked still shows where there are none
+          { label: '40ft/ctr', key: 'ctr40', type: 'show', value: r => ctrCount(r, '40ft'), sum: true },
+          { label: '20ft/ctr', key: 'ctr20', type: 'show', value: r => ctrCount(r, '20ft'), sum: true },
+          { f: 'vessel', label: 'Feeder Vessel / Mother Vessel', type: 'text', def: r => ctrOf(r).map(c => c.vessel).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ') },
           { f: 'totalCost', label: 'Total Cost', type: 'number', sum: true },
           { label: 'Cost per m²', key: 'Per M2', type: 'show', value: r => { const s = lineSailed(r); const c = n0(ownOf(r, 'lineDispatch', 'totalCost')); return s > 0 && c > 0 ? c / s : ''; } },
           modeCol];
@@ -366,7 +372,16 @@
       // For the tools drawer (dept-tools.js)
       window.sfDeptTables = { tables: TABLES, view, redraw };
       // For the stock and movement card (dispatch-stock.js)
-      window.sfStock = { lines: () => allLines(), entryOf, modeOf, lineSailed, inWarehouse, atPort };
+      window.sfStock = { lines: () => allLines(), entryOf, modeOf, lineSailed, inWarehouse, atPort,
+        // For the Containers card (dispatch-logs.js): every line that can be changed, whatever the header's scope
+        allLines: () => mr11Lines(mr11RowsKeepLive().filter(r => r.isLive || r._otherProject)), projIdOf, lineIdOf,
+        // Add (or take away) m² on one day of a line's Dispatch sheet, as typing it would: the cumulative and the
+        // dates move with it. f is d20261201 (dispatched) or s20261201 (sailed)
+        post: async (r, f, delta) => {
+          if (!delta || !/^[ds]\d{8}$/.test(f)) return true;
+          const v = Math.max(0, Math.round((n0(ownOf(r, 'lineDispatch', f)) + delta) * 100) / 100);
+          return save(r.isLive ? 'LIVE' : r.key, 'lineDispatch', lineIdOf(r), figurePatch(r, 'lineDispatch', f, v || null), true);
+        } };
 
       // The old dispatch-readiness step (6) was removed on 18 Dec 2026; a link to it opens Dispatch
       window.switchTab = (orig => n => orig(n === 6 ? 7 : n))(window.switchTab);

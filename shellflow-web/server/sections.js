@@ -349,7 +349,9 @@ const VALIDATORS = {
     if (items.length > 3000) fail('There are too many containers');
     items.forEach(c => {
       const ok = c && SAFE_KEY.test(String(c.id || '')) && isText(c.project, 90) && isText(c.name, 160)
-        && typeof c.booking === 'string' && c.booking.trim() && c.booking.length <= 80
+        && typeof c.booking === 'string' && (c.booking.trim() || c.mode === 'Local') && c.booking.length <= 80
+        && (c.mode === undefined || ['Local', 'Overseas'].includes(c.mode)) && isText(c.line, 60) && isText(c.lineName, 160)
+        && [c.sent, c.atd].every(v => v === undefined || v === '' || DATE.test(String(v))) && !(c.atd && (!c.sent || c.atd < c.sent))
         && isText(c.container, 40) && ['20ft', '40ft'].includes(c.size)
         && (c.m2 === null || c.m2 === undefined || (isNum(c.m2) && c.m2 >= 0 && c.m2 <= 1000000))
         && isText(c.vessel, 120) && isText(c.pod, 120) && (c.etd === undefined || c.etd === '' || DATE.test(String(c.etd)))

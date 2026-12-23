@@ -485,13 +485,12 @@
         return;
       }
       appState.activeTab = stepNum;
-      for (let i = 1; i <= 21; i++) {
+      for (let i = 1; i <= 20; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
         if (!panel) continue;
         const on = i === stepNum;
         panel.classList.toggle('hidden', !on);
-        // Containers (21) has no menu button: it opens from the Dispatch page
         if (!btn) continue;
         btn.classList.toggle('step-btn-active', on);
         btn.classList.toggle('step-btn-inactive', !on);

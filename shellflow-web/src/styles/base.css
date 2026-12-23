@@ -1196,10 +1196,16 @@
     .mf-ceo-bar em { font-style: normal; color: var(--ink-3); font-weight: 600; }
     .mf-ceo-col { width: 100%; max-width: 56px; height: 110px; display: flex; align-items: flex-end; background: var(--face); border-radius: var(--radius); overflow: hidden; }
     .mf-ceo-col span { display: block; width: 100%; background: #2F6B5E; min-height: 2px; }
-    .sf-dl-open { display: inline-flex; align-items: center; gap: 6px; }
-    .sf-dl-open svg { width: 15px; height: 15px; }
     /* CEO hub stage and stock cards: as many to a row as fit */
     .sf-ceo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 0.75rem; }
+    /* Containers card on the Dispatch page (dispatch-logs.js) */
+    .ct-table td { vertical-align: middle; }
+    .ct-table .ct-date { min-width: 130px; padding: 2px 6px; }
+    .ct-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .ct-wh { background: #FEF3C7; color: #92400E; }
+    .ct-port { background: #DBEAFE; color: #1E40AF; }
+    .ct-sail { background: #DCFCE7; color: #166534; }
+    .ct-none { background: var(--joint-soft); color: var(--ink-3); }
     /* Stock & movement card under the Dispatch sheet (dispatch-stock.js) */
     .ds-wrap { max-height: 460px; overflow-y: auto; }
     #ds-stock .mf-table th.mf-num { text-align: right; }
