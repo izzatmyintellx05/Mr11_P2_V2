@@ -398,6 +398,22 @@
         }
         return patch;
       }
+      // A figure that cannot be right is asked about before it is saved: more than the line's area,
+      // more dispatched than made, or a day that has not come yet
+      const TOTAL_WORD = { processedM2: 'processed', producedM2: 'manufactured', shippedM2: 'dispatched' };
+      window.sfFigureOk = function (row, f, value, patch) {
+        const total = Object.keys(TOTAL_WORD).find(k => typeof patch[k] === 'number');
+        const m2 = v => `${fmtNum(v, Number.isInteger(v) ? 0 : 2)} m²`;
+        const odd = [];
+        if (total) {
+          const now = n0(total === 'processedM2' ? processedOf(row) : row[total]), next = patch[total], area = n0(row.ncaQty), made = n0(row.producedM2);
+          if (next > now && area > 0 && next > area) odd.push(`That makes ${m2(next)} ${TOTAL_WORD[total]} in total, but this line is only ${m2(area)}.`);
+          if (total === 'shippedM2' && next > now && next > made) odd.push(`That makes ${m2(next)} dispatched in total, but only ${m2(made)} is recorded as manufactured.`);
+        }
+        const day = /^d(\d{4})(\d{2})(\d{2})$/.exec(f);
+        if (day && n0(value) > 0 && day.slice(1).join('-') > DEMO_TODAY) odd.push(`${fmtDate(day.slice(1).join('-'))} has not come yet.`);
+        return !odd.length || window.confirm(`Please check this figure.\n\n${odd.join('\n')}\n\nSave it anyway?`);
+      };
       // The Viacron upload (viacron-upload.js) fills Production's day columns the same way typing
       // does, so the cumulative and the latest produced date move with it
       window.sfProductionSheet = {
@@ -407,6 +423,8 @@
         dayOf: (r, f) => ownOf(r, 'lineProduction', f),
         shown: r => typeof window.mfReleased !== 'function' || window.mfReleased(r),
         setDay: (r, f, value) => save(r.isLive ? 'LIVE' : r.key, 'lineProduction', lineIdOf(r), figurePatch(r, 'lineProduction', f, value), true),
+        // Asks first when the figure looks wrong; true when it can be saved
+        checkDay: (r, f, value) => window.sfFigureOk(r, f, value, figurePatch(r, 'lineProduction', f, value)),
         // The upload button sits in the Production sheet's header
         button: () => (can('PRODUCTION') ? '<button type="button" class="sf-btn sf-btn-sm sf-btn-steel" data-viacron-upload>Upload Viacron file</button>' : '')
       };
@@ -432,6 +450,7 @@
           return;
         }
         const patch = figurePatch(row, key, f, value);
+        if (type === 'number' && !window.sfFigureOk(row, f, value, patch)) { el.value = ownOf(row, key, f) ?? ''; return; }
         const label = t.cols().find(c => c.f === f)?.label || f;
         logActivity(`${t.title}: ${row.customerProject.trim()}, ${[row._line.stream, row._line.blocks].filter(Boolean).join(' ')} ${label} ${value === null ? 'cleared' : `set to ${value}`}`);
         el.classList.add('is-saving');

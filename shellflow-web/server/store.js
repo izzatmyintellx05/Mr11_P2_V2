@@ -54,6 +54,15 @@ class FileStore {
       this.flush();
     });
   }
+  // Sessions ended by signing out, kept until they would have run out anyway
+  endSession(key, until) {
+    return this.locked(() => {
+      const ended = Object.entries(this.data.ended || {}).filter(([, t]) => t > Date.now());
+      this.data.ended = Object.fromEntries([...ended, [key, until]]);
+      this.flush();
+    });
+  }
+  async isSessionEnded(key) { return !!(this.data.ended || {})[key]; }
   async getSections() { return JSON.parse(JSON.stringify(this.data.sections)); }
   // fn receives the current sections and returns { name: { data } } to save; each saved section's version goes up
   updateSections(fn) {
@@ -220,7 +229,12 @@ class PgStore {
         project text NOT NULL,
         what text NOT NULL
       );
-      CREATE INDEX IF NOT EXISTS sf_log_day ON sf_log (day);`);
+      CREATE INDEX IF NOT EXISTS sf_log_day ON sf_log (day);
+      -- Added 23 Dec 2026: sessions ended by signing out, kept until they would have run out anyway
+      CREATE TABLE IF NOT EXISTS sf_ended_sessions (
+        key text PRIMARY KEY,
+        until bigint NOT NULL
+      );`);
   }
   async addLog(rows, client = this.pool) {
     await client.query(
@@ -278,6 +292,11 @@ class PgStore {
     return this.row(rows[0]) || null;
   }
   async deleteUser(id) { await this.pool.query('DELETE FROM sf_users WHERE id = $1', [id]); }
+  async endSession(key, until) {
+    await this.pool.query('DELETE FROM sf_ended_sessions WHERE until < $1', [Date.now()]);
+    await this.pool.query('INSERT INTO sf_ended_sessions (key, until) VALUES ($1, $2) ON CONFLICT (key) DO NOTHING', [key, until]);
+  }
+  async isSessionEnded(key) { return !!(await this.pool.query('SELECT 1 FROM sf_ended_sessions WHERE key = $1', [key])).rowCount; }
   async getSections() {
     const { rows } = await this.pool.query('SELECT name, data, version FROM sf_sections');
     return Object.fromEntries(rows.map(r => [r.name, { data: r.data, version: r.version }]));

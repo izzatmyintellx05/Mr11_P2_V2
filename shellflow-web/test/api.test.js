@@ -50,7 +50,7 @@ before(async () => {
   store = process.env.TEST_DATABASE_URL ? new PgStore(process.env.TEST_DATABASE_URL) : new FileStore(dir);
   if (process.env.TEST_DATABASE_URL) {
     await store.init();
-    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail, sf_log');
+    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail, sf_log, sf_ended_sessions');
   }
   const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, fxSource: async () => ({ base: 'USD', date: '2026-12-16', rates: { MYR: 4.1, EUR: 0.86 } }), env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
   await app.locals.ready();
@@ -990,4 +990,23 @@ test('Shell plans: streams are approved on their own, and an approved revision i
   for (const revs of [[no('A'), sub('C')], [ok('A'), sub('B'), sub('C')], [ok('A'), sub('AA'), sub('AB')], [no('A')], [no('A'), sub('BA')], [ok('A'), { ...sub('AA'), status: 'Done' }]]) await refused(sp, v, [...kept, part(9, revs)]);
   // A rejected revision is frozen like an approved one
   await refused(sp, v, kept.map((p, i) => (i === 3 ? part(1, [{ ...no('A'), remarks: 'Changed' }, sub('B')]) : p)));
+});
+
+test('signing out ends that session on the server, and no other', async () => {
+  const phone = await signedInUser('signout@example.com', ['SITE']);
+  const desk = new Client();
+  assert.strictEqual((await desk.call('POST', '/api/login', { email: 'signout@example.com', password: USER_NEW })).status, 200);
+  const copied = new Client();
+  copied.cookie = phone.cookie;
+  assert.strictEqual((await copied.call('GET', '/api/me')).status, 200);
+  assert.strictEqual((await phone.call('POST', '/api/logout', {})).status, 200);
+  copied.cookie = copied.cookie || 'x';
+  assert.strictEqual((await copied.call('GET', '/api/me')).status, 401, 'a copied cookie stops working');
+  assert.strictEqual((await desk.call('GET', '/api/me')).status, 200, 'another device stays signed in');
+  assert.strictEqual((await new Client().call('POST', '/api/logout', {})).status, 200);
+  // Kept only until the session would have run out anyway
+  await store.endSession('run-out', Date.now() - 1000);
+  await store.endSession('later', Date.now() + 60000);
+  assert.strictEqual(await store.isSessionEnded('run-out'), false);
+  assert.strictEqual(await store.isSessionEnded('later'), true);
 });

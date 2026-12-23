@@ -165,7 +165,7 @@ Set `NODE_ENV=production` in `.env`, along with `JWT_SECRET` and `ADMIN_PASSWORD
 ## Known limits
 
 - **Demonstration data model.** It tracks one live project plus sample rows. Supporting many live projects would be the MFE Phase 2 application's job.
-- **Fonts and the Excel library come from CDNs.** Tailwind and the icons are built into the page, but the Albert Sans font loads from Google Fonts and SheetJS from cdnjs (only when a workbook is exported or imported), so those need internet access.
+- **The font comes from Google Fonts**, so it needs internet access. Tailwind and the icons are built into the page. The Excel library (SheetJS 0.20.3) is this site's own copy in `public/vendor/`; its maker only publishes new versions at cdn.sheetjs.com, not on npm, so `npm audit` does not cover it.
 - **Evidence files.** File names are recorded, but the files themselves are not uploaded to the server.
 - **Email.** The site does not send email, so alerts and reports show inside the site only.
 - **Rate limits on Vercel.** The limit by address applies per server instance, so the account lockout is the stronger protection there.

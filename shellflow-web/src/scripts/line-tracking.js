@@ -208,6 +208,8 @@
       if (type === 'check') value = el.checked;
       else if (type === 'number') { const n = parseFloat(el.value); value = Number.isFinite(n) ? Math.max(0, Math.round(n * 100) / 100) : null; }
       else value = el.value.trim() || null;
+      const row = type === 'number' && value !== null && allMr11Rows().find(r => r.isLive && r._line && r._line.id === id);
+      if (row && window.sfFigureOk && !window.sfFigureOk(row, f, value, { [f]: value })) { refreshAll(); return; }
       const store = appState[t.key] = { ...(appState[t.key] || {}) };
       store[id] = { ...(store[id] || {}), [f]: value };
       if (value === null) delete store[id][f];

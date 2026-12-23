@@ -129,8 +129,8 @@ function createApp(options = {}) {
       useDefaults: false,
       directives: {
         defaultSrc: ["'self'"],
-        // Tailwind and the icons are built into the page; only the Excel library still loads from a CDN, when first used
-        scriptSrc: ["'self'", "'unsafe-inline'", 'https://cdnjs.cloudflare.com'],
+        // Tailwind and the icons are built into the page; the Excel library is this site's own copy
+        scriptSrc: ["'self'", "'unsafe-inline'"],
         scriptSrcAttr: ["'unsafe-inline'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
@@ -168,16 +168,19 @@ function createApp(options = {}) {
   api.use((req, res, next) => ready().then(() => next(), next));
 
   const setSession = (res, user) => {
-    const token = jwt.sign({ sub: user.id, sv: user.sessionVersion }, secret, { expiresIn: `${SESSION_HOURS}h` });
+    // jti makes every sign-in its own session, so signing out ends only that one
+    const token = jwt.sign({ sub: user.id, sv: user.sessionVersion, jti: crypto.randomUUID() }, secret, { expiresIn: `${SESSION_HOURS}h` });
     res.cookie(COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: production, maxAge: SESSION_HOURS * 3600 * 1000, path: '/' });
   };
+
+  const sessionKey = token => crypto.createHash('sha256').update(token).digest('hex');
 
   // Reads the person from the store on every request, so role changes and removals apply at once
   const authenticate = async (req, res, next) => {
     try {
       const payload = jwt.verify(req.cookies[COOKIE] || '', secret);
-      const user = await store.getUserById(payload.sub);
-      if (!user || !user.active || user.sessionVersion !== payload.sv) throw new Error('session');
+      const [user, ended] = await Promise.all([store.getUserById(payload.sub), store.isSessionEnded(sessionKey(req.cookies[COOKIE]))]);
+      if (ended || !user || !user.active || user.sessionVersion !== payload.sv) throw new Error('session');
       req.user = user;
       return next();
     } catch {
@@ -257,9 +260,17 @@ function createApp(options = {}) {
     } catch (err) { return next(err); }
   });
 
-  api.post('/logout', (req, res) => {
+  // Signing out ends this session on the server too, so a copy of its cookie stops working. Other
+  // devices, and other people on a shared demo account, stay signed in.
+  api.post('/logout', async (req, res, next) => {
     res.clearCookie(COOKIE, { path: '/' });
-    res.json({ ok: true });
+    const token = req.cookies[COOKIE] || '';
+    let payload = null;
+    try { payload = jwt.verify(token, secret); } catch { /* already ended or never signed in */ }
+    try {
+      if (payload) await store.endSession(sessionKey(token), payload.exp * 1000);
+      return res.json({ ok: true });
+    } catch (err) { return next(err); }
   });
 
   api.get('/me', authenticate, (req, res) => res.json({ user: selfUser(req.user) }));

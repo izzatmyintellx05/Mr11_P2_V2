@@ -155,6 +155,9 @@
         if (!isDay(draft.date) || draft.date > DEMO_TODAY) { notify('Pick a date that is not in the future.', 'error'); return; }
         const fx = fxOf(idx);
         const cur = fx.rate ? fx.cur : 'USD', rate = fx.rate || 1;
+        const due = payState(termsList().find(x => x.idx === idx) || {}), usd = r2(local / rate);
+        if (termsList().some(x => x.idx === idx) && usd > due.left && !covers(due.left, usd)
+          && !window.confirm(`Please check this amount.\n\n${money(local, cur)}${cur === 'USD' ? '' : ` is ${formatUSD(usd)}`}, but only ${formatUSD(due.left)} is still to come on this payment line.\n\nAdd it anyway?`)) return;
         const s = window.addPayReceipt(idx, { amount: local / rate, local, currency: cur, rate, date: draft.date, note: draft.note });
         if (!s) return;
         logActivity(`Payment of ${money(local, cur)} keyed in for M${idx + 1}`);

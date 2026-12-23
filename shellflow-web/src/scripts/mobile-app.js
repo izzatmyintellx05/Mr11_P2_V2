@@ -69,7 +69,9 @@
             if (!r) return notify('Pick a line.', 'error');
             if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > DEMO_TODAY) return notify('Pick a date up to today.', 'error');
             if (!(m2 >= 0)) return notify('Enter the m² as a number.', 'error');
-            sfProductionSheet.setDay(r, `d${date.replace(/-/g, '')}`, m2);
+            const day = `d${date.replace(/-/g, '')}`;
+            if (!sfProductionSheet.checkDay(r, day, m2)) return false;
+            sfProductionSheet.setDay(r, day, m2);
             addUpdate('PRODUCED', r.customerProject.trim(), `${fmtNum(m2)} m² on ${fmtDate(date)} (${lineLabel(r)})`, 'Typed', '', 'Mobile');
             refreshAll();
             return `Production saved: ${fmtNum(m2)} m² on ${fmtDate(date)}.`;

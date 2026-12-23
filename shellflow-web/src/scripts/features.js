@@ -33,7 +33,7 @@
       },
       17: { name: 'Department Workbooks', purpose: "Each department's Excel workbook, read and written here", icon: 'table' }
     };
-    const STEP_TABS = [1, 2, 3, 4, 6, 7, 8, 9];
+    const STEP_TABS = [1, 2, 3, 5, 4, 7, 8, 9];
     const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 22, 12, 19, 20, 21, 13, 14, 15, 16, 17];
     const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
@@ -629,26 +629,48 @@
     }
     let labelTimer = null;
 
+    // ---- A negative number is refused with a reason, instead of quietly becoming 0 ----
+    // It runs before the page's own handlers, so the figure that was there stays
+    document.addEventListener('focusin', e => { if (e.target.type === 'number') e.target.sfBefore = e.target.value; }, true);
+    document.addEventListener('change', e => {
+      const el = e.target;
+      if (el.type !== 'number' || el.min === '' || !(Number(el.min) >= 0) || !(parseFloat(el.value) < 0)) return;
+      e.stopImmediatePropagation();
+      notify(`${el.value} was not saved: this figure cannot be negative.`, 'error');
+      el.value = el.sfBefore ?? el.defaultValue;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, true);
+
     // ---- Every field has a name a screen reader can say, and every scrolling list can be reached by keyboard ----
     let autoId = 0;
     const CONTROL = 'input:not([type="hidden"]), select, textarea';
     function labelControls(root) {
       if (!root) return;
+      // Reading a field's own .labels after any change makes the browser search the whole page again, which
+      // froze the big sheets. So the labelled fields are listed once, and names are written after all reading.
+      const labelled = new Set();
+      document.querySelectorAll('label').forEach(l => { if (l.control) labelled.add(l.control); });
+      const join = [], name = [];
       // A visible label next to its field is joined to it (the label sits just before the field or its wrapper)
       root.querySelectorAll('label:not([for])').forEach(label => {
         if (label.querySelector(CONTROL)) return;
         let next = label.nextElementSibling;
         const control = next && (next.matches(CONTROL) ? next : next.querySelector(CONTROL));
-        if (!control || control.labels?.length) return;
-        if (!control.id) control.id = `sf-field-${++autoId}`;
-        label.htmlFor = control.id;
+        if (!control || labelled.has(control)) return;
+        labelled.add(control);
+        join.push([label, control]);
       });
       // A field with no label at all is named from its title or placeholder
       root.querySelectorAll(CONTROL).forEach(c => {
-        if (c.labels?.length || c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
-        const name = c.getAttribute('title') || c.getAttribute('placeholder');
-        if (name) c.setAttribute('aria-label', name);
+        if (labelled.has(c) || c.hasAttribute('aria-label') || c.hasAttribute('aria-labelledby')) return;
+        const text = c.getAttribute('title') || c.getAttribute('placeholder');
+        if (text) name.push([c, text]);
       });
+      join.forEach(([label, control]) => {
+        if (!control.id) control.id = `sf-field-${++autoId}`;
+        label.htmlFor = control.id;
+      });
+      name.forEach(([c, text]) => c.setAttribute('aria-label', text));
       // A list that scrolls on its own can take keyboard focus, so it can be scrolled with the arrow keys
       root.querySelectorAll('[class*="overflow-y-auto"], [class*="overflow-auto"], [class*="max-h-"]').forEach(box => {
         const scrolls = box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1;

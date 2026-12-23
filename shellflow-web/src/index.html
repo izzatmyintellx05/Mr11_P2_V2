@@ -674,7 +674,7 @@
               <div class="dc-f"><label for="des-level">Level</label><input type="text" id="des-level" value="L1 to L12"></div>
               <div class="dc-f">
                 <span class="dc-l"><label for="des-final-m2">Total ordered m²</label><button type="button" class="sf-i" data-info="Total quantity ordered, from the final design." aria-label="About this: Total quantity ordered, from the final design."></button></span>
-                <input type="number" id="des-final-m2" value="850" oninput="refreshAll()" class="dc-num">
+                <input type="number" id="des-final-m2" min="0" value="850" oninput="refreshAll()" class="dc-num">
               </div>
               <div class="dc-f">
                 <span class="dc-l"><label for="des-dcf-multiplier">Complexity (DCF)</label><button type="button" class="sf-i" data-info="Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight." aria-label="About this: Complex designs are weighted by the Complex weight in Rules; Standard counts 1.0×. The load is the NCA times this weight."></button></span>
@@ -722,7 +722,7 @@
               <div class="dc-f"><label for="item-row">MR11 row</label><select id="item-row"></select></div>
               <div class="dc-f"><label for="item-kind">Kind</label><select id="item-kind"><option value="HOLING">Holing</option><option value="ACCESSORY">Accessory</option></select></div>
               <div class="dc-f"><label for="item-name">Item</label><input type="text" id="item-name" placeholder="Item name"></div>
-              <div class="dc-f"><label for="item-qty">Qty required</label><input type="number" id="item-qty" class="dc-num"></div>
+              <div class="dc-f"><label for="item-qty">Qty required</label><input type="number" min="0" id="item-qty" class="dc-num"></div>
               <div class="dc-f dc-go"><button type="button" onclick="addItem()" class="sf-btn sf-primary">Add item</button></div>
             </div>
           </div>
@@ -851,8 +851,8 @@
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
               <input type="text" id="ps-series" placeholder="Series" class="px-2.5 py-2 border border-slate-300 rounded-lg">
               <input type="text" id="ps-building" placeholder="Building type" class="px-2.5 py-2 border border-slate-300 rounded-lg">
-              <input type="number" id="ps-area" placeholder="Area m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
-              <input type="number" id="ps-processed" placeholder="Processed m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
+              <input type="number" min="0" id="ps-area" placeholder="Area m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
+              <input type="number" min="0" id="ps-processed" placeholder="Processed m²" class="px-2.5 py-2 border border-slate-300 rounded-lg font-mono">
               <input type="date" id="ps-date" value="2026-11-18" aria-label="Processed date" class="px-2.5 py-2 border border-slate-300 rounded-lg">
               <select id="ps-pack" aria-label="Pack" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg"><option>Pack</option><option>Not Pack</option></select>
               <select id="ps-stock" aria-label="Stock type" class="px-2.5 py-2 bg-white border border-slate-300 rounded-lg"><option>New Stock</option><option>Used Stock</option><option>Spec</option><option>Make New</option></select>

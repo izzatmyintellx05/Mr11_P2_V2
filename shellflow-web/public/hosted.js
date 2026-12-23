@@ -311,6 +311,7 @@
     // The project picker swaps the project on the page; anything else, or a swap that cannot be done, loads the page again
     if (after && after.inPlace && await swapProject(id)) return;
     try { localStorage.setItem('mr11.project', id); if (after) sessionStorage.setItem('mr11.afterSwitch', JSON.stringify(after)); } catch {}
+    leaving = true;
     location.reload();
   };
 
@@ -480,6 +481,52 @@
   let saveTimer = null;
   let saving = false;
   let dirtyAgain = false;
+  // A save that did not reach the server is tried again until it does, and the page says so meanwhile
+  let retryTimer = null;
+  let retries = 0;
+  // Set just before the page reloads itself, so it does not ask "Leave site?"
+  let leaving = false;
+  function setUnsaved(on) {
+    let bar = $id('sf-unsaved');
+    if (!on && !bar) return;
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'sf-unsaved';
+      bar.setAttribute('role', 'status');
+      bar.innerHTML = '<span></span><button type="button">Try now</button>';
+      bar.querySelector('button').onclick = () => saveNow();
+      document.body.appendChild(bar);
+    }
+    bar.hidden = !on;
+    bar.querySelector('span').textContent = on ? 'Not saved yet. Trying again. Keep this page open.' : '';
+  }
+  function retryLater() {
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => saveNow(), Math.min(30000, 3000 * 2 ** retries));
+    retries += 1;
+    setUnsaved(true);
+  }
+  function savedAll() { clearTimeout(retryTimer); retryTimer = null; retries = 0; setUnsaved(false); }
+  // The summary is worked out from the other parts, so it never counts as somebody's unsaved work
+  function hasUnsaved() {
+    if (!appState.me || appState.me.mustChangePassword) return false;
+    const now = snapshotStrings();
+    return Object.keys(now).some(n => n !== 'summary' && mayWrite(n) && now[n] !== sentSnapshot[n]);
+  }
+  window.addEventListener('online', () => { if (appState.me && retryTimer) saveNow(); });
+  window.addEventListener('beforeunload', e => {
+    if (leaving || swapping || !appState.me) return;
+    // A field still being typed in counts too
+    const el = document.activeElement;
+    if (el && el.matches && el.matches('input, textarea, select')) el.blur();
+    if (!hasUnsaved()) return;
+    saveNow();
+    e.preventDefault();
+    e.returnValue = '';
+  });
+  // The same data whatever order its keys come back in
+  const sorted = v => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, sorted(v[k])])) : v);
+  const sameData = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
   function scheduleSave() {
     if (applying || swapping || !appState.me || appState.me.mustChangePassword) return;
     clearTimeout(saveTimer);
@@ -496,16 +543,22 @@
       back[key] = name;
       changes[key] = { data: JSON.parse(now[name]), baseVersion: versions[name] || 0 };
     });
-    if (!Object.keys(changes).length) return;
+    if (!Object.keys(changes).length) { savedAll(); return; }
     saving = true;
     try {
       const res = await api('/state', { method: 'PUT', body: { changes } });
       Object.keys(changes).forEach(key => { if (res.saved.includes(key)) sentSnapshot[back[key]] = now[back[key]]; });
       Object.entries(res.versions || {}).forEach(([n, v]) => { seen[n] = v; if (res.saved.includes(n) && back[n]) versions[back[n]] = v; });
+      savedAll();
+      // Not a clash when the server already has exactly this: an earlier try arrived but its answer was lost
+      const clashes = (res.conflicts || []).filter(k => !(changes[k] && res.sections && res.sections[k] && sameData(changes[k].data, res.sections[k].data)));
       res.conflicts = (res.conflicts || []).map(k => back[k] || k);
       // Merged lists come back with everyone's entries
       const refreshed = localize(res.sections || {});
-      if (res.conflicts.length) notify('Someone else just changed the same data, so the latest version has been loaded. Please check it and try again.', 'error');
+      // Everyone's page works out the project's summary, so two people saving at once is normal there:
+      // it is sent again on top of the newer one, and nobody has to do anything
+      if (res.conflicts.includes('summary')) dirtyAgain = true;
+      if (clashes.some(k => (back[k] || k) !== 'summary')) notify('Someone else just changed the same data, so the latest version has been loaded. Please check it and try again.', 'error');
       if (res.invalid.length) notify(res.invalid[0].error, 'error');
       if (res.denied.length) notify('Your role cannot change that, so it was not saved.', 'error');
       if (Object.keys(refreshed).length) {
@@ -514,7 +567,9 @@
         if (Object.keys(keep).length) applySections(keep);
       }
     } catch (err) {
-      handleApiError(err, 'Your change could not be saved. Please check your connection.');
+      const again = !err.status || err.status >= 500 || err.status === 429;
+      if (!again || !retries) handleApiError(err, 'Your change could not be saved yet. Please check your connection; this page keeps trying.');
+      if (again) retryLater();
     } finally {
       saving = false;
       if (dirtyAgain) { dirtyAgain = false; scheduleSave(); }
@@ -531,7 +586,7 @@
       if (swapping || during !== swaps) return;
       const changedKeys = Object.keys(res.versions).filter(n => res.versions[n] !== seen[n]);
       const removed = Object.keys(seen).some(n => !(n in res.versions));
-      if (removed) { location.reload(); return; }
+      if (removed) { leaving = true; location.reload(); return; }
       if (!changedKeys.length) return;
       const now = snapshotStrings();
       if (Object.keys(now).some(n => mayWrite(n) && now[n] !== sentSnapshot[n])) return;
@@ -579,7 +634,14 @@
     }
   };
   window.signOut = async function () {
-    await api('/logout', { method: 'POST', body: {} }).catch(() => {});
+    if (hasUnsaved() && !(await window.mr11SaveAll()) && hasUnsaved() && !window.confirm('Your last change is not saved yet. Sign out anyway and lose that change?')) return;
+    try {
+      await api('/logout', { method: 'POST', body: {} });
+    } catch {
+      notify('You could not be signed out. Please check your connection and try again.', 'error');
+      return;
+    }
+    leaving = true;
     location.reload();
   };
   window.performLogin = async function () {
@@ -842,7 +904,7 @@
       title: 'Reset Shared Data', desc: 'This replaces everything people have entered with the sample data. It cannot be undone. Type RESET to confirm.', label: 'Type RESET', confirm: 'Reset Data', min: 5,
       onOk: typed => {
         if (typed !== 'RESET') { notify('Nothing was changed.', 'info'); return; }
-        api('/state', { method: 'DELETE' }).then(() => location.reload(), err => handleApiError(err));
+        api('/state', { method: 'DELETE' }).then(() => { leaving = true; location.reload(); }, err => handleApiError(err));
       }
     });
   };
@@ -876,7 +938,7 @@
     // This browser's project was deleted for good: open another one (nothing of it may be saved again)
     if ((window.MR11_PURGED || []).includes(PROJECT)) {
       const next = ['P1', ...(window.MR11_PROJECTS || []).map(p => p.id)].find(id => !window.MR11_PURGED.includes(id));
-      if (next) { try { localStorage.setItem('mr11.project', next); } catch {} location.reload(); return new Promise(() => {}); }
+      if (next) { try { localStorage.setItem('mr11.project', next); } catch {} leaving = true; location.reload(); return new Promise(() => {}); }
     }
     if (Object.keys(mine).length) applySections(mine);
     const isNew = PROJECT !== 'P1' && !mine.form_bd;

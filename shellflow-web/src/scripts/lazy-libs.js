@@ -3,7 +3,8 @@
     // imports a workbook, instead of with every page. The four functions that use it wait
     // for it; a message says so if it is slow, and an error says what to do if it fails.
     // =========================================================================
-    const XLSX_URL = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    // Version 0.20.3: 0.18.5 had two known security faults. The site serves its own copy.
+    const XLSX_URL = /*@if hosted*/'/vendor/xlsx-0.20.3.full.min.js'/*@else*/'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js'/*@endif*/;
     let xlsxLoading = null;
     function loadXLSX() {
       if (window.XLSX) return Promise.resolve();

@@ -837,7 +837,7 @@
           ? pill(s.over ? `DONE, ${hhmm(s.left)} OVER` : `DONE IN ${hhmm(s.used)}`, s.over ? 'amber' : 'emerald')
           : pill(s.over ? `${hhmm(s.left)} OVER` : `${hhmm(s.left)} LEFT`, s.over ? 'rose' : 'emerald');
         return [esc(rowLabel(i.row)), i.kind === 'HOLING' ? 'Holing' : 'Accessory', esc(i.name),
-          `<input type="number" value="${i.qtyDone}" onchange="updateItemDone(${i.id}, this.value)" aria-label="Quantity done" class="w-20 px-1.5 py-0.5 border border-slate-300 rounded font-mono"> / <span class="font-mono">${i.qtyReq}</span>`,
+          `<input type="number" min="0" value="${i.qtyDone}" onchange="updateItemDone(${i.id}, this.value)" aria-label="Quantity done" class="w-20 px-1.5 py-0.5 border border-slate-300 rounded font-mono"> / <span class="font-mono">${i.qtyReq}</span>`,
           esc(itemDone(i) ? 'Completed' : i.status), clock];
       }));
     }
