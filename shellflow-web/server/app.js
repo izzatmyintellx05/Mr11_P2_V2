@@ -11,7 +11,8 @@ const { createStore } = require('./store');
 const { ALERT_RULES, alertRuleDepts } = require('./alert-rules');
 const { createMailer } = require('./mailer');
 const { handleReport, sendDigest } = require('./alert-mail');
-const { MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, mergeList, mergeComments } = require('./sections');
+const { MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, newEntries, mergeList, mergeComments } = require('./sections');
+const changeLog = require('./change-log');
 // Documents a department may attach: PDF, pictures, Office files, CSV and drawings, up to 3 MB each
 const FILE_TYPES = {
   pdf: 'application/pdf', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
@@ -90,6 +91,7 @@ function createApp(options = {}) {
     if (!readyPromise) {
       readyPromise = (async () => {
         await store.init();
+        await changeLog.importOld(store);
         if ((await store.countUsers()) > 0) return;
         // During a live demonstration with public quick login, the first administrator can be made
         // without an email or password: a random password nobody knows, reached only by quick login.
@@ -468,6 +470,7 @@ function createApp(options = {}) {
         const denied = [];
         const conflicts = [];
         const invalid = [];
+        const log = [];
         Object.entries(changes).forEach(([name, change]) => {
           if (!canWrite(name, req.user)) { denied.push(name); return; }
           if (!change || typeof change !== 'object') { invalid.push({ section: name, error: 'Nothing to save.' }); return; }
@@ -477,6 +480,8 @@ function createApp(options = {}) {
             if (MERGED_LISTS[name]) {
               const key = name === 'activity' ? 'activity' : name;
               validateSection(name, data, stored?.data, req.user);
+              // The list keeps the newest entries; the department log keeps them all
+              if (name !== 'notes') log.push(...changeLog.rowsFor(name, newEntries(stored?.data?.[key], data[key], author), req.user));
               data = { [key]: mergeList(stored?.data?.[key], data[key], author, MERGED_LISTS[name]) };
             } else if (name === 'comments') {
               validateSection(name, data, stored?.data, req.user);
@@ -491,7 +496,7 @@ function createApp(options = {}) {
             invalid.push({ section: name, error: err.message });
           }
         });
-        return { changes: accepted, result: { denied, conflicts, invalid, saved: Object.keys(accepted) } };
+        return { changes: accepted, log, result: { denied, conflicts, invalid, saved: Object.keys(accepted) } };
       });
       const { denied, conflicts, invalid, saved } = outcome.result;
       const touched = [...saved, ...conflicts];
@@ -500,6 +505,18 @@ function createApp(options = {}) {
         sections: Object.fromEntries(touched.filter(n => outcome.sections[n]).map(n => [n, outcome.sections[n]])),
         versions: versionsOf(outcome.sections)
       });
+    } catch (err) { return next(err); }
+  });
+
+  // ----- The department log -----
+  // Every logged change between two days (at most a year), newest first. Read only: there is no way to edit it
+  api.get('/log', signedIn, async (req, res, next) => {
+    try {
+      const { from, to } = req.query;
+      const day = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(v));
+      if (!day(from) || !day(to) || from > to || Date.parse(to) - Date.parse(from) > 366 * 86400000) return res.status(400).json({ error: 'Pick a valid period of up to a year.' });
+      const { rows, first } = await store.listLog(from, to, changeLog.MAX_ROWS + 1);
+      return res.set('Cache-Control', 'no-store').json({ entries: rows.slice(0, changeLog.MAX_ROWS), more: rows.length > changeLog.MAX_ROWS, first, today: changeLog.malaysia(Date.now()).day });
     } catch (err) { return next(err); }
   });
 
@@ -572,7 +589,7 @@ function createApp(options = {}) {
     } catch (err) { return next(err); }
   });
 
-  // Goes back to the sample data; users and passwords are not touched
+  // Goes back to the sample data; users, passwords and the department log are not touched
   api.delete('/state', adminOnly, async (req, res, next) => {
     try { await store.clearSections(); res.json({ ok: true }); } catch (err) { next(err); }
   });

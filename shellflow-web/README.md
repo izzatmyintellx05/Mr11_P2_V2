@@ -14,6 +14,7 @@ The hosted version of the ShellFlow page for MFE MR11 Phase 2. It adds what a si
 | MR11, Readiness Gate, Alerts, Approvals & Log, Reports, Mobile App | Everyone signed in | The shared view of the work |
 | My Work | Everyone signed in | Everything waiting on that person: decisions, alerts for their department, and dates due or overdue |
 | Project Timeline | Everyone signed in | Every MR11 project month by month, with milestones, forecast m² and what needs attention |
+| Department Log | Everyone signed in | Every logged change: by department, by date, or counted per day for a whole month, with search and Excel export. Entries are kept for good; nobody can edit or remove them |
 | Lost Projects | Everyone signed in (BD and administrators revive) | Projects marked lost or cancelled, with the status each had when it was lost, and the m² and contract value lost at each stage |
 | Rules | Administrators | Capacities, tolerances, clocks and gate checks |
 
@@ -178,12 +179,14 @@ Set `NODE_ENV=production` in `.env`, along with `JWT_SECRET` and `ADMIN_PASSWORD
 | `server/app.js` | Sign-in, Admin Permissions and shared-data routes |
 | `server/sections.js` | Who may change which data, and the checks on it |
 | `server/store.js` | PostgreSQL and file storage |
+| `server/change-log.js` | The department log: which department and day each change belongs to |
 | `src/index.html` | The page's markup, the source for both versions |
 | `src/styles/base.css` | Design tokens and components |
 | `src/scripts/tailwind.config.js` | The colour ramps, type and corners every Tailwind class follows |
 | `src/scripts/app.js` | The page's workflow logic |
 | `src/scripts/features.js` | Page headings, tie holes, My Work, Timeline, search and A4 printing |
 | `src/scripts/lost-projects.js` | Mark as Lost, Revive, the Lost Projects page, and keeping lost projects out of the live views |
+| `src/scripts/change-log.js` | The Department Log page |
 | `scripts/build.js` | Builds `public/index.html` and `dist/` from `src/` |
 | `scripts/dev.js` | Builds, watches `src/` and runs the site |
 | `public/index.html` | The built hosted page (do not edit; it is rebuilt from `src/`) |

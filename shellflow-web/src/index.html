@@ -179,6 +179,7 @@
             <button type="button" onclick="switchTab(18)" id="tab-btn-18" class="sf-tool step-btn-inactive"><i data-lucide="inbox"></i><span>My Work</span><span class="sf-count" id="sf-mywork-count"></span></button>
             <button type="button" onclick="switchTab(10)" id="tab-btn-10" class="sf-tool step-btn-inactive"><i data-lucide="bell-ring"></i><span>Alerts &amp; Reminders</span></button>
             <button type="button" onclick="switchTab(11)" id="tab-btn-11" class="sf-tool step-btn-inactive"><i data-lucide="clipboard-check"></i><span>Approvals &amp; Log</span></button>
+            <button type="button" onclick="switchTab(22)" id="tab-btn-22" class="sf-tool step-btn-inactive"><i data-lucide="scroll-text"></i><span>Department Log</span></button>
             <button type="button" onclick="switchTab(12)" id="tab-btn-12" class="sf-tool step-btn-inactive"><i data-lucide="file-bar-chart"></i><span>Reports</span></button>
             <button type="button" onclick="switchTab(19)" id="tab-btn-19" class="sf-tool step-btn-inactive"><i data-lucide="chart-gantt"></i><span>Timeline</span></button>
             <button type="button" onclick="switchTab(20)" id="tab-btn-20" class="sf-tool step-btn-inactive"><i data-lucide="archive-x"></i><span>Lost Projects</span></button>
@@ -1332,7 +1333,7 @@
           <div id="updates-list" class="space-y-2 text-xs max-h-96 overflow-y-auto custom-scrollbar"></div>
         </div>
         <div class="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-3">
-          <h3 class="text-sm font-bold text-slate-900">Activity Log (Who, When, What Changed)</h3>
+          <div class="flex items-center justify-between gap-2"><h3 class="text-sm font-bold text-slate-900">Activity Log (Who, When, What Changed)</h3><button type="button" class="sf-btn sf-btn-sm" onclick="switchTab(22)">Open the full log</button></div>
           <div id="activity-list" class="space-y-2 text-xs max-h-96 overflow-y-auto custom-scrollbar"></div>
         </div>
       </div>
@@ -1454,6 +1455,13 @@
     <section id="step-panel-21" class="step-panel space-y-5 hidden">
       <div id="ct-root" class="space-y-5"></div>
     </section>
+
+    <!-- ========================================================================= -->
+    <!-- DEPARTMENT LOG: every change by department, date or month (change-log.js) -->
+    <!-- ========================================================================= -->
+    <section id="step-panel-22" class="step-panel space-y-5 hidden" data-no-save>
+      <div id="log-root" class="space-y-4"></div>
+    </section>
   </main>
 
   <div id="sf-cmdk" class="sf-cmdk" role="dialog" aria-modal="true" aria-label="Search MR11 System" onclick="if (event.target === this) closeCommand()">
@@ -1499,6 +1507,7 @@
   <script><!--@include scripts/design-card.js--></script>
   <script><!--@include scripts/guided.js--></script>
   <script><!--@include scripts/project-picker.js--></script>
+  <script><!--@include scripts/change-log.js--></script>
   <script><!--@include scripts/mobile-app.js--></script>
 
 <!--@if hosted--><script src="/hosted.js"></script>

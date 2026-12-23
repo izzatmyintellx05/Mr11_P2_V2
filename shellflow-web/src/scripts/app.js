@@ -350,9 +350,24 @@
       notify(`${ROLES[appState.role]} cannot ${what}. Switch "Viewing as" to ${allowed}.`, 'error');
       return false;
     }
-    function logActivity(what) { appState.activity.unshift({ who: ROLES[appState.role], when: nowStamp(), what }); }
+    // Which department and project a log entry belongs to, for the Department Log. The department is the
+    // page the change was made on; the server only accepts it from someone in that department.
+    const LOG_PAGES = { 1: 'BD', 2: 'FINANCE', 3: 'DESIGN', 4: 'PRODUCTION', 5: 'PLANNING', 7: 'DISPATCH', 8: 'SITE', 21: 'DISPATCH' };
+    function logMeta(what, kind) {
+      const tab = appState.activeTab;
+      const field = (window.event && window.event.target && window.event.target.id) || '';
+      const said = /^(Design|Production|Planning|Dispatch)\b[^:]{0,30}:/.exec(what);
+      const dept = /^shell plan\b|^design: .*shell plan/i.test(what) || /^sp-/.test(field) ? 'SHELLPLAN'
+        : said ? said[1].toUpperCase() : { PRODUCED: 'PRODUCTION', PROCESSED: 'PLANNING' }[kind] || LOG_PAGES[tab] || '';
+      // A change that names a project belongs to that one; other work on a department page is on the open project
+      const known = [appState.projectName, ...(window.MR11_PROJECTS || []).map(p => p.name)].map(n => String(n || '').trim()).filter(n => n.length > 2 && what.includes(n)).sort((a, b) => b.length - a.length);
+      const elsewhere = /^(Added project|Deleted|Restored|Reopened|Completed|Revived|Marked|Planning created|Removed the Planning|Moved|Released|Held back|Containers|Site Status|Exported|Printed|Report|Short name|LME|Rule|Design:|Production:|Planning:|Dispatch:)/.test(what);
+      const project = known[0] || (LOG_PAGES[tab] && !elsewhere ? appState.projectName : '');
+      return { id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`, dept, project: String(project || '').slice(0, 200) };
+    }
+    function logActivity(what) { appState.activity.unshift({ ...logMeta(what), who: ROLES[appState.role], when: nowStamp(), what }); }
     function addUpdate(kind, row, detail, sourceType, ref, source) {
-      appState.updates.unshift({ kind, row, detail, sourceType, ref, source, who: ROLES[appState.role], when: nowStamp() });
+      appState.updates.unshift({ ...logMeta(`${kind}: ${detail}`, kind), kind, row, detail, sourceType, ref, source, who: ROLES[appState.role], when: nowStamp() });
     }
     function setRole(role) {
       appState.role = role;
@@ -485,7 +500,7 @@
         return;
       }
       appState.activeTab = stepNum;
-      for (let i = 1; i <= 21; i++) {
+      for (let i = 1; i <= 22; i++) {
         const panel = document.getElementById(`step-panel-${i}`);
         const btn = document.getElementById(`tab-btn-${i}`);
         if (!panel) continue;
@@ -1427,10 +1442,16 @@
       const title = $('rem-title').value.trim();
       if (!title || !$('rem-date').value) { notify('Enter a reminder and a date.', 'error'); return; }
       appState.reminders.push({ id: `own-${++appState.nextId}`, title, date: $('rem-date').value, dept: $('rem-dept').value });
+      logActivity(`Added a reminder for ${ROLES[$('rem-dept').value]}: ${title} (${$('rem-date').value})`);
       $('rem-title').value = '';
       refreshAll();
     }
-    function doneReminder(id) { appState.doneReminders.push(id); refreshAll(); }
+    function doneReminder(id) {
+      const r = allReminders().find(x => x.id === id);
+      appState.doneReminders.push(id);
+      if (r) logActivity(`Reminder done: ${r.title}`);
+      refreshAll();
+    }
     function renderReminders() {
       const filter = $('reminder-filter').value;
       const tone = { OVERDUE: 'rose', SOON: 'amber', LATER: 'slate' };
@@ -2653,7 +2674,7 @@
     // =========================================================================
     // PHASE 1: PAGES BY ROLE, SIGN-IN, SIGN-OUT & CHANGE PASSWORD
     // =========================================================================
-    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20];
+    const COMMON_TABS = [9, 10, 11, 12, 13, 18, 19, 20, 22];
     const ROLE_TABS = { BD: [1, 17], FINANCE: [2, 17], SHELLPLAN: [3, 17], DESIGN: [3, 17], PLANNING: [5, 17], PRODUCTION: [4, 17], DISPATCH: [7, 8, 17, 21], SITE: [8], CEO: [15] };
     function tabAllowed(tab, role = appState.role) { return role === 'ADMIN' || COMMON_TABS.includes(tab) || (ROLE_TABS[role] || []).includes(tab); }
     function applyRoleNav() {
@@ -2780,10 +2801,12 @@
       document.addEventListener('focusin', e => { if (e.target.matches?.('input, select, textarea')) e.target.dataset.prev = e.target.value; });
       document.addEventListener('change', e => {
         const el = e.target;
-        if (!el.id || el.type === 'file' || el.type === 'checkbox' || !el.closest('.step-panel') || el.closest('#step-panel-14') || el.closest('#step-panel-10') || el.closest('#step-panel-13') || el.closest('#step-panel-15') || el.closest('#step-panel-16') || el.closest('#step-panel-17') || el.closest('#step-panel-18') || el.closest('#step-panel-19') || el.closest('#step-panel-20')) return;
+        if (!el.id || el.type === 'file' || el.type === 'checkbox' || !el.closest('.step-panel') || el.closest('#step-panel-14') || el.closest('#step-panel-10') || el.closest('#step-panel-13') || el.closest('#step-panel-15') || el.closest('#step-panel-16') || el.closest('#step-panel-17') || el.closest('#step-panel-18') || el.closest('#step-panel-19') || el.closest('#step-panel-20') || el.closest('#step-panel-22')) return;
+        // Search boxes, filters and pickers only change what is on screen, so they are not logged
+        if (!/^(bd|pt|sp|des)-/.test(el.id) && /search|filter|zoom|density|picker|project$|-sel$/i.test(el.id)) return;
         if (el.dataset.prev === undefined || el.dataset.prev === el.value) return;
         const label = el.closest('div')?.querySelector('label')?.textContent?.trim() || el.getAttribute('aria-label') || el.placeholder || el.id;
-        logActivity(`${label}: "${el.dataset.prev}" to "${el.value}"`);
+        logActivity(`${label.replace(/\s*\*$/, '')}: "${el.dataset.prev}" to "${el.value}"`);
         el.dataset.prev = el.value;
         refreshAll();
       });

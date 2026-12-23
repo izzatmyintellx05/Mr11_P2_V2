@@ -50,7 +50,7 @@ before(async () => {
   store = process.env.TEST_DATABASE_URL ? new PgStore(process.env.TEST_DATABASE_URL) : new FileStore(dir);
   if (process.env.TEST_DATABASE_URL) {
     await store.init();
-    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail');
+    await store.pool.query('TRUNCATE sf_users, sf_sections, sf_files, sf_alerts, sf_alert_mail, sf_log');
   }
   const app = createApp({ store, loginLimit: 1000, reportLimit: 1000, mailer: fakeMailer, fxSource: async () => ({ base: 'USD', date: '2026-12-16', rates: { MYR: 4.1, EUR: 0.86 } }), env: { JWT_SECRET: crypto.randomBytes(32).toString('hex'), ADMIN_EMAIL: 'owner@example.com', ADMIN_PASSWORD, CRON_SECRET } });
   await app.locals.ready();
@@ -386,6 +386,57 @@ test('logs combine everyone\'s entries and record the real author', async () => 
   const comment = await a.call('PUT', '/api/state', { changes: { comments: { data: { comments: { LIVE: [{ who: 'Forged', when: 't', text: 'hello' }] } } } } });
   assert.strictEqual(comment.data.sections.comments.data.comments.LIVE[0].who, 'Test log.a@example.com');
   await store.clearSections();
+});
+
+test('the department log keeps every change by department and day, and cannot be forged or edited', async () => {
+  const bd = await signedInUser('dl.bd@example.com', ['BD']);
+  const fin = await signedInUser('dl.fin@example.com', ['FINANCE']);
+  const today = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);
+  const put = (c, activity) => c.call('PUT', '/api/state', { changes: { activity: { data: { activity } } } });
+  const read = async c => (await c.call('GET', `/api/log?from=${today}&to=${today}`)).data.entries.filter(e => /^DL /.test(e.what));
+  await put(bd, [{ id: 'dl2', who: 'Forged', when: '2020-01-01 00:00', dept: 'BD', project: 'Tower X', what: 'DL second' }, { id: 'dl1', who: 'Forged', when: '2020-01-01 00:00', dept: 'BD', project: 'Tower X', what: 'DL first' }]);
+  // Sent again, it is still kept once; a department the person is not in becomes their own
+  await put(bd, [{ id: 'dl1', who: 'x', when: '2020-01-01 00:00', dept: 'BD', project: 'Tower X', what: 'DL first' }]);
+  await put(fin, [{ id: 'dl3', who: 'x', when: 'y', dept: 'BD', what: 'DL finance' }]);
+  await put(admin, [{ id: 'dl4', who: 'x', when: 'y', dept: 'DISPATCH', what: 'DL admin on Dispatch' }, { id: 'dl5', who: 'x', when: 'y', dept: '', what: 'DL admin elsewhere' }]);
+  let rows = await read(fin);
+  assert.deepStrictEqual(rows.map(e => [e.what, e.dept]), [['DL admin on Dispatch', 'DISPATCH'], ['DL admin elsewhere', 'ADMIN'], ['DL finance', 'FINANCE'], ['DL second', 'BD'], ['DL first', 'BD']]);
+  const first = rows.find(e => e.what === 'DL first');
+  assert.strictEqual(first.who, 'Test dl.bd@example.com');
+  assert.strictEqual(first.day, today);
+  assert.strictEqual(first.project, 'Tower X');
+  // An evidence entry is in the log too
+  await fin.call('PUT', '/api/state', { changes: { updates: { data: { updates: [{ id: 'dl6', kind: 'NOTE', row: 'Tower Y', detail: 'checked', sourceType: 'Email', ref: 'E-1', source: 'Web', who: 'x', when: 'y' }] } } } });
+  const all = (await fin.call('GET', `/api/log?from=${today}&to=${today}`)).data;
+  assert.ok(all.entries.some(e => e.what === 'Note: checked (source: Email E-1)' && e.project === 'Tower Y'));
+  assert.ok(all.first && all.first <= today);
+  // The page's list keeps 500 entries, the log keeps all of them, also after the shared data is cleared
+  await put(bd, Array.from({ length: 520 }, (_, i) => ({ id: `bulk${i}`, who: 'x', when: 'y', dept: 'BD', what: `DL bulk ${i}` })));
+  assert.strictEqual((await bd.call('GET', '/api/state')).data.sections.activity.data.activity.length, 500);
+  await store.clearSections();
+  rows = await read(bd);
+  assert.strictEqual(rows.filter(e => /^DL bulk/.test(e.what)).length, 520);
+  // Only for people who are signed in, only for a real period, and read only
+  assert.strictEqual((await new Client().call('GET', `/api/log?from=${today}&to=${today}`)).status, 401);
+  for (const q of ['', '?from=2026-13-01&to=2026-13-02', '?from=2026-12-02&to=2026-12-01', '?from=2020-01-01&to=2026-12-01']) assert.strictEqual((await bd.call('GET', `/api/log${q}`)).status, 400);
+  assert.strictEqual((await admin.call('DELETE', '/api/log')).status, 404);
+});
+
+test('entries from before the department log are brought in once, with only the departments that are certain', async () => {
+  const old = fs.mkdtempSync(path.join(os.tmpdir(), 'shellflow-oldlog-'));
+  const s = new FileStore(old);
+  await s.createUser({ id: '1', name: 'Bea', email: 'b@example.com', roles: ['BD'] });
+  await s.createUser({ id: '2', name: 'Two Hats', email: 't@example.com', roles: ['BD', 'FINANCE'] });
+  await s.updateSections(() => ({ changes: { activity: { activity: [
+    { who: 'Two Hats', when: '2026-12-02 10:00', what: 'Something' }, { who: 'Two Hats', when: '2026-12-01 23:30', what: 'Production: line 1 set to 5' },
+    { who: 'Bea', when: '2026-11-30 09:00', what: 'Added project "A"' }, { who: 'Bea', when: 'no date', what: 'Skipped' }] } }, result: null }));
+  const { importOld } = require('../server/change-log');
+  await importOld(s);
+  await importOld(s);
+  const { rows, first } = await s.listLog('2026-11-01', '2026-12-31', 100);
+  assert.deepStrictEqual(rows.map(r => [r.day, r.time, r.dept]), [['2026-12-02', '10:00', ''], ['2026-12-01', '23:30', 'PRODUCTION'], ['2026-11-30', '09:00', 'BD']]);
+  assert.strictEqual(first, '2026-11-30');
+  fs.rmSync(old, { recursive: true, force: true });
 });
 
 test('repeated wrong passwords lock the account for a while', async () => {

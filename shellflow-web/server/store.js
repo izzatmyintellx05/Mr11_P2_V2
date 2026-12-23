@@ -59,10 +59,11 @@ class FileStore {
   updateSections(fn) {
     return this.locked(async () => {
       const current = JSON.parse(JSON.stringify(this.data.sections));
-      const { changes, result } = await fn(current);
+      const { changes, result, log = [] } = await fn(current);
       Object.entries(changes).forEach(([name, data]) => {
         this.data.sections[name] = { data, version: (this.data.sections[name]?.version || 0) + 1 };
       });
+      this.pushLog(log);
       if (Object.keys(changes).length) this.flush();
       return { result, sections: JSON.parse(JSON.stringify(this.data.sections)) };
     });
@@ -80,6 +81,20 @@ class FileStore {
       this.data.sections = {};
       this.flush();
     });
+  }
+  // The department log only ever grows
+  pushLog(rows) {
+    if (!rows.length) return;
+    const log = this.data.log = this.data.log || [];
+    const seen = new Set(log.map(r => r.key));
+    rows.forEach(r => { if (!seen.has(r.key)) { seen.add(r.key); log.push({ ...r }); } });
+  }
+  addLog(rows) { return this.locked(() => { this.pushLog(rows); this.flush(); }); }
+  async logIsEmpty() { return !(this.data.log || []).length; }
+  async listLog(from, to, limit) {
+    const log = this.data.log || [];
+    const rows = log.map((r, i) => [r, i]).filter(([r]) => r.day >= from && r.day <= to).sort((a, b) => b[0].at - a[0].at || b[1] - a[1]).slice(0, limit);
+    return { rows: rows.map(([{ key, at, ...r }]) => r), first: log.reduce((a, r) => (!a || r.day < a ? r.day : a), '') };
   }
   // Attached documents, kept apart from the shared data so loading the page stays quick
   putFile(file) { return this.locked(() => { (this.data.files = this.data.files || {})[file.id] = { ...file }; this.flush(); }); }
@@ -192,7 +207,33 @@ class PgStore {
         data bytea NOT NULL,
         by_name text NOT NULL,
         created_at timestamptz NOT NULL DEFAULT now()
-      );`);
+      );
+      -- Added 23 Dec 2026: the department log, every logged change with its department and day
+      CREATE TABLE IF NOT EXISTS sf_log (
+        id bigserial PRIMARY KEY,
+        key text NOT NULL UNIQUE,
+        at timestamptz NOT NULL,
+        day text NOT NULL,
+        time text NOT NULL,
+        dept text NOT NULL,
+        who text NOT NULL,
+        project text NOT NULL,
+        what text NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS sf_log_day ON sf_log (day);`);
+  }
+  async addLog(rows, client = this.pool) {
+    await client.query(
+      `INSERT INTO sf_log (key, at, day, time, dept, who, project, what)
+       SELECT key, to_timestamp(at / 1000.0), day, time, dept, who, project, what
+       FROM jsonb_to_recordset($1::jsonb) AS r(key text, at double precision, day text, time text, dept text, who text, project text, what text)
+       ON CONFLICT (key) DO NOTHING`, [JSON.stringify(rows)]);
+  }
+  async logIsEmpty() { return !(await this.pool.query('SELECT 1 FROM sf_log LIMIT 1')).rowCount; }
+  async listLog(from, to, limit) {
+    const { rows } = await this.pool.query('SELECT day, time, dept, who, project, what FROM sf_log WHERE day BETWEEN $1 AND $2 ORDER BY at DESC, id DESC LIMIT $3', [from, to, limit]);
+    const first = (await this.pool.query('SELECT min(day) AS first FROM sf_log')).rows[0].first || '';
+    return { rows, first };
   }
   async putFile(f) {
     await this.pool.query('INSERT INTO sf_files (id, project, dept, name, type, size, data, by_name) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)',
@@ -249,7 +290,7 @@ class PgStore {
       await client.query('SELECT pg_advisory_xact_lock(727001)');
       const { rows } = await client.query('SELECT name, data, version FROM sf_sections');
       const current = Object.fromEntries(rows.map(r => [r.name, { data: r.data, version: r.version }]));
-      const { changes, result } = await fn(JSON.parse(JSON.stringify(current)));
+      const { changes, result, log = [] } = await fn(JSON.parse(JSON.stringify(current)));
       for (const [name, data] of Object.entries(changes)) {
         const version = (current[name]?.version || 0) + 1;
         await client.query(
@@ -259,6 +300,8 @@ class PgStore {
         );
         current[name] = { data, version };
       }
+      // In the same transaction, so a change and its log entry are saved together or not at all
+      if (log.length) await this.addLog(log, client);
       await client.query('COMMIT');
       return { result, sections: current };
     } catch (err) {

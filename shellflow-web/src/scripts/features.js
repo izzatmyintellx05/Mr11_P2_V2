@@ -21,6 +21,7 @@
       19: { name: 'Project Timeline', purpose: 'Every MR11 project month by month, with what needs attention', icon: 'chart-gantt' },
       20: { name: 'Lost Projects', purpose: 'Projects marked lost or cancelled: kept out of the live views, with the stage each was lost at', icon: 'archive-x' },
       21: { name: 'Containers', purpose: 'Every container across projects, each linked to the freight booking of its shipment', icon: 'container' },
+      22: { name: 'Department Log', purpose: 'Every change, by department, by date or for the whole month', icon: 'scroll-text' },
       13: { name: 'Mobile App', purpose: 'The phone version of this site: key in and approve', icon: 'smartphone' },
       14: { name: 'Rules', purpose: 'Capacities, tolerances, clocks and gate checks (administrators)', icon: 'sliders-horizontal' },
       15: { name: 'CEO Executive Hub', purpose: 'Progress, cash and risk across every project', icon: 'line-chart' },
@@ -33,7 +34,7 @@
       17: { name: 'Department Workbooks', purpose: "Each department's Excel workbook, read and written here", icon: 'table' }
     };
     const STEP_TABS = [1, 2, 3, 4, 6, 7, 8, 9];
-    const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 12, 19, 20, 21, 13, 14, 15, 16, 17];
+    const MENU_ORDER = [...STEP_TABS, 18, 10, 11, 22, 12, 19, 20, 21, 13, 14, 15, 16, 17];
     const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const isDate = v => /^\d{4}-\d{2}-\d{2}$/.test(String(v || ''));
     const fmtDate = v => { if (!isDate(v)) return v || ''; const [y, m, d] = v.split('-'); return `${Number(d)} ${MONTH_SHORT[Number(m) - 1]} ${y}`; };
@@ -472,6 +473,7 @@
     }
     function enhanceCollapsibles() {
       document.querySelectorAll('main .step-panel').forEach(panel => {
+        if (panel.id === 'step-panel-22') return; // the Department Log is one card, so there is nothing to fold
         collapseCandidates(panel).forEach(card => {
           const head = collapseHead(card);
           // Only worth folding when there is real content under the heading
@@ -576,7 +578,7 @@
     }
 
     // ---------------- Page links: every page has its own address ----------------
-    const PAGE_SLUGS = { 1: 'business-development', 2: 'finance', 3: 'design', 5: 'planning', 4: 'production', 7: 'dispatch', 8: 'site', 9: 'mr11', 18: 'my-work', 10: 'alerts', 11: 'approvals', 12: 'reports', 19: 'timeline', 20: 'lost-projects', 21: 'containers', 13: 'mobile', 14: 'rules', 15: 'ceo', 16: 'permissions', 17: 'workbooks' };
+    const PAGE_SLUGS = { 1: 'business-development', 2: 'finance', 3: 'design', 5: 'planning', 4: 'production', 7: 'dispatch', 8: 'site', 9: 'mr11', 18: 'my-work', 10: 'alerts', 11: 'approvals', 22: 'log', 12: 'reports', 19: 'timeline', 20: 'lost-projects', 21: 'containers', 13: 'mobile', 14: 'rules', 15: 'ceo', 16: 'permissions', 17: 'workbooks' };
     function pageFromHash() {
       const slug = location.hash.replace(/^#/, '');
       const hit = Object.entries(PAGE_SLUGS).find(([, s]) => s === slug);

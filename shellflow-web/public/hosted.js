@@ -612,7 +612,9 @@
     const mapped = appState.roles.map(r => (r === 'SHELLPLAN' ? 'DESIGN' : r)).filter(r => WORKBOOK_DEPTS[r]);
     return [...new Set(mapped)];
   };
-  window.logActivity = what => { appState.activity.unshift({ who: appState.me ? appState.me.name : '', when: nowStamp(), what }); };
+  window.logActivity = what => { appState.activity.unshift({ ...logMeta(what), who: appState.me ? appState.me.name : '', when: nowStamp(), what }); };
+  // The Department Log page reads the permanent log a period at a time
+  window.mr11ReadLog = (from, to) => api(`/log?from=${from}&to=${to}`);
   window.setRole = () => {};
   window.currentUser = () => appState.me;
   window.renderUserChip = () => {

@@ -568,11 +568,14 @@ function checkRoleRules(name, before, after, user, newProject) {
 
 const entryKey = e => { const { who, ...rest } = e; return canonical(rest); };
 
-// Adds new entries to what is stored, naming the signed-in person as the author
-function mergeList(stored, incoming, author, cap) {
+// The entries that are not stored yet, naming the signed-in person as the author
+function newEntries(stored, incoming, author) {
   const seen = new Set((stored || []).map(entryKey));
-  const fresh = (incoming || []).filter(e => e && typeof e === 'object' && !seen.has(entryKey(e))).map(e => ({ ...e, who: author }));
-  return [...fresh, ...(stored || [])].slice(0, cap);
+  return (incoming || []).filter(e => e && typeof e === 'object' && !seen.has(entryKey(e))).map(e => ({ ...e, who: author }));
+}
+// Adds new entries to what is stored
+function mergeList(stored, incoming, author, cap) {
+  return [...newEntries(stored, incoming, author), ...(stored || [])].slice(0, cap);
 }
 function mergeComments(stored, incoming, author) {
   const out = { ...(stored || {}) };
@@ -599,4 +602,4 @@ function validateSection(fullName, data, before, user) {
   checkRoleRules(name, before, data, user, name !== fullName);
 }
 
-module.exports = { SECTION_WRITERS, MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, mergeList, mergeComments };
+module.exports = { SECTION_WRITERS, MERGED_LISTS, ATTACH_DEPTS, PROJECT_SCOPED, canWrite, validateSection, newEntries, mergeList, mergeComments };
