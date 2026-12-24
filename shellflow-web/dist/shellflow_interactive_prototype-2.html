@@ -1199,6 +1199,23 @@
     .sf-lmebar-cash { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: text; }
     .sf-lmebar-cash input { width: 90px; height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
     .sf-lmebar-cash input:focus { outline: none; border-color: var(--verd); box-shadow: 0 0 0 2px var(--verd-tint); }
+    /* The MR11 legend: what the row colours and marks mean */
+    .sf-legend { position: absolute; z-index: 45; left: 0; top: calc(100% + 6px); width: min(760px, calc(100vw - 180px)); padding: 12px 14px 14px; border: 1px solid var(--joint); border-radius: 10px; background: var(--face); box-shadow: var(--lift-2); color: var(--ink); font-size: 12px; font-weight: 400; text-align: left; }
+    .sf-legend[hidden] { display: none; }
+    .sf-legend.is-left { left: auto; right: 0; }
+    .sf-lg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+    .sf-lg-close { width: 28px; height: 28px; border-radius: 6px; font-size: 18px; line-height: 1; color: var(--ink-3); }
+    .sf-lg-close:hover { background: var(--panel); color: var(--ink); }
+    .sf-lg-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 18px; }
+    .sf-lg-cols h4 { margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+    .sf-lg-cols ul { display: grid; gap: 5px; }
+    .sf-lg-cols li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; }
+    .sf-lg-cols li em { color: var(--ink-3); font-style: normal; }
+    .sf-lg-sw { flex: none; display: inline-grid; place-items: center; min-width: 34px; height: 20px; padding: 0 4px; border: 1px solid var(--joint); border-radius: 4px; background: #FFFFFF; font-size: 11px; font-weight: 700; }
+    .sf-lg-live { background: #F1F0EC; color: var(--ink); white-space: nowrap; }
+    .sf-lg-glow { box-shadow: inset 0 0 0 2px #E11D48, inset 0 0 8px 1px rgba(225, 29, 72, 0.55); border-color: transparent; }
+    .sf-lg-hl { box-shadow: inset 2px 0 0 var(--ochre), inset -2px 0 0 var(--ochre); }
+    .sf-lg-open { box-shadow: inset 0 2px 0 var(--verd), inset 0 -2px 0 var(--verd); }
     /* Typed but not yet updated */
     .sf-lmebar-cash input.is-draft { border-color: var(--ochre); background: var(--ochre-tint); }
     .sf-lmebar-src.is-override { color: var(--ochre); font-weight: 600; }
@@ -1425,6 +1442,15 @@
       body.sf-guided .sf-tools .sf-tool.step-btn-active { background: #222930; color: #FFFFFF; box-shadow: inset 3px 0 0 #6EE7B7; }
       body.sf-guided .sf-tools .sf-tool .sf-count { position: absolute; top: 3px; right: 3px; margin: 0; }
       body.sf-guided .sf-more-btn { display: none; }
+    }
+    /* Pointing at the icon rail opens it out with the names, over the page (which does not move), like
+       the classic sidebar; keyboard users get the same when they Tab into it. A short delay keeps it
+       shut when the pointer only passes over it */
+    @media (min-width: 1024px) and (hover: hover) {
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) { width: 236px; box-shadow: 16px 0 36px -16px rgba(18, 22, 26, 0.55); transition-delay: 0.12s; }
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) .sf-tool { justify-content: flex-start; padding: 10px 12px; gap: 12px; }
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) .sf-tool > span:not(.sf-count) { display: inline; }
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) .sf-tool .sf-count { position: static; margin-left: auto; }
     }
     /* The page head: the title stays, the gate pills become the checklist below on department pages */
     body.sf-guided .sf-pagehead { border-bottom: 0; padding-bottom: 6px; }
@@ -2706,9 +2732,12 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
             <div class="flex items-center gap-2.5"><h2 class="sf-ledger-title">MR11 master operations ledger</h2><span id="mr11-count" class="sf-ledger-count"></span></div>
             <p class="text-xs text-slate-500">Every project, one line per stream, formwork and product type. Text colour = product type, fill = formwork type.</p>
           </div>
-          <div class="flex items-center gap-2 text-xs">
+          <div class="relative flex items-center gap-2 text-xs">
             <button id="mr11-edit-btn" onclick="toggleEditMode()" class="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold">Editing: off</button>
             <span class="px-2.5 py-1 rounded bg-sky-50 border border-sky-200 text-sky-800 font-semibold" title="Lines marked LIVE come from this project's pages, steps 1 to 7">LIVE = this project</span>
+            <!-- What the row colours and marks mean (mr11-ledger.js, the legend) -->
+            <button type="button" class="sf-btn sf-btn-sm" id="mr11-legend-btn" aria-expanded="false" aria-controls="mr11-legend" title="What the fill and text colours mean">Legend</button>
+            <div id="mr11-legend" class="sf-legend" role="dialog" aria-label="Legend: what the MR11 colours mean" hidden></div>
             <button type="button" class="sf-btn sf-btn-sm" data-tools="toggle" id="mr11-tools-btn" aria-controls="mr11-side" aria-pressed="true">Tools</button>
             <button type="button" class="sf-btn sf-btn-sm sf-full-btn" id="mr11-full-btn" onclick="toggleMr11Fullscreen()" title="Show the MR11 table on the whole screen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Full screen</span></button>
           </div>
@@ -8864,6 +8893,50 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
         </div>
         <div class="sf-drawer-body">${sections}</div>`;
     }
+
+    // ---- Legend: what the fill colours, text colours and marks on the rows mean. Built from FORMWORK_FILL
+    // and PRODUCT_FONT, so it follows any change to them ----
+    function legendHtml() {
+      const swatch = (fill, font, text = 'Aa', cls = '') => `<span class="sf-lg-sw ${cls}" style="${fill ? `background:${fill};` : ''}${font ? `color:${font};` : ''}" aria-hidden="true">${text}</span>`;
+      const fills = Object.entries(FORMWORK_FILL).map(([name, fill]) => `<li>${swatch(fill, '#1C1D1A')}<span>${esc(name)}${fill ? '' : ' <em>(no fill)</em>'}</span></li>`).join('');
+      const fonts = Object.entries(PRODUCT_FONT).map(([name, font]) => `<li>${swatch('', font)}<span style="color:${font}">${esc(name)}</span></li>`).join('');
+      return `<div class="sf-lg-head"><strong>Legend</strong><button type="button" class="sf-lg-close" data-legend-close aria-label="Close the legend">&times;</button></div>
+        <div class="sf-lg-cols">
+          <section><h4>Fill colour = formwork type</h4><ul>${fills}</ul></section>
+          <section><h4>Text colour = product type</h4><ul>${fonts}</ul></section>
+          <section><h4>Other marks</h4><ul>
+            <li>${swatch('', '', '1 · LIVE', 'sf-lg-live')}<span>The project open on your pages (steps 1 to 7). Its lines are in bold.</span></li>
+            <li>${swatch('', '', '', 'sf-lg-glow')}<span>Glowing red outline: details still missing, either the stream (no tower or block named yet) or the quantity ordered from Design. Point at the cell to see which.</span></li>
+            <li>${swatch('', '', '', 'sf-lg-hl')}<span>Amber lines down a column: columns highlighted under Tools &gt; View &amp; filters &gt; Highlight columns.</span></li>
+            <li>${swatch('', '', '', 'sf-lg-open')}<span>Green lines above and below a row: the line whose details are open.</span></li>
+          </ul></section>
+        </div>`;
+    }
+    function setLegend(open) {
+      const box = $('mr11-legend'), btn = $('mr11-legend-btn');
+      if (!box || !btn) return;
+      if (open) box.innerHTML = legendHtml();
+      box.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      // It opens under the buttons, to the right; where the buttons sit on the right (full screen) it
+      // opens to the left so it stays on screen
+      if (open) {
+        box.classList.remove('is-left');
+        if (box.getBoundingClientRect().right > window.innerWidth - 12) box.classList.add('is-left');
+      }
+    }
+    document.addEventListener('click', e => {
+      const box = $('mr11-legend');
+      if (!box) return;
+      if (e.target.closest('#mr11-legend-btn')) { setLegend(box.hidden); return; }
+      if (e.target.closest('[data-legend-close]')) { setLegend(false); $('mr11-legend-btn').focus(); return; }
+      // A click anywhere else closes it
+      if (!box.hidden && !e.target.closest('#mr11-legend')) setLegend(false);
+    });
+    document.addEventListener('keydown', e => {
+      const box = $('mr11-legend');
+      if (e.key === 'Escape' && box && !box.hidden) { setLegend(false); $('mr11-legend-btn').focus(); }
+    });
 
     // ---- Every control in the ledger and its details panel goes through one listener ----
     document.addEventListener('click', e => {
