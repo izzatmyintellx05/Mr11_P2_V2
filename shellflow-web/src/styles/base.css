@@ -1119,6 +1119,33 @@
     .sf-lmebar-cash { display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; cursor: text; }
     .sf-lmebar-cash input { width: 90px; height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
     .sf-lmebar-cash input:focus { outline: none; border-color: var(--verd); box-shadow: 0 0 0 2px var(--verd-tint); }
+    /* A small button in the same row as a page's 40px boxes (a month picker, a filter dropdown) is as
+       tall as them, so the row lines up; not in tables or the LME strip, which use their own sizes.
+       (:has cannot sit inside :has, so each case is its own :has) */
+    main .step-panel :is(div, span, form):not(td *):not(.sf-lmebar):not(.sf-lmebar *):is(:has(> input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="hidden"])), :has(> select), :has(> label > input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])), :has(> label > select)) > :is(button, a.sf-btn) {
+      min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
+    }
+    /* The MR11 legend: what the row colours and marks mean */
+    .sf-ledger-headcol { flex: 1 1 auto; }
+    .sf-legend-wrap { position: relative; order: 99; margin-left: auto; }
+    .sf-legend-btn { display: inline-flex; align-items: center; gap: 6px; }
+    .sf-legend-btn[aria-expanded="true"] { border-color: var(--ink); }
+    .sf-legend { position: absolute; z-index: 45; right: 0; top: calc(100% + 6px); width: min(760px, calc(100vw - 48px)); padding: 12px 14px 14px; border: 1px solid var(--joint); border-radius: 10px; background: var(--face); box-shadow: var(--lift-2); color: var(--ink); font-size: 12px; font-weight: 400; text-align: left; }
+    .sf-legend[hidden] { display: none; }
+    .sf-legend.is-flip { right: auto; left: 0; }
+    .sf-lg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+    .sf-lg-close { width: 28px; height: 28px; border-radius: 6px; font-size: 18px; line-height: 1; color: var(--ink-3); }
+    .sf-lg-close:hover { background: var(--panel); color: var(--ink); }
+    .sf-lg-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px 18px; }
+    .sf-lg-cols h4 { margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-3); }
+    .sf-lg-cols ul { display: grid; gap: 5px; }
+    .sf-lg-cols li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.35; }
+    .sf-lg-cols li em { color: var(--ink-3); font-style: normal; }
+    .sf-lg-sw { flex: none; display: inline-grid; place-items: center; min-width: 34px; height: 20px; padding: 0 4px; border: 1px solid var(--joint); border-radius: 4px; background: #FFFFFF; font-size: 11px; font-weight: 700; }
+    .sf-lg-live { background: #F1F0EC; color: var(--ink); white-space: nowrap; }
+    .sf-lg-glow { box-shadow: inset 0 0 0 2px #E11D48, inset 0 0 8px 1px rgba(225, 29, 72, 0.55); border-color: transparent; }
+    .sf-lg-hl { box-shadow: inset 2px 0 0 var(--ochre), inset -2px 0 0 var(--ochre); }
+    .sf-lg-open { box-shadow: inset 0 2px 0 var(--verd), inset 0 -2px 0 var(--verd); }
     /* Typed but not yet updated */
     .sf-lmebar-cash input.is-draft { border-color: var(--ochre); background: var(--ochre-tint); }
     .sf-lmebar-src.is-override { color: var(--ochre); font-weight: 600; }
@@ -1345,6 +1372,15 @@
       body.sf-guided .sf-tools .sf-tool.step-btn-active { background: #222930; color: #FFFFFF; box-shadow: inset 3px 0 0 #6EE7B7; }
       body.sf-guided .sf-tools .sf-tool .sf-count { position: absolute; top: 3px; right: 3px; margin: 0; }
       body.sf-guided .sf-more-btn { display: none; }
+    }
+    /* Pointing at the icon rail opens it out with the names, over the page (which does not move), like
+       the classic sidebar; keyboard users get the same when they Tab into it. A short delay keeps it
+       shut when the pointer only passes over it */
+    @media (min-width: 1024px) and (hover: hover) {
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) { width: 236px; box-shadow: 16px 0 36px -16px rgba(18, 22, 26, 0.55); transition-delay: 0.12s; }
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) .sf-tool { justify-content: flex-start; padding: 10px 12px; gap: 12px; }
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) .sf-tool > span:not(.sf-count) { display: inline; }
+      body.sf-guided .sf-tools:is(:hover, :has(:focus-visible)) .sf-tool .sf-count { position: static; margin-left: auto; }
     }
     /* The page head: the title stays, the gate pills become the checklist below on department pages */
     body.sf-guided .sf-pagehead { border-bottom: 0; padding-bottom: 6px; }

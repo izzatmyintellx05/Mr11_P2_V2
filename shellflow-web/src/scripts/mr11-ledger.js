@@ -124,6 +124,10 @@
     }
     const GAP_TEXT = { stream: 'the stream (no tower or block named yet)', quantity: 'the quantity ordered from Design' };
     function renderMr11Table(allRows) {
+      // The legend stays last in the title row (other scripts add their buttons to it), so the keyboard
+      // reaches it in the order it is shown
+      const legendWrap = document.querySelector('#mr11-card .sf-legend-wrap');
+      if (legendWrap && legendWrap.nextElementSibling && !legendWrap.contains(document.activeElement)) legendWrap.parentElement.append(legendWrap);
       const { cols, rows, all, projects } = ledgerView(allRows);
       const term = ledgerSearchTerm();
       // As in Phase 1, Shell Plan and Design cells merge across lines of the same project, stream and fill
@@ -444,6 +448,50 @@
         </div>
         <div class="sf-drawer-body">${sections}</div>`;
     }
+
+    // ---- Legend: what the fill colours, text colours and marks on the rows mean. Built from FORMWORK_FILL
+    // and PRODUCT_FONT, so it follows any change to them ----
+    function legendHtml() {
+      const swatch = (fill, font, text = 'Aa', cls = '') => `<span class="sf-lg-sw ${cls}" style="${fill ? `background:${fill};` : ''}${font ? `color:${font};` : ''}" aria-hidden="true">${text}</span>`;
+      const fills = Object.entries(FORMWORK_FILL).map(([name, fill]) => `<li>${swatch(fill, '#1C1D1A')}<span>${esc(name)}${fill ? '' : ' <em>(no fill)</em>'}</span></li>`).join('');
+      const fonts = Object.entries(PRODUCT_FONT).map(([name, font]) => `<li>${swatch('', font)}<span style="color:${font}">${esc(name)}</span></li>`).join('');
+      return `<div class="sf-lg-head"><strong>Legend</strong><button type="button" class="sf-lg-close" data-legend-close aria-label="Close the legend">&times;</button></div>
+        <div class="sf-lg-cols">
+          <section><h4>Fill colour = formwork type</h4><ul>${fills}</ul></section>
+          <section><h4>Text colour = product type</h4><ul>${fonts}</ul></section>
+          <section><h4>Other marks</h4><ul>
+            <li>${swatch('', '', '1 · LIVE', 'sf-lg-live')}<span>The project open on your pages (steps 1 to 7). Its lines are in bold.</span></li>
+            <li>${swatch('', '', '', 'sf-lg-glow')}<span>Glowing red outline: details still missing, either the stream (no tower or block named yet) or the quantity ordered from Design. Point at the cell to see which.</span></li>
+            <li>${swatch('', '', '', 'sf-lg-hl')}<span>Amber lines down a column: columns highlighted under Tools &gt; View &amp; filters &gt; Highlight columns.</span></li>
+            <li>${swatch('', '', '', 'sf-lg-open')}<span>Green lines above and below a row: the line whose details are open.</span></li>
+          </ul></section>
+        </div>`;
+    }
+    function setLegend(open) {
+      const box = $('mr11-legend'), btn = $('mr11-legend-btn');
+      if (!box || !btn) return;
+      if (open) box.innerHTML = legendHtml();
+      box.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      // It opens under the button, lined up with its right edge; where that would run off the left of
+      // the screen it lines up with the left edge instead
+      if (open) {
+        box.classList.remove('is-flip');
+        if (box.getBoundingClientRect().left < 12) box.classList.add('is-flip');
+      }
+    }
+    document.addEventListener('click', e => {
+      const box = $('mr11-legend');
+      if (!box) return;
+      if (e.target.closest('#mr11-legend-btn')) { setLegend(box.hidden); return; }
+      if (e.target.closest('[data-legend-close]')) { setLegend(false); $('mr11-legend-btn').focus(); return; }
+      // A click anywhere else closes it
+      if (!box.hidden && !e.target.closest('#mr11-legend')) setLegend(false);
+    });
+    document.addEventListener('keydown', e => {
+      const box = $('mr11-legend');
+      if (e.key === 'Escape' && box && !box.hidden) { setLegend(false); $('mr11-legend-btn').focus(); }
+    });
 
     // ---- Every control in the ledger and its details panel goes through one listener ----
     document.addEventListener('click', e => {

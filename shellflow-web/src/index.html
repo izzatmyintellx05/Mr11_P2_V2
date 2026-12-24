@@ -886,8 +886,14 @@
       <!-- Full Multi-Header MR11 Spreadsheet Grid -->
       <div id="mr11-card" class="sf-ledger bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2.5"><h2 class="sf-ledger-title">MR11 master operations ledger</h2><span id="mr11-count" class="sf-ledger-count"></span></div>
+          <div class="sf-ledger-headcol">
+            <div class="flex flex-wrap items-center gap-2.5"><h2 class="sf-ledger-title">MR11 master operations ledger</h2><span id="mr11-count" class="sf-ledger-count"></span>
+              <!-- What the row colours and marks mean (mr11-ledger.js, the legend): on its own at the right of this row, after the buttons added to it -->
+              <div class="sf-legend-wrap">
+                <button type="button" class="sf-btn sf-btn-sm sf-legend-btn" id="mr11-legend-btn" aria-expanded="false" aria-controls="mr11-legend" title="What the fill and text colours mean"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6.2" height="6.2" rx="1.6" fill="#E4B8F0"/><rect x="8.8" y="1" width="6.2" height="6.2" rx="1.6" fill="#FFA500"/><rect x="1" y="8.8" width="6.2" height="6.2" rx="1.6" fill="#9DC3E6"/><rect x="8.8" y="8.8" width="6.2" height="6.2" rx="1.6" fill="#92D050"/></svg><span>Legend</span></button>
+                <div id="mr11-legend" class="sf-legend" role="dialog" aria-label="Legend: what the MR11 colours mean" hidden></div>
+              </div>
+            </div>
             <p class="text-xs text-slate-500">Every project, one line per stream, formwork and product type. Text colour = product type, fill = formwork type.</p>
           </div>
           <div class="flex items-center gap-2 text-xs">
