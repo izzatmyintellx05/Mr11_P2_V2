@@ -124,6 +124,10 @@
     }
     const GAP_TEXT = { stream: 'the stream (no tower or block named yet)', quantity: 'the quantity ordered from Design' };
     function renderMr11Table(allRows) {
+      // The legend stays last in the title row (other scripts add their buttons to it), so the keyboard
+      // reaches it in the order it is shown
+      const legendWrap = document.querySelector('#mr11-card .sf-legend-wrap');
+      if (legendWrap && legendWrap.nextElementSibling && !legendWrap.contains(document.activeElement)) legendWrap.parentElement.append(legendWrap);
       const { cols, rows, all, projects } = ledgerView(allRows);
       const term = ledgerSearchTerm();
       // As in Phase 1, Shell Plan and Design cells merge across lines of the same project, stream and fill
@@ -469,11 +473,11 @@
       if (open) box.innerHTML = legendHtml();
       box.hidden = !open;
       btn.setAttribute('aria-expanded', String(open));
-      // It opens under the buttons, to the right; where the buttons sit on the right (full screen) it
-      // opens to the left so it stays on screen
+      // It opens under the button, lined up with its right edge; where that would run off the left of
+      // the screen it lines up with the left edge instead
       if (open) {
-        box.classList.remove('is-left');
-        if (box.getBoundingClientRect().right > window.innerWidth - 12) box.classList.add('is-left');
+        box.classList.remove('is-flip');
+        if (box.getBoundingClientRect().left < 12) box.classList.add('is-flip');
       }
     }
     document.addEventListener('click', e => {

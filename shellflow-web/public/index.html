@@ -1201,9 +1201,13 @@
     .sf-lmebar-cash input { width: 90px; height: 34px; padding: 0 8px; border: 1px solid var(--joint); border-radius: 6px; background: #fff; font-size: 12.5px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
     .sf-lmebar-cash input:focus { outline: none; border-color: var(--verd); box-shadow: 0 0 0 2px var(--verd-tint); }
     /* The MR11 legend: what the row colours and marks mean */
-    .sf-legend { position: absolute; z-index: 45; left: 0; top: calc(100% + 6px); width: min(760px, calc(100vw - 180px)); padding: 12px 14px 14px; border: 1px solid var(--joint); border-radius: 10px; background: var(--face); box-shadow: var(--lift-2); color: var(--ink); font-size: 12px; font-weight: 400; text-align: left; }
+    .sf-ledger-headcol { flex: 1 1 auto; }
+    .sf-legend-wrap { position: relative; order: 99; margin-left: auto; }
+    .sf-legend-btn { display: inline-flex; align-items: center; gap: 6px; }
+    .sf-legend-btn[aria-expanded="true"] { border-color: var(--ink); }
+    .sf-legend { position: absolute; z-index: 45; right: 0; top: calc(100% + 6px); width: min(760px, calc(100vw - 48px)); padding: 12px 14px 14px; border: 1px solid var(--joint); border-radius: 10px; background: var(--face); box-shadow: var(--lift-2); color: var(--ink); font-size: 12px; font-weight: 400; text-align: left; }
     .sf-legend[hidden] { display: none; }
-    .sf-legend.is-left { left: auto; right: 0; }
+    .sf-legend.is-flip { right: auto; left: 0; }
     .sf-lg-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
     .sf-lg-close { width: 28px; height: 28px; border-radius: 6px; font-size: 18px; line-height: 1; color: var(--ink-3); }
     .sf-lg-close:hover { background: var(--panel); color: var(--ink); }
@@ -2728,16 +2732,19 @@ body.pp-switching .sf-main, body.pp-switching .gd-steps { opacity: .35; }
       <!-- Full Multi-Header MR11 Spreadsheet Grid -->
       <div id="mr11-card" class="sf-ledger bg-white rounded-xl border border-slate-200 shadow-xs p-5 space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div class="flex items-center gap-2.5"><h2 class="sf-ledger-title">MR11 master operations ledger</h2><span id="mr11-count" class="sf-ledger-count"></span></div>
+          <div class="sf-ledger-headcol">
+            <div class="flex flex-wrap items-center gap-2.5"><h2 class="sf-ledger-title">MR11 master operations ledger</h2><span id="mr11-count" class="sf-ledger-count"></span>
+              <!-- What the row colours and marks mean (mr11-ledger.js, the legend): on its own at the right of this row, after the buttons added to it -->
+              <div class="sf-legend-wrap">
+                <button type="button" class="sf-btn sf-btn-sm sf-legend-btn" id="mr11-legend-btn" aria-expanded="false" aria-controls="mr11-legend" title="What the fill and text colours mean"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="6.2" height="6.2" rx="1.6" fill="#E4B8F0"/><rect x="8.8" y="1" width="6.2" height="6.2" rx="1.6" fill="#FFA500"/><rect x="1" y="8.8" width="6.2" height="6.2" rx="1.6" fill="#9DC3E6"/><rect x="8.8" y="8.8" width="6.2" height="6.2" rx="1.6" fill="#92D050"/></svg><span>Legend</span></button>
+                <div id="mr11-legend" class="sf-legend" role="dialog" aria-label="Legend: what the MR11 colours mean" hidden></div>
+              </div>
+            </div>
             <p class="text-xs text-slate-500">Every project, one line per stream, formwork and product type. Text colour = product type, fill = formwork type.</p>
           </div>
-          <div class="relative flex items-center gap-2 text-xs">
+          <div class="flex items-center gap-2 text-xs">
             <button id="mr11-edit-btn" onclick="toggleEditMode()" class="px-2.5 py-1 rounded border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold">Editing: off</button>
             <span class="px-2.5 py-1 rounded bg-sky-50 border border-sky-200 text-sky-800 font-semibold" title="Lines marked LIVE come from this project's pages, steps 1 to 7">LIVE = this project</span>
-            <!-- What the row colours and marks mean (mr11-ledger.js, the legend) -->
-            <button type="button" class="sf-btn sf-btn-sm" id="mr11-legend-btn" aria-expanded="false" aria-controls="mr11-legend" title="What the fill and text colours mean">Legend</button>
-            <div id="mr11-legend" class="sf-legend" role="dialog" aria-label="Legend: what the MR11 colours mean" hidden></div>
             <button type="button" class="sf-btn sf-btn-sm" data-tools="toggle" id="mr11-tools-btn" aria-controls="mr11-side" aria-pressed="true">Tools</button>
             <button type="button" class="sf-btn sf-btn-sm sf-full-btn" id="mr11-full-btn" onclick="toggleMr11Fullscreen()" title="Show the MR11 table on the whole screen"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3"/></svg><span>Full screen</span></button>
           </div>
@@ -8573,6 +8580,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
     }
     const GAP_TEXT = { stream: 'the stream (no tower or block named yet)', quantity: 'the quantity ordered from Design' };
     function renderMr11Table(allRows) {
+      // The legend stays last in the title row (other scripts add their buttons to it), so the keyboard
+      // reaches it in the order it is shown
+      const legendWrap = document.querySelector('#mr11-card .sf-legend-wrap');
+      if (legendWrap && legendWrap.nextElementSibling && !legendWrap.contains(document.activeElement)) legendWrap.parentElement.append(legendWrap);
       const { cols, rows, all, projects } = ledgerView(allRows);
       const term = ledgerSearchTerm();
       // As in Phase 1, Shell Plan and Design cells merge across lines of the same project, stream and fill
@@ -8918,11 +8929,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = { ALERT_RU
       if (open) box.innerHTML = legendHtml();
       box.hidden = !open;
       btn.setAttribute('aria-expanded', String(open));
-      // It opens under the buttons, to the right; where the buttons sit on the right (full screen) it
-      // opens to the left so it stays on screen
+      // It opens under the button, lined up with its right edge; where that would run off the left of
+      // the screen it lines up with the left edge instead
       if (open) {
-        box.classList.remove('is-left');
-        if (box.getBoundingClientRect().right > window.innerWidth - 12) box.classList.add('is-left');
+        box.classList.remove('is-flip');
+        if (box.getBoundingClientRect().left < 12) box.classList.add('is-flip');
       }
     }
     document.addEventListener('click', e => {
